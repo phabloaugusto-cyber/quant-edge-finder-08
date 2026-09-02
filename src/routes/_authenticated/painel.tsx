@@ -114,17 +114,31 @@ async function loadDashboard() {
   const status = dataStatus.data ?? [];
   const vStart = engine.data?.[0]?.validation_started_at ?? null;
 
+  // Referência de mercado: prioriza o índice (BOVA11, diário). Uma única série
+  // de um ativo isolado nunca representa "o mercado".
+  const regime =
+    (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11" && r.timeframe === "1d") ??
+    (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11") ??
+    regimes.data?.[0] ??
+    null;
+  // A série que originou o regime pode estar atrasada. O valor calculado é
+  // preservado, mas a interface precisa dizer isso explicitamente.
+  const regimeStatus = regime
+    ? status.find((s) => s.assets?.symbol === regime.assets?.symbol && s.timeframe === regime.timeframe)
+    : undefined;
+  const regimeStale = regimeStatus
+    ? TIMEFRAME_MINUTES[regimeStatus.timeframe as IngestTimeframe]
+      ? isSeriesStale(regimeStatus.timeframe as IngestTimeframe, regimeStatus.last_candle_ts)
+      : regimeStatus.is_stale
+    : false;
+
   return {
     bands,
     signals: signals.data ?? [],
     trades: trades.data ?? [],
-    // Referência de mercado: prioriza o índice (BOVA11, diário). Uma única série
-    // de um ativo isolado nunca representa "o mercado".
-    regime:
-      (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11" && r.timeframe === "1d") ??
-      (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11") ??
-      regimes.data?.[0] ??
-      null,
+    regime,
+    regimeStale,
+    regimeLastCandle: regimeStatus?.last_candle_ts ?? null,
     registeredAssets: assets.count ?? 0,
     assetsWithData: new Set(status.map((s) => s.asset_id)).size,
     seriesCount: status.length,
