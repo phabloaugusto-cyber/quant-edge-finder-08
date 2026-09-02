@@ -192,6 +192,16 @@ async function loadDashboard() {
 
 type RegimeEvidence = { label: string; value: string; supports: string };
 
+/** Idade do sinal em relação a agora. Informativo: não expira nada. */
+function formatAge(ts: string | null | undefined): string {
+  if (!ts) return "—";
+  const min = Math.max(0, Math.round((Date.now() - new Date(ts).getTime()) / 60000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h}h${String(min % 60).padStart(2, "0")}`;
+  return `${Math.floor(h / 24)}d ${h % 24}h`;
+}
+
 /** Distingue visualmente decisão prospectiva (FORWARD) de registro histórico. */
 function CohortBadge({ forward }: { forward: boolean }) {
   if (forward) {
