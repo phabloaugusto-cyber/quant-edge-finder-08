@@ -272,7 +272,7 @@ function Painel() {
           {ranking.length === 0 ? (
             <EmptyState text="Nenhum sinal registrado ainda. Assim que houver candles e a análise for executada, o ranking aparece aqui." />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="label-caps border-b border-border text-left">
