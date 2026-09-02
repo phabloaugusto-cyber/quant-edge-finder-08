@@ -315,6 +315,7 @@ function Painel() {
                         >
                           {s.assets?.symbol}
                         </Link>
+                        <CohortBadge forward={isForward(s)} />
                       </td>
                       <td className={`num py-2 font-semibold ${scoreTone(Number(s.score), bands)}`}>
                         {fmtNum(Number(s.score), 0)}
@@ -370,6 +371,7 @@ function Painel() {
                     >
                       {s.assets?.symbol}
                       <span className="ml-1 text-xs text-muted-foreground">{s.timeframe}</span>
+                      <CohortBadge forward={isForward(s)} />
                     </Link>
                     <span className="inline-flex items-center gap-1 text-xs">
                       <GateTag value={s.risk_gate_decision} />
