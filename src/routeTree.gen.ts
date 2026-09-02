@@ -22,6 +22,7 @@ import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenti
 import { Route as AuthenticatedSaudeRouteImport } from './routes/_authenticated/saude'
 import { Route as AuthenticatedValidacaoRouteImport } from './routes/_authenticated/validacao'
 import { Route as AuthenticatedAtivosSymbolRouteImport } from './routes/_authenticated/ativos_.$symbol'
+import { Route as ApiPublicCronCycleRouteImport } from './routes/api/public/cron/cycle'
 import { Route as ApiPublicCronIngestCandlesRouteImport } from './routes/api/public/cron/ingest-candles'
 import { Route as ApiPublicCronRunAnalysisRouteImport } from './routes/api/public/cron/run-analysis'
 import { Route as ApiPublicCronRunOutcomesRouteImport } from './routes/api/public/cron/run-outcomes'
@@ -92,6 +93,11 @@ const AuthenticatedAtivosSymbolRoute =
     path: '/ativos/$symbol',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicCronCycleRoute = ApiPublicCronCycleRouteImport.update({
+  id: '/api/public/cron/cycle',
+  path: '/api/public/cron/cycle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCronIngestCandlesRoute =
   ApiPublicCronIngestCandlesRouteImport.update({
     id: '/api/public/cron/ingest-candles',
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/saude': typeof AuthenticatedSaudeRoute
   '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
+  '/api/public/cron/cycle': typeof ApiPublicCronCycleRoute
   '/api/public/cron/ingest-candles': typeof ApiPublicCronIngestCandlesRoute
   '/api/public/cron/run-analysis': typeof ApiPublicCronRunAnalysisRoute
   '/api/public/cron/run-outcomes': typeof ApiPublicCronRunOutcomesRoute
@@ -141,6 +148,7 @@ export interface FileRoutesByTo {
   '/saude': typeof AuthenticatedSaudeRoute
   '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
+  '/api/public/cron/cycle': typeof ApiPublicCronCycleRoute
   '/api/public/cron/ingest-candles': typeof ApiPublicCronIngestCandlesRoute
   '/api/public/cron/run-analysis': typeof ApiPublicCronRunAnalysisRoute
   '/api/public/cron/run-outcomes': typeof ApiPublicCronRunOutcomesRoute
@@ -160,6 +168,7 @@ export interface FileRoutesById {
   '/_authenticated/saude': typeof AuthenticatedSaudeRoute
   '/_authenticated/validacao': typeof AuthenticatedValidacaoRoute
   '/_authenticated/ativos_/$symbol': typeof AuthenticatedAtivosSymbolRoute
+  '/api/public/cron/cycle': typeof ApiPublicCronCycleRoute
   '/api/public/cron/ingest-candles': typeof ApiPublicCronIngestCandlesRoute
   '/api/public/cron/run-analysis': typeof ApiPublicCronRunAnalysisRoute
   '/api/public/cron/run-outcomes': typeof ApiPublicCronRunOutcomesRoute
@@ -179,6 +188,7 @@ export interface FileRouteTypes {
     | '/saude'
     | '/validacao'
     | '/ativos/$symbol'
+    | '/api/public/cron/cycle'
     | '/api/public/cron/ingest-candles'
     | '/api/public/cron/run-analysis'
     | '/api/public/cron/run-outcomes'
@@ -196,6 +206,7 @@ export interface FileRouteTypes {
     | '/saude'
     | '/validacao'
     | '/ativos/$symbol'
+    | '/api/public/cron/cycle'
     | '/api/public/cron/ingest-candles'
     | '/api/public/cron/run-analysis'
     | '/api/public/cron/run-outcomes'
@@ -214,6 +225,7 @@ export interface FileRouteTypes {
     | '/_authenticated/saude'
     | '/_authenticated/validacao'
     | '/_authenticated/ativos_/$symbol'
+    | '/api/public/cron/cycle'
     | '/api/public/cron/ingest-candles'
     | '/api/public/cron/run-analysis'
     | '/api/public/cron/run-outcomes'
@@ -223,6 +235,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiPublicCronCycleRoute: typeof ApiPublicCronCycleRoute
   ApiPublicCronIngestCandlesRoute: typeof ApiPublicCronIngestCandlesRoute
   ApiPublicCronRunAnalysisRoute: typeof ApiPublicCronRunAnalysisRoute
   ApiPublicCronRunOutcomesRoute: typeof ApiPublicCronRunOutcomesRoute
@@ -321,6 +334,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAtivosSymbolRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/cron/cycle': {
+      id: '/api/public/cron/cycle'
+      path: '/api/public/cron/cycle'
+      fullPath: '/api/public/cron/cycle'
+      preLoaderRoute: typeof ApiPublicCronCycleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/ingest-candles': {
       id: '/api/public/cron/ingest-candles'
       path: '/api/public/cron/ingest-candles'
@@ -378,6 +398,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiPublicCronCycleRoute: ApiPublicCronCycleRoute,
   ApiPublicCronIngestCandlesRoute: ApiPublicCronIngestCandlesRoute,
   ApiPublicCronRunAnalysisRoute: ApiPublicCronRunAnalysisRoute,
   ApiPublicCronRunOutcomesRoute: ApiPublicCronRunOutcomesRoute,
