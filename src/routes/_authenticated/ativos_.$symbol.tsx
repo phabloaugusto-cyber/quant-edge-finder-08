@@ -36,7 +36,18 @@ function AtivoPage() {
         .select("*")
         .eq("symbol", symbol)
         .maybeSingle();
-      if (!asset) return { asset: null, signals: [], candles: [], regime: null, scores: [] };
+      if (!asset)
+        return {
+          asset: null,
+          signals: [],
+          candles: [],
+          regime: null,
+          scores: [],
+          factors: [],
+          relations: [],
+          rejected: [],
+        };
+
 
       const [signals, candles, regime] = await Promise.all([
         supabase
