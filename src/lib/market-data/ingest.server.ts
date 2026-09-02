@@ -1,3 +1,4 @@
+import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getProvider, DEFAULT_PROVIDER_CODE } from "./providers.server";
 import { TIMEFRAME_MINUTES, type DataQuality, type GapInfo, type IngestTimeframe } from "./types";
@@ -142,7 +143,7 @@ async function ingestOne(
         last_success_at: new Date().toISOString(),
         candles_total: count ?? 0,
         gaps_detected: gaps.length,
-        gap_details: gaps.slice(-10) as unknown as Record<string, unknown>[],
+        gap_details: gaps.slice(-10) as unknown as Json,
         is_stale: isStale,
         staleness_minutes: stalenessMinutes,
         quality,
@@ -282,7 +283,7 @@ export async function runIngestion(options: {
     level: ok === results.length ? "info" : "warn",
     source: `ingest:${providerCode}`,
     message: `Ingestão (${options.trigger}): ${ok}/${results.length} séries atualizadas, ${results.reduce((a, r) => a + r.inserted, 0)} candles novos.`,
-    context: { results } as unknown as Record<string, unknown>,
+    context: ({ results } as unknown as Json),
   });
 
   return { provider: providerCode, results };
