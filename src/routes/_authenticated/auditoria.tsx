@@ -11,6 +11,7 @@ import { fmtDateTime, fmtNum, REGIME_LABELS, FACTOR_LABELS, scoreTone } from "@/
 import { confidenceTone, protectionTone, verdictTone, REJECTION_STAGE_LABELS } from "@/lib/decision";
 import { useAuth } from "@/hooks/useAuth";
 import { runAnalysisNow } from "@/lib/analysis.functions";
+import { runOutcomesNow } from "@/lib/validation.functions";
 
 export const Route = createFileRoute("/_authenticated/auditoria")({
   head: () => ({
@@ -100,7 +101,9 @@ function Auditoria() {
   const { isAdmin } = useAuth();
   const queryClient = useQueryClient();
   const runAnalysis = useServerFn(runAnalysisNow);
+  const runOutcomes = useServerFn(runOutcomesNow);
   const [running, setRunning] = useState(false);
+  const [runningOutcomes, setRunningOutcomes] = useState(false);
   const [symbol, setSymbol] = useState("PETR4");
   const [timeframe, setTimeframe] = useState<(typeof TIMEFRAMES)[number]>("1d");
 
@@ -181,6 +184,21 @@ function Auditoria() {
     }
   }
 
+  async function handleOutcomes() {
+    setRunningOutcomes(true);
+    try {
+      const r = await runOutcomes();
+      toast.success("Outcome Engine concluído", {
+        description: `${r.enrolled} novos candidatos inscritos · ${r.evaluated} avaliados · ${r.closed} encerrados`,
+      });
+      await queryClient.invalidateQueries();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao executar o Outcome Engine");
+    } finally {
+      setRunningOutcomes(false);
+    }
+  }
+
   const values = (data?.indicator?.values ?? null) as IndicatorValues | null;
   const missing = (values?.["missing"] as string[] | undefined) ?? [];
   // A decisão mais recente pode ter sido um sinal registrado ou uma rejeição.
@@ -229,6 +247,11 @@ function Auditoria() {
         {isAdmin && (
           <Button size="sm" variant="secondary" onClick={handleRun} disabled={running} className="ml-auto">
             {running ? "Analisando..." : "Rodar análise agora"}
+          </Button>
+        )}
+        {isAdmin && (
+          <Button size="sm" variant="outline" onClick={handleOutcomes} disabled={runningOutcomes}>
+            {runningOutcomes ? "Apurando..." : "Rodar Outcome Engine"}
           </Button>
         )}
       </div>

@@ -8,7 +8,15 @@ import type { Direction, SetupStats } from "./setups";
 import type { RegimeResult } from "./regime";
 import type { TimeframeBias } from "./regime";
 
-export const ENGINE_VERSION = "1.1";
+/**
+ * ENGINE 1.0 — CONGELADO.
+ * Indicadores, pesos, regras, setups, thresholds, Opportunity Score,
+ * Protection Score, Confidence, Regime, Risk Engine, Risk Gate e Decision
+ * Engine desta versão não devem ser alterados. Qualquer mudança de lógica
+ * exige criar ENGINE 1.1 (nova constante + novo registro em engine_versions),
+ * preservando integralmente o histórico do 1.0.
+ */
+export const ENGINE_VERSION = "1.0";
 export const SCORE_CALC_VERSION = "score-1.0";
 
 export type ScoreFactor =

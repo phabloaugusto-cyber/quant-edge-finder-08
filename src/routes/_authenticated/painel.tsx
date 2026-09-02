@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { OpportunityFunnel } from "@/components/opportunity-funnel";
+import { ValidationStatusCard } from "@/components/validation-status";
 import { confidenceTone, protectionTone } from "@/lib/decision";
 
 import {
@@ -135,6 +136,10 @@ function Painel() {
           </p>
         </div>
       )}
+
+      <div className="mt-4">
+        <ValidationStatusCard />
+      </div>
 
       <div className="mt-4">
         <OpportunityFunnel run={data?.run ?? null} />

@@ -11,7 +11,10 @@ export const Route = createFileRoute("/api/public/cron/run-analysis")({
         const { runAnalysis } = await import("@/lib/analysis/engine.server");
         try {
           const result = await runAnalysis({ trigger: "cron" });
-          return Response.json({ ok: true, ...result });
+          // Ciclo automático: após decidir, acompanha desfechos (Outcome Engine).
+          const { runOutcomeEngine } = await import("@/lib/outcome/engine.server");
+          const outcomes = await runOutcomeEngine();
+          return Response.json({ ok: true, ...result, outcomes });
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);
           return Response.json({ ok: false, error: message }, { status: 500 });

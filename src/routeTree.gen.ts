@@ -24,6 +24,7 @@ import { Route as AuthenticatedValidacaoRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAtivosSymbolRouteImport } from './routes/_authenticated/ativos_.$symbol'
 import { Route as ApiPublicCronIngestCandlesRouteImport } from './routes/api/public/cron/ingest-candles'
 import { Route as ApiPublicCronRunAnalysisRouteImport } from './routes/api/public/cron/run-analysis'
+import { Route as ApiPublicCronRunOutcomesRouteImport } from './routes/api/public/cron/run-outcomes'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -103,6 +104,12 @@ const ApiPublicCronRunAnalysisRoute =
     path: '/api/public/cron/run-analysis',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronRunOutcomesRoute =
+  ApiPublicCronRunOutcomesRouteImport.update({
+    id: '/api/public/cron/run-outcomes',
+    path: '/api/public/cron/run-outcomes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -119,6 +126,7 @@ export interface FileRoutesByFullPath {
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
   '/api/public/cron/ingest-candles': typeof ApiPublicCronIngestCandlesRoute
   '/api/public/cron/run-analysis': typeof ApiPublicCronRunAnalysisRoute
+  '/api/public/cron/run-outcomes': typeof ApiPublicCronRunOutcomesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -135,6 +143,7 @@ export interface FileRoutesByTo {
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
   '/api/public/cron/ingest-candles': typeof ApiPublicCronIngestCandlesRoute
   '/api/public/cron/run-analysis': typeof ApiPublicCronRunAnalysisRoute
+  '/api/public/cron/run-outcomes': typeof ApiPublicCronRunOutcomesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -153,6 +162,7 @@ export interface FileRoutesById {
   '/_authenticated/ativos_/$symbol': typeof AuthenticatedAtivosSymbolRoute
   '/api/public/cron/ingest-candles': typeof ApiPublicCronIngestCandlesRoute
   '/api/public/cron/run-analysis': typeof ApiPublicCronRunAnalysisRoute
+  '/api/public/cron/run-outcomes': typeof ApiPublicCronRunOutcomesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | '/ativos/$symbol'
     | '/api/public/cron/ingest-candles'
     | '/api/public/cron/run-analysis'
+    | '/api/public/cron/run-outcomes'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -187,6 +198,7 @@ export interface FileRouteTypes {
     | '/ativos/$symbol'
     | '/api/public/cron/ingest-candles'
     | '/api/public/cron/run-analysis'
+    | '/api/public/cron/run-outcomes'
   id:
     | '__root__'
     | '/'
@@ -204,6 +216,7 @@ export interface FileRouteTypes {
     | '/_authenticated/ativos_/$symbol'
     | '/api/public/cron/ingest-candles'
     | '/api/public/cron/run-analysis'
+    | '/api/public/cron/run-outcomes'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -212,6 +225,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiPublicCronIngestCandlesRoute: typeof ApiPublicCronIngestCandlesRoute
   ApiPublicCronRunAnalysisRoute: typeof ApiPublicCronRunAnalysisRoute
+  ApiPublicCronRunOutcomesRoute: typeof ApiPublicCronRunOutcomesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -321,6 +335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronRunAnalysisRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/run-outcomes': {
+      id: '/api/public/cron/run-outcomes'
+      path: '/api/public/cron/run-outcomes'
+      fullPath: '/api/public/cron/run-outcomes'
+      preLoaderRoute: typeof ApiPublicCronRunOutcomesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -359,6 +380,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ApiPublicCronIngestCandlesRoute: ApiPublicCronIngestCandlesRoute,
   ApiPublicCronRunAnalysisRoute: ApiPublicCronRunAnalysisRoute,
+  ApiPublicCronRunOutcomesRoute: ApiPublicCronRunOutcomesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

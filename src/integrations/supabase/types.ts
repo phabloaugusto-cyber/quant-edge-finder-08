@@ -414,6 +414,170 @@ export type Database = {
           },
         ]
       }
+      candidate_outcomes: {
+        Row: {
+          analysis_mode: string
+          asset_id: string
+          bars_to_outcome: number | null
+          bars_tracked: number
+          confidence_grade: string | null
+          created_at: string
+          decision_status: string
+          details: Json
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version: string
+          entry_price: number
+          evaluated_at: string | null
+          exit_price: number | null
+          exit_ts: string | null
+          first_hit: string | null
+          gate_decision: string | null
+          generated_at: string
+          id: string
+          is_shadow: boolean
+          mae: number | null
+          mae_r: number | null
+          max_bars: number
+          mfe: number | null
+          mfe_r: number | null
+          minutes_to_outcome: number | null
+          opportunity_score: number | null
+          outcome: string | null
+          protection_score: number | null
+          regime: Database["public"]["Enums"]["regime_type"] | null
+          rejected_candidate_id: string | null
+          result_r: number | null
+          returns_by_horizon: Json
+          risk_per_unit: number | null
+          sample_size: number
+          setup_id: string | null
+          signal_id: string | null
+          source: string
+          status: string
+          stop_price: number | null
+          target_price: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          updated_at: string
+        }
+        Insert: {
+          analysis_mode?: string
+          asset_id: string
+          bars_to_outcome?: number | null
+          bars_tracked?: number
+          confidence_grade?: string | null
+          created_at?: string
+          decision_status: string
+          details?: Json
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version: string
+          entry_price: number
+          evaluated_at?: string | null
+          exit_price?: number | null
+          exit_ts?: string | null
+          first_hit?: string | null
+          gate_decision?: string | null
+          generated_at: string
+          id?: string
+          is_shadow?: boolean
+          mae?: number | null
+          mae_r?: number | null
+          max_bars?: number
+          mfe?: number | null
+          mfe_r?: number | null
+          minutes_to_outcome?: number | null
+          opportunity_score?: number | null
+          outcome?: string | null
+          protection_score?: number | null
+          regime?: Database["public"]["Enums"]["regime_type"] | null
+          rejected_candidate_id?: string | null
+          result_r?: number | null
+          returns_by_horizon?: Json
+          risk_per_unit?: number | null
+          sample_size?: number
+          setup_id?: string | null
+          signal_id?: string | null
+          source: string
+          status?: string
+          stop_price?: number | null
+          target_price?: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          updated_at?: string
+        }
+        Update: {
+          analysis_mode?: string
+          asset_id?: string
+          bars_to_outcome?: number | null
+          bars_tracked?: number
+          confidence_grade?: string | null
+          created_at?: string
+          decision_status?: string
+          details?: Json
+          direction?: Database["public"]["Enums"]["trade_direction"]
+          engine_version?: string
+          entry_price?: number
+          evaluated_at?: string | null
+          exit_price?: number | null
+          exit_ts?: string | null
+          first_hit?: string | null
+          gate_decision?: string | null
+          generated_at?: string
+          id?: string
+          is_shadow?: boolean
+          mae?: number | null
+          mae_r?: number | null
+          max_bars?: number
+          mfe?: number | null
+          mfe_r?: number | null
+          minutes_to_outcome?: number | null
+          opportunity_score?: number | null
+          outcome?: string | null
+          protection_score?: number | null
+          regime?: Database["public"]["Enums"]["regime_type"] | null
+          rejected_candidate_id?: string | null
+          result_r?: number | null
+          returns_by_horizon?: Json
+          risk_per_unit?: number | null
+          sample_size?: number
+          setup_id?: string | null
+          signal_id?: string | null
+          source?: string
+          status?: string
+          stop_price?: number | null
+          target_price?: number | null
+          timeframe?: Database["public"]["Enums"]["timeframe"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "candidate_outcomes_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_outcomes_rejected_candidate_id_fkey"
+            columns: ["rejected_candidate_id"]
+            isOneToOne: false
+            referencedRelation: "rejected_candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_outcomes_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_outcomes_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "signals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       candles: {
         Row: {
           asset_id: string
@@ -622,6 +786,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      engine_versions: {
+        Row: {
+          config: Json
+          created_at: string
+          frozen_at: string
+          is_active: boolean
+          label: string
+          notes: string | null
+          status: string
+          validation_started_at: string
+          version: string
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          frozen_at?: string
+          is_active?: boolean
+          label: string
+          notes?: string | null
+          status?: string
+          validation_started_at?: string
+          version: string
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          frozen_at?: string
+          is_active?: boolean
+          label?: string
+          notes?: string | null
+          status?: string
+          validation_started_at?: string
+          version?: string
+        }
+        Relationships: []
       }
       external_series: {
         Row: {
@@ -1105,6 +1305,7 @@ export type Database = {
       }
       rejected_candidates: {
         Row: {
+          analysis_mode: string
           analysis_run_id: string | null
           asset_id: string
           confidence_grade: string | null
@@ -1136,6 +1337,7 @@ export type Database = {
           timeframe: Database["public"]["Enums"]["timeframe"]
         }
         Insert: {
+          analysis_mode?: string
           analysis_run_id?: string | null
           asset_id: string
           confidence_grade?: string | null
@@ -1167,6 +1369,7 @@ export type Database = {
           timeframe: Database["public"]["Enums"]["timeframe"]
         }
         Update: {
+          analysis_mode?: string
           analysis_run_id?: string | null
           asset_id?: string
           confidence_grade?: string | null
@@ -1408,6 +1611,7 @@ export type Database = {
       }
       signals: {
         Row: {
+          analysis_mode: string
           analysis_run_id: string | null
           asset_id: string
           classification: string
@@ -1440,6 +1644,7 @@ export type Database = {
           verdict: string | null
         }
         Insert: {
+          analysis_mode?: string
           analysis_run_id?: string | null
           asset_id: string
           classification: string
@@ -1472,6 +1677,7 @@ export type Database = {
           verdict?: string | null
         }
         Update: {
+          analysis_mode?: string
           analysis_run_id?: string | null
           asset_id?: string
           classification?: string
