@@ -1,0 +1,358 @@
+// OUTCOME ENGINE
+// Função única: verificar POSTERIORMENTE o que aconteceu com cada candidato.
+// Nunca toma decisões, nunca recalcula score, protection, confiança ou gate,
+// nunca altera o snapshot original. Só lê candles futuros ao instante da
+// decisão e registra o desfecho em candidate_outcomes.
+//
+// Candidatos rejeitados entram como SHADOW TRADE: simulação contrafactual com
+// EXATAMENTE os mesmos critérios de entrada, stop, alvo e encerramento usados
+// nos aprovados. Nenhuma regra diferente para nenhum grupo.
+
+import type { Json } from "@/integrations/supabase/types";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { TIMEFRAME_MINUTES, type IngestTimeframe } from "@/lib/market-data/types";
+
+export const OUTCOME_ENGINE_VERSION = "outcome-1.0";
+
+const DEFAULT_MAX_BARS: Record<string, number> = { "5m": 48, "15m": 32, "1h": 24, "4h": 20, "1d": 20 };
+const DEFAULT_HORIZONS = [1, 4, 12, 24];
+
+interface OutcomeConfig {
+  max_bars: Record<string, number>;
+  horizons_bars: number[];
+}
+
+export interface OutcomeRunResult {
+  enrolled: number;
+  evaluated: number;
+  closed: number;
+  stillTracking: number;
+}
+
+interface Bar {
+  ts: string;
+  high: number;
+  low: number;
+  close: number;
+}
+
+async function readConfig(): Promise<OutcomeConfig> {
+  const { data } = await supabaseAdmin
+    .from("system_settings")
+    .select("value")
+    .eq("key", "outcome_engine")
+    .maybeSingle();
+  const v = (data?.value ?? {}) as Partial<OutcomeConfig>;
+  return {
+    max_bars: { ...DEFAULT_MAX_BARS, ...(v.max_bars ?? {}) },
+    horizons_bars: v.horizons_bars?.length ? v.horizons_bars : DEFAULT_HORIZONS,
+  };
+}
+
+/** Cria o registro de acompanhamento para todo candidato ainda não inscrito. */
+async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
+  const [{ data: tracked }, { data: signals }, { data: rejected }] = await Promise.all([
+    supabaseAdmin.from("candidate_outcomes").select("signal_id, rejected_candidate_id"),
+    supabaseAdmin
+      .from("signals")
+      .select(
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, verdict, risk_gate_decision, direction, generated_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, regime",
+      )
+      .order("generated_at", { ascending: false })
+      .limit(3000),
+    supabaseAdmin
+      .from("rejected_candidates")
+      .select(
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, rejected_stage, direction, generated_at, price, stop_price, target_price, opportunity_score, protection_score, confidence_grade, sample_size, regime",
+      )
+      .order("generated_at", { ascending: false })
+      .limit(3000),
+  ]);
+
+  const seenSignals = new Set((tracked ?? []).map((t) => t.signal_id).filter(Boolean) as string[]);
+  const seenRejected = new Set(
+    (tracked ?? []).map((t) => t.rejected_candidate_id).filter(Boolean) as string[],
+  );
+
+  const rows: Record<string, unknown>[] = [];
+
+  for (const s of signals ?? []) {
+    if (seenSignals.has(s.id)) continue;
+    if (s.direction !== "long" && s.direction !== "short") continue;
+    rows.push({
+      source: "signal",
+      signal_id: s.id,
+      asset_id: s.asset_id,
+      setup_id: s.setup_id,
+      engine_version: s.engine_version,
+      analysis_mode: s.analysis_mode ?? "forward_validation",
+      timeframe: s.timeframe,
+      decision_status: s.verdict ?? "APROVADO",
+      gate_decision: s.risk_gate_decision,
+      is_shadow: false,
+      direction: s.direction,
+      generated_at: s.generated_at,
+      entry_price: s.price,
+      stop_price: s.stop_price,
+      target_price: s.target_price,
+      risk_per_unit: s.stop_price === null ? null : Math.abs(Number(s.price) - Number(s.stop_price)),
+      opportunity_score: s.score,
+      protection_score: s.protection_score,
+      confidence_grade: s.confidence_grade,
+      sample_size: s.sample_size ?? 0,
+      regime: s.regime,
+      max_bars: cfg.max_bars[s.timeframe] ?? 24,
+    });
+  }
+
+  for (const r of rejected ?? []) {
+    if (seenRejected.has(r.id)) continue;
+    if (r.direction !== "long" && r.direction !== "short") continue;
+    rows.push({
+      source: "rejected",
+      rejected_candidate_id: r.id,
+      asset_id: r.asset_id,
+      setup_id: r.setup_id,
+      engine_version: r.engine_version,
+      analysis_mode: r.analysis_mode ?? "forward_validation",
+      timeframe: r.timeframe,
+      decision_status: r.rejected_stage === "data" ? "DADOS INSUFICIENTES" : "REJEITADO",
+      gate_decision: "blocked",
+      is_shadow: true,
+      direction: r.direction,
+      generated_at: r.generated_at,
+      entry_price: r.price,
+      stop_price: r.stop_price,
+      target_price: r.target_price,
+      risk_per_unit: r.stop_price === null ? null : Math.abs(Number(r.price) - Number(r.stop_price)),
+      opportunity_score: r.opportunity_score,
+      protection_score: r.protection_score,
+      confidence_grade: r.confidence_grade,
+      sample_size: r.sample_size ?? 0,
+      regime: r.regime,
+      max_bars: cfg.max_bars[r.timeframe] ?? 24,
+    });
+  }
+
+  let inserted = 0;
+  for (let i = 0; i < rows.length; i += 500) {
+    const chunk = rows.slice(i, i + 500);
+    const { error } = await supabaseAdmin.from("candidate_outcomes").insert(chunk as never);
+    if (!error) inserted += chunk.length;
+  }
+  return inserted;
+}
+
+/** Candles FECHADOS estritamente posteriores à decisão, no timeframe da análise. */
+async function loadForwardBars(
+  assetId: string,
+  timeframe: string,
+  afterIso: string,
+  limit: number,
+): Promise<Bar[]> {
+  const { data } = await supabaseAdmin
+    .from("candles")
+    .select("ts, high, low, close")
+    .eq("asset_id", assetId)
+    .eq("timeframe", timeframe as IngestTimeframe)
+    .gt("ts", afterIso)
+    .order("ts", { ascending: true })
+    .limit(limit);
+  const stepMs = (TIMEFRAME_MINUTES[timeframe as IngestTimeframe] ?? 60) * 60_000;
+  const now = Date.now();
+  return (data ?? [])
+    .map((c) => ({ ts: c.ts, high: Number(c.high), low: Number(c.low), close: Number(c.close) }))
+    .filter((c) => new Date(c.ts).getTime() + stepMs <= now);
+}
+
+interface Candidate {
+  id: string;
+  asset_id: string;
+  timeframe: string;
+  direction: string;
+  generated_at: string;
+  entry_price: number;
+  stop_price: number | null;
+  target_price: number | null;
+  risk_per_unit: number | null;
+  max_bars: number;
+}
+
+interface Evaluation {
+  status: "tracking" | "closed";
+  bars_tracked: number;
+  mfe: number | null;
+  mae: number | null;
+  mfe_r: number | null;
+  mae_r: number | null;
+  returns_by_horizon: Record<string, number>;
+  first_hit: string | null;
+  outcome: string | null;
+  exit_price: number | null;
+  exit_ts: string | null;
+  result_r: number | null;
+  bars_to_outcome: number | null;
+  minutes_to_outcome: number | null;
+}
+
+/**
+ * Avaliação pura do desfecho. Mesmos critérios para aprovados e rejeitados.
+ * Quando stop e alvo são tocados na mesma barra, assume-se o STOP primeiro
+ * (hipótese conservadora, idêntica para os dois grupos).
+ */
+export function evaluateOutcome(c: Candidate, bars: Bar[], horizons: number[]): Evaluation {
+  const long = c.direction === "long";
+  const entry = Number(c.entry_price);
+  const risk = c.risk_per_unit && c.risk_per_unit > 0 ? Number(c.risk_per_unit) : null;
+  const stepMin = TIMEFRAME_MINUTES[c.timeframe as IngestTimeframe] ?? 60;
+
+  let mfe = 0;
+  let mae = 0;
+  let firstHit: string | null = null;
+  let exitPrice: number | null = null;
+  let exitTs: string | null = null;
+  let barsToOutcome: number | null = null;
+  const returns: Record<string, number> = {};
+
+  const usable = bars.slice(0, c.max_bars);
+
+  for (let i = 0; i < usable.length; i++) {
+    const b = usable[i]!;
+    const fav = long ? b.high - entry : entry - b.low;
+    const adv = long ? entry - b.low : b.high - entry;
+    if (fav > mfe) mfe = fav;
+    if (adv > mae) mae = adv;
+
+    if (!firstHit) {
+      const hitStop =
+        c.stop_price !== null && (long ? b.low <= Number(c.stop_price) : b.high >= Number(c.stop_price));
+      const hitTarget =
+        c.target_price !== null &&
+        (long ? b.high >= Number(c.target_price) : b.low <= Number(c.target_price));
+      if (hitStop) {
+        firstHit = "stop";
+        exitPrice = Number(c.stop_price);
+      } else if (hitTarget) {
+        firstHit = "target";
+        exitPrice = Number(c.target_price);
+      }
+      if (firstHit) {
+        exitTs = b.ts;
+        barsToOutcome = i + 1;
+      }
+    }
+
+    for (const h of horizons) {
+      if (i + 1 === h) {
+        const move = long ? b.close - entry : entry - b.close;
+        returns[`h${h}`] = Number(((move / entry) * 100).toFixed(4));
+      }
+    }
+  }
+
+  const closed = firstHit !== null || usable.length >= c.max_bars;
+  if (!firstHit && closed && usable.length > 0) {
+    const last = usable[usable.length - 1]!;
+    exitPrice = last.close;
+    exitTs = last.ts;
+    barsToOutcome = usable.length;
+    firstHit = "none";
+  }
+
+  const move = exitPrice === null ? null : long ? exitPrice - entry : entry - exitPrice;
+  const resultR = move === null || risk === null ? null : Number((move / risk).toFixed(4));
+
+  return {
+    status: closed ? "closed" : "tracking",
+    bars_tracked: usable.length,
+    mfe: usable.length ? Number(mfe.toFixed(6)) : null,
+    mae: usable.length ? Number(mae.toFixed(6)) : null,
+    mfe_r: usable.length && risk ? Number((mfe / risk).toFixed(4)) : null,
+    mae_r: usable.length && risk ? Number((mae / risk).toFixed(4)) : null,
+    returns_by_horizon: returns,
+    first_hit: closed ? firstHit : null,
+    outcome: closed && move !== null ? (move > 0 ? "win" : move < 0 ? "loss" : "neutral") : null,
+    exit_price: closed ? exitPrice : null,
+    exit_ts: closed ? exitTs : null,
+    result_r: closed ? resultR : null,
+    bars_to_outcome: closed ? barsToOutcome : null,
+    minutes_to_outcome: closed && barsToOutcome ? barsToOutcome * stepMin : null,
+  };
+}
+
+/** Ciclo completo: inscreve novos candidatos e atualiza os em acompanhamento. */
+export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
+  const startedAt = Date.now();
+  const cfg = await readConfig();
+  const enrolled = await enrollCandidates(cfg);
+
+  const { data: pending } = await supabaseAdmin
+    .from("candidate_outcomes")
+    .select(
+      "id, asset_id, timeframe, direction, generated_at, entry_price, stop_price, target_price, risk_per_unit, max_bars",
+    )
+    .eq("status", "tracking")
+    .order("generated_at", { ascending: true })
+    .limit(2000);
+
+  let evaluated = 0;
+  let closed = 0;
+  let stillTracking = 0;
+
+  for (const row of pending ?? []) {
+    const c: Candidate = {
+      id: row.id,
+      asset_id: row.asset_id,
+      timeframe: row.timeframe,
+      direction: row.direction,
+      generated_at: row.generated_at,
+      entry_price: Number(row.entry_price),
+      stop_price: row.stop_price === null ? null : Number(row.stop_price),
+      target_price: row.target_price === null ? null : Number(row.target_price),
+      risk_per_unit: row.risk_per_unit === null ? null : Number(row.risk_per_unit),
+      max_bars: row.max_bars,
+    };
+    const bars = await loadForwardBars(c.asset_id, c.timeframe, c.generated_at, c.max_bars + 2);
+    const ev = evaluateOutcome(c, bars, cfg.horizons_bars);
+
+    await supabaseAdmin
+      .from("candidate_outcomes")
+      .update({
+        status: ev.status,
+        bars_tracked: ev.bars_tracked,
+        mfe: ev.mfe,
+        mae: ev.mae,
+        mfe_r: ev.mfe_r,
+        mae_r: ev.mae_r,
+        returns_by_horizon: ev.returns_by_horizon as unknown as Json,
+        first_hit: ev.first_hit,
+        outcome: ev.outcome,
+        exit_price: ev.exit_price,
+        exit_ts: ev.exit_ts,
+        result_r: ev.result_r,
+        bars_to_outcome: ev.bars_to_outcome,
+        minutes_to_outcome: ev.minutes_to_outcome,
+        evaluated_at: new Date().toISOString(),
+        details: {
+          outcome_engine_version: OUTCOME_ENGINE_VERSION,
+          bars_available: bars.length,
+          same_bar_rule: "stop primeiro",
+        } as unknown as Json,
+      })
+      .eq("id", c.id);
+
+    evaluated += 1;
+    if (ev.status === "closed") closed += 1;
+    else stillTracking += 1;
+  }
+
+  await supabaseAdmin.from("system_logs").insert({
+    level: "info",
+    source: "outcome_engine",
+    message: `Outcome Engine: ${enrolled} novos candidatos, ${evaluated} avaliados, ${closed} encerrados`,
+    context: { enrolled, evaluated, closed, stillTracking } as unknown as Json,
+    duration_ms: Date.now() - startedAt,
+  });
+
+  return { enrolled, evaluated, closed, stillTracking };
+}

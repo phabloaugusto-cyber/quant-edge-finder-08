@@ -22,3 +22,13 @@
 - [ ] Etapa 13 — Alertas internos.
 - [ ] Etapa 14 — Otimização de pesos / walk-forward.
 - [ ] Etapa 15 — Machine Learning (somente se os dados justificarem).
+
+## Forward Validation (Engine 1.0 congelado)
+- [x] Engine 1.0 congelado em `engine_versions` (config completa, imutável)
+- [x] Todo candidato marcado como `forward_validation` (sinais e rejeições)
+- [x] Outcome Engine (`src/lib/outcome/engine.server.ts`): MFE, MAE, retornos por horizonte, stop x alvo, R, tempo até o desfecho
+- [x] Shadow Trades para rejeitados, com critérios idênticos aos aprovados
+- [x] Painel Filter Effectiveness: aprovados x rejeitados, calibração de score, protection, confiança, regime e timeframe
+- [x] Card Validation Status no painel principal
+- [x] Protected R com aviso de resultado contrafactual
+- [x] Ciclo automático: cron de análise dispara o Outcome Engine; execução manual no Analytics Audit

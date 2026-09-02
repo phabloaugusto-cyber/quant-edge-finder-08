@@ -15,9 +15,10 @@ import {
   type IndicatorSnapshot,
 } from "./indicators";
 import { REGIME_CALC_VERSION, classifyRegime, timeframeBias, type RegimeResult, type TimeframeBias } from "./regime";
-import { SETUP_CALC_VERSION, detectSetups, evaluateSetupsHistory, type Direction, type SetupStats } from "./setups";
+import { SETUP_CALC_VERSION, SETUPS, detectSetups, evaluateSetupsHistory, type Direction, type SetupStats } from "./setups";
 import { ENGINE_VERSION, SCORE_CALC_VERSION, computeOpportunityScore, computeProtectionScore } from "./scoring";
 import { gradeConfidence, type ConfidenceGrade, type ConfidenceRules } from "@/lib/decision";
+import { freezeEngineVersion } from "@/lib/engine-registry.server";
 
 const DEFAULT_TIMEFRAMES: IngestTimeframe[] = ["15m", "1h", "1d"];
 const BARS_PER_YEAR: Record<string, number> = { "5m": 252 * 80, "15m": 252 * 27, "1h": 252 * 7, "1d": 252 };
@@ -133,6 +134,16 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
     trade_defaults: tradeDefaults,
     engine: engineCfg,
   };
+
+  // Congela a configuração completa desta versão na primeira execução.
+  // Se a versão já existe, nada é sobrescrito (Engine 1.0 é imutável).
+  await freezeEngineVersion(ENGINE_VERSION, {
+    ...paramsSnapshot,
+    setups: SETUPS.map((s) => ({ code: s.code, name: s.name })),
+    confidence_rules: confidenceRules,
+    timeframes,
+    universe,
+  });
 
   const { data: strategyVersion } = await supabaseAdmin
     .from("strategy_versions")
@@ -454,6 +465,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
         stop_price: stopPrice,
         target_price: targetPrice,
         risk_reward: riskReward,
+        analysis_mode: "forward_validation" as const,
       };
 
       if (verdict === "REJEITADO" || verdict === "DADOS INSUFICIENTES") {
@@ -478,6 +490,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
               engine_version: ENGINE_VERSION,
               strategy_version_id: strategyVersion?.id ?? null,
               analysis_run_id: runId,
+              analysis_mode: "forward_validation",
               timeframe: timeframe as IngestTimeframe,
               generated_at: generatedAt,
               price: snap.close,
