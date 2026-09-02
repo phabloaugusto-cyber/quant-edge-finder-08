@@ -266,8 +266,8 @@ function Painel() {
                     <th className="pb-2">Ativo</th>
                     <th className="pb-2">Opportunity</th>
                     <th className="pb-2">Protection</th>
-                    <th className="pb-2">Confiança</th>
-                    <th className="pb-2">Classificação</th>
+                    <th className="pb-2">Confiança (N = amostra)</th>
+                    <th className="pb-2">Decisão</th>
                     <th className="pb-2">R/R</th>
                     <th className="pb-2">Gate</th>
                   </tr>
@@ -295,17 +295,29 @@ function Painel() {
                         {s.protection_score === null ? "—" : fmtNum(Number(s.protection_score), 0)}
                       </td>
                       <td className={`num py-2 text-xs ${confidenceTone(s.confidence_grade)}`}>
-                        {s.confidence_grade ?? "—"}
-                        <span className="ml-1 text-muted-foreground">N={s.sample_size ?? 0}</span>
+                        <span className="inline-flex items-center gap-1">
+                          {s.confidence_grade ?? "—"}
+                          <span className="text-muted-foreground">N={s.sample_size ?? 0}</span>
+                          <ConfidenceHint grade={s.confidence_grade} n={Number(s.sample_size ?? 0)} />
+                        </span>
                       </td>
-                      <td className="py-2 text-xs text-muted-foreground">
-                        {classify(Number(s.score), bands)}
+                      <td className="py-2 text-xs">
+                        <span className={`font-medium ${verdictTone(s.verdict)}`}>
+                          {s.verdict ?? classify(Number(s.score), bands)}
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          Score {fmtNum(Number(s.score), 0)} · {classify(Number(s.score), bands)}
+                        </span>
                       </td>
                       <td className="num py-2">{fmtNum(Number(s.risk_reward))}</td>
                       <td className="py-2 text-xs">
-                        <GateTag value={s.risk_gate_decision} />
+                        <span className="inline-flex items-center gap-1">
+                          <GateTag value={s.risk_gate_decision} />
+                          <GateHint reasons={s.gate_reasons} />
+                        </span>
                       </td>
                     </tr>
+
 
                   ))}
                 </tbody>
