@@ -543,24 +543,53 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
             details: { protection: protection.adverse, notes: protection.notes } as unknown as Json,
           });
 
-          // Paper trade automático: todo candidato aprovado pelo Risk Gate abre
-          // uma simulação com as MESMAS condições registradas na decisão
-          // (preço/stop/alvo do candle que gerou o sinal). Nenhuma informação
-          // posterior à decisão é utilizada. Não altera regra alguma do Engine.
-          if (gateDecision === "approved") {
-            await supabaseAdmin.from("paper_trades").insert({
-              signal_id: signal.id,
-              asset_id: asset.id,
-              direction,
-              status: "open",
-              opened_at: generatedAt,
-              entry_price: snap.close,
-              stop_price: stopPrice,
-              target_price: targetPrice,
-              quantity: 1,
-              risk_amount: stopDistance,
-              notes: `Aberto automaticamente pelo Engine ${ENGINE_VERSION} (${timeframe}).`,
-            });
+        }
+
+        // Paper trade automático: todo candidato aprovado pelo Risk Gate abre
+        // uma simulação com as MESMAS condições registradas na decisão
+        // (preço/stop/alvo do candle que gerou o sinal). Nenhuma informação
+        // posterior à decisão é utilizada. Não altera regra alguma do Engine.
+        //
+        // O sinal pode já existir (upsert com ignoreDuplicates devolve null em
+        // reprocessamentos). Nesse caso resolvemos o id existente para que uma
+        // falha anterior de automação seja corrigida de forma idempotente,
+        // sempre preservando timestamp e preços originais da decisão.
+        if (gateDecision === "approved") {
+          let signalId = signal?.id ?? null;
+          if (!signalId) {
+            const { data: existing } = await supabaseAdmin
+              .from("signals")
+              .select("id")
+              .eq("asset_id", asset.id)
+              .eq("timeframe", timeframe)
+              .eq("generated_at", generatedAt)
+              .eq("engine_version", ENGINE_VERSION)
+              .maybeSingle();
+            signalId = existing?.id ?? null;
+          }
+          if (signalId) {
+            const { count } = await supabaseAdmin
+              .from("paper_trades")
+              .select("id", { count: "exact", head: true })
+              .eq("signal_id", signalId);
+            if (!count) {
+              const late = !signal?.id;
+              await supabaseAdmin.from("paper_trades").insert({
+                signal_id: signalId,
+                asset_id: asset.id,
+                direction,
+                status: "open",
+                opened_at: generatedAt,
+                entry_price: snap.close,
+                stop_price: stopPrice,
+                target_price: targetPrice,
+                quantity: 1,
+                risk_amount: stopDistance,
+                notes: late
+                  ? `Aberto por reprocessamento em ${new Date().toISOString()} após falha da automação. Condições originais da decisão preservadas (entrada/stop/alvo do candle ${generatedAt}). Engine ${ENGINE_VERSION} (${timeframe}).`
+                  : `Aberto automaticamente pelo Engine ${ENGINE_VERSION} (${timeframe}).`,
+              });
+            }
           }
         }
       }
