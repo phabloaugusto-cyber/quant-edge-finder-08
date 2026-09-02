@@ -5,16 +5,17 @@
 - [x] Interface dark premium (painel, ativos, página do ativo, performance, system health, administração configurável).
 
 - [x] Ingestão de candles reais da B3 (Yahoo Finance via camada de provedores), com anti-duplicidade, detecção de gaps, atraso e falhas, tela "Dados" e endpoint de cron.
+- [x] Etapa 2 — Indicadores reais (SMA/EMA, RSI, MACD, ATR, ADX, DI, Bollinger, momentum, volume relativo, volatilidade, estrutura) com parâmetros, versão e computed_at, sem look-ahead.
+- [x] Etapa 3 — Score quantitativo multifator (oportunidade + proteção) com pesos vindos de system_settings.
+- [x] Etapa 4 — Detector de regime de mercado auditável, com evidências e bias multi-timeframe (15m/1h/1d).
+- [x] Etapa 5 — Setups reais detectados por regime, com histórico próprio (N, win rate, expectancy) por ativo.
+- [x] Etapa 6/7 — Risk Engine e Risk Gate com motivos explicados e estágios de rejeição registrados.
+- [x] Etapa 8 — Registro imutável de sinais e rejeições com snapshot de indicadores/parâmetros e versão do engine.
+- [x] Tela Analytics Audit: candles → indicadores → regime → setup → score → decisão, para inspeção manual.
 
 ## Próximas etapas
-- [ ] Etapa 2 — Indicadores (SMA/EMA, RSI, MACD, ATR, ADX, Bollinger, volume relativo) sobre os candles reais já ingeridos.
-- [ ] Etapa 3 — Score quantitativo multifator com pesos vindos de system_settings.
-- [ ] Etapa 4 — Detector de regime de mercado (por ativo e por índice).
-- [ ] Etapa 5 — Setups e regras por regime.
-- [ ] Etapa 6 — Risk Engine.
-- [ ] Etapa 7 — Risk Gate com motivos explicados.
-- [ ] Etapa 8 — Registro imutável dos sinais + versionamento do engine.
 - [ ] Etapa 9 — Paper trading automático e acompanhamento (MFE/MAE).
+
 - [ ] Etapa 10 — Backtesting com métricas por ativo, horário, regime e faixa de score.
 - [ ] Etapa 11 — Dashboard de performance completo.
 - [ ] Etapa 12 — Automação por agendamento.
