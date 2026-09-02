@@ -130,13 +130,30 @@ async function loadDashboard() {
         ? isSeriesStale(s.timeframe as IngestTimeframe, s.last_candle_ts)
         : s.is_stale,
     ).length,
-    validationStartedAt: engine.data?.[0]?.validation_started_at ?? null,
+    staleSeriesList: status
+      .filter((s) =>
+        TIMEFRAME_MINUTES[s.timeframe as IngestTimeframe]
+          ? isSeriesStale(s.timeframe as IngestTimeframe, s.last_candle_ts)
+          : s.is_stale,
+      )
+      .map((s) => ({
+        symbol: s.assets?.symbol ?? "—",
+        timeframe: s.timeframe,
+        last: s.last_candle_ts,
+      })),
+    validationStartedAt: vStart,
     lastIngestion: lastIngestion.data?.[0] ?? null,
     outcomesClosed: outClosed.count ?? 0,
     outcomesTracking: outTracking.count ?? 0,
     engineLabel: engine.data?.[0]?.label ?? "Engine 1.0",
     run: run.data?.[0] ?? null,
-    rejected7d: rejected.count ?? 0,
+    // Rejeições separadas por coorte: nunca somar HISTORICAL em métrica FORWARD.
+    rejectedForward7d: (rejected.data ?? []).filter(
+      (r) => !!vStart && !!r.created_at && new Date(r.created_at) >= new Date(vStart),
+    ).length,
+    rejectedHistorical7d: (rejected.data ?? []).filter(
+      (r) => !vStart || !r.created_at || new Date(r.created_at) < new Date(vStart),
+    ).length,
   };
 }
 
