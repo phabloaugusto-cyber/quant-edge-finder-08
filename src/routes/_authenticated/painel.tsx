@@ -85,7 +85,9 @@ function Painel() {
   const approved = signals.filter(
     (s) => s.risk_gate_decision === "approved" && Number(s.score) >= bands.moderate,
   );
+  const candidates = signals.filter((s) => Number(s.score) >= bands.undefined);
   const ranking = [...signals].sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 10);
+
 
   return (
     <AppShell>
