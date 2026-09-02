@@ -427,6 +427,13 @@ function Painel() {
                         </Link>
                         <CohortBadge forward={isForward(s)} />
                       </td>
+                      <td className="py-2 text-[11px] text-muted-foreground">
+                        <span className="num">{s.timeframe}</span> · {fmtDateTime(s.generated_at)}
+                        <span className="block">
+                          Idade: {formatAge(s.generated_at)} · Freshness: sem regra de expiração
+                          definida (pendente de aprovação)
+                        </span>
+                      </td>
                       <td className={`num py-2 font-semibold ${scoreTone(Number(s.score), bands)}`}>
                         {fmtNum(Number(s.score), 0)}
                       </td>
