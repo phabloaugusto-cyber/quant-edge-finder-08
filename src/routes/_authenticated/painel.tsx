@@ -34,11 +34,13 @@ export const Route = createFileRoute("/_authenticated/painel")({
 });
 
 async function loadDashboard() {
-  const [settings, signals, trades, regimes, assets] = await Promise.all([
+  const [settings, signals, trades, regimes, assets, run, rejected] = await Promise.all([
     supabase.from("system_settings").select("key, value"),
     supabase
       .from("signals")
-      .select("id, score, direction, classification, generated_at, price, risk_reward, timeframe, regime, risk_gate_decision, assets(symbol, name)")
+      .select(
+        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, price, risk_reward, timeframe, regime, risk_gate_decision, assets(symbol, name)",
+      )
       .order("generated_at", { ascending: false })
       .limit(40),
     supabase.from("paper_trades").select("*, assets(symbol)").eq("status", "open").limit(20),
@@ -48,6 +50,15 @@ async function loadDashboard() {
       .order("ts", { ascending: false })
       .limit(1),
     supabase.from("assets").select("id", { count: "exact", head: true }).eq("is_active", true),
+    supabase
+      .from("analysis_runs")
+      .select("*")
+      .order("started_at", { ascending: false })
+      .limit(1),
+    supabase
+      .from("rejected_candidates")
+      .select("id", { count: "exact", head: true })
+      .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
   ]);
 
   const bands =
@@ -60,8 +71,11 @@ async function loadDashboard() {
     trades: trades.data ?? [],
     regime: regimes.data?.[0] ?? null,
     activeAssets: assets.count ?? 0,
+    run: run.data?.[0] ?? null,
+    rejected7d: rejected.count ?? 0,
   };
 }
+
 
 function Painel() {
   const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboard });
