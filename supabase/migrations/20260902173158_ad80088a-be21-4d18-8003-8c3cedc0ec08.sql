@@ -1,0 +1,2 @@
+-- lovable-cron-fallback-reviewed: 36 runs/day; provider has no webhook and 15m candles only exist after close, so the cycle must poll during the B3 session.
+select cron.schedule('market-cycle', '*/15 13-21 * * 1-5', $$select public.call_cron_endpoint('/api/public/cron/cycle');$$);
