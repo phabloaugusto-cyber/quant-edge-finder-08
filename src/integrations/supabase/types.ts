@@ -422,6 +422,7 @@ export type Database = {
           bars_tracked: number
           confidence_grade: string | null
           created_at: string
+          decision_created_at: string | null
           decision_status: string
           details: Json
           direction: Database["public"]["Enums"]["trade_direction"]
@@ -441,6 +442,7 @@ export type Database = {
           mfe: number | null
           mfe_r: number | null
           minutes_to_outcome: number | null
+          observation_started_at: string | null
           opportunity_score: number | null
           outcome: string | null
           protection_score: number | null
@@ -449,8 +451,10 @@ export type Database = {
           result_r: number | null
           returns_by_horizon: Json
           risk_per_unit: number | null
+          sample_cohort: string
           sample_size: number
           setup_id: string | null
+          signal_candle_at: string | null
           signal_id: string | null
           source: string
           status: string
@@ -466,6 +470,7 @@ export type Database = {
           bars_tracked?: number
           confidence_grade?: string | null
           created_at?: string
+          decision_created_at?: string | null
           decision_status: string
           details?: Json
           direction: Database["public"]["Enums"]["trade_direction"]
@@ -485,6 +490,7 @@ export type Database = {
           mfe?: number | null
           mfe_r?: number | null
           minutes_to_outcome?: number | null
+          observation_started_at?: string | null
           opportunity_score?: number | null
           outcome?: string | null
           protection_score?: number | null
@@ -493,8 +499,10 @@ export type Database = {
           result_r?: number | null
           returns_by_horizon?: Json
           risk_per_unit?: number | null
+          sample_cohort?: string
           sample_size?: number
           setup_id?: string | null
+          signal_candle_at?: string | null
           signal_id?: string | null
           source: string
           status?: string
@@ -510,6 +518,7 @@ export type Database = {
           bars_tracked?: number
           confidence_grade?: string | null
           created_at?: string
+          decision_created_at?: string | null
           decision_status?: string
           details?: Json
           direction?: Database["public"]["Enums"]["trade_direction"]
@@ -529,6 +538,7 @@ export type Database = {
           mfe?: number | null
           mfe_r?: number | null
           minutes_to_outcome?: number | null
+          observation_started_at?: string | null
           opportunity_score?: number | null
           outcome?: string | null
           protection_score?: number | null
@@ -537,8 +547,10 @@ export type Database = {
           result_r?: number | null
           returns_by_horizon?: Json
           risk_per_unit?: number | null
+          sample_cohort?: string
           sample_size?: number
           setup_id?: string | null
+          signal_candle_at?: string | null
           signal_id?: string | null
           source?: string
           status?: string
