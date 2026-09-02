@@ -291,12 +291,18 @@ function Painel() {
                 {(data?.seriesCount ?? 0) - (data?.staleSeries ?? 0)}/{data?.seriesCount ?? 0} séries em dia
               </span>
             </li>
+            {(data?.staleSeriesList?.length ?? 0) > 0 && (
+              <li className="text-xs text-warning">
+                Atrasadas:{" "}
+                {data!.staleSeriesList.map((s) => `${s.symbol} ${s.timeframe} (último ${fmtDateTime(s.last)})`).join(" · ")}
+              </li>
+            )}
             <li className="flex items-baseline justify-between gap-2">
               <span className="text-muted-foreground">Última ingestão</span>
               <span className="num text-xs">{fmtDateTime(data?.lastIngestion?.finished_at)}</span>
             </li>
             <li className="flex items-baseline justify-between gap-2">
-              <span className="text-muted-foreground">Forward validation</span>
+              <span className="text-muted-foreground">Forward validation (coorte FORWARD)</span>
               <span className="num">
                 {data?.outcomesClosed ?? 0} concluídos · {data?.outcomesTracking ?? 0} acompanhando
               </span>
