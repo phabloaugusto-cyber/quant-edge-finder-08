@@ -57,7 +57,7 @@ async function loadDashboard() {
     supabase
       .from("signals")
       .select(
-        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, price, risk_reward, timeframe, regime, risk_gate_decision, gate_reasons, assets(symbol, name)",
+        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, created_at, price, risk_reward, timeframe, regime, risk_gate_decision, gate_reasons, assets(symbol, name)",
       )
       .order("generated_at", { ascending: false })
       .limit(40),
@@ -77,7 +77,7 @@ async function loadDashboard() {
       .from("rejected_candidates")
       .select("id", { count: "exact", head: true })
       .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
-    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale"),
+    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale, last_candle_ts"),
     supabase
       .from("ingestion_runs")
       .select("finished_at, status")
@@ -87,7 +87,7 @@ async function loadDashboard() {
     supabase.from("candidate_outcomes").select("id", { count: "exact", head: true }).neq("status", "closed"),
     supabase
       .from("engine_versions")
-      .select("version, label, is_active")
+      .select("version, label, is_active, validation_started_at")
       .eq("is_active", true)
       .limit(1),
   ]);
