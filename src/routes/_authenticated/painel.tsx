@@ -149,13 +149,20 @@ function Painel() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="panel p-4">
           <div className="label-caps flex items-center gap-1">
-            Como está o mercado?
+            {data?.regime?.assets?.symbol
+              ? `Regime — referência ${data.regime.assets.symbol} ${data.regime.timeframe}`
+              : "Regime — série de referência"}
             <InfoHint label="Como o regime é classificado">
               <p className="font-medium text-foreground">Confiança na classificação do regime</p>
               <p className="mt-1 text-muted-foreground">
                 Indica o quanto os indicadores concordam entre si sobre <em>qual</em> é o regime
                 atual (força de ADX, direção de DI, ATR, Bollinger, RSI e estrutura de preço). Não é
                 probabilidade de alta nem previsão de valorização.
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                Este card mostra apenas a série de referência acima (índice BOVA11 quando
+                disponível), não o mercado inteiro. Cada ativo tem seu próprio regime na página do
+                ativo.
               </p>
               {regimeEvidence.length > 0 && (
                 <ul className="mt-2 space-y-1">
