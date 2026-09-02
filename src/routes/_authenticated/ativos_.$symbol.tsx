@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { EmptyState, GateTag } from "./painel";
 import { FACTOR_LABELS, REGIME_LABELS, fmtDateTime, fmtNum, scoreTone } from "@/lib/quant";
+import { confidenceTone, protectionTone, verdictTone, REJECTION_STAGE_LABELS } from "@/lib/decision";
 
 export const Route = createFileRoute("/_authenticated/ativos_/$symbol")({
   head: ({ params }) => ({
@@ -226,5 +227,34 @@ function AtivoPage() {
         </Panel>
       </div>
     </AppShell>
+  );
+}
+
+function Row({ label, value, tone = "" }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={`num font-medium ${tone}`}>{value}</span>
+    </div>
+  );
+}
+
+function FactorList({
+  items,
+  empty,
+}: {
+  items: { label: string; detail: string | null }[];
+  empty: string;
+}) {
+  if (items.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
+  return (
+    <ul className="space-y-1.5 text-sm">
+      {items.map((f, i) => (
+        <li key={i}>
+          <span>{f.label}</span>
+          {f.detail && <span className="block text-xs text-muted-foreground">{f.detail}</span>}
+        </li>
+      ))}
+    </ul>
   );
 }
