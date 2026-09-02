@@ -1,8 +1,9 @@
-import type {
-  FetchCandlesParams,
-  IngestTimeframe,
-  MarketDataProvider,
-  RawCandle,
+import {
+  TIMEFRAME_MINUTES,
+  type FetchCandlesParams,
+  type IngestTimeframe,
+  type MarketDataProvider,
+  type RawCandle,
 } from "./types";
 
 // Provedor gratuito, sem chave de API, com cobertura da B3 (sufixo .SA) e
@@ -86,6 +87,8 @@ export const yahooProvider: MarketDataProvider = {
     if (!q || stamps.length === 0) return [];
 
     const candles: RawCandle[] = [];
+    const stepMs = TIMEFRAME_MINUTES[timeframe] * 60_000;
+    const nowMs = Date.now();
     for (let i = 0; i < stamps.length; i++) {
       const open = q.open?.[i];
       const high = q.high?.[i];
@@ -105,6 +108,9 @@ export const yahooProvider: MarketDataProvider = {
       ) {
         continue;
       }
+      // O provedor devolve também o candle em formação (parcial). Ele nunca
+      // entra no banco: só candles cujo período já terminou.
+      if (stamp * 1000 + stepMs > nowMs) continue;
       candles.push({
         ts: new Date(stamp * 1000).toISOString(),
         open,
