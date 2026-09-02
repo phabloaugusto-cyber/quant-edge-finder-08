@@ -79,7 +79,7 @@ async function loadDashboard() {
       .from("rejected_candidates")
       .select("id, created_at")
       .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
-    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale, last_candle_ts"),
+    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale, last_candle_ts, assets(symbol)"),
     supabase
       .from("ingestion_runs")
       .select("finished_at, status")
@@ -108,6 +108,7 @@ async function loadDashboard() {
       DEFAULT_BANDS);
 
   const status = dataStatus.data ?? [];
+  const vStart = engine.data?.[0]?.validation_started_at ?? null;
 
   return {
     bands,
@@ -274,7 +275,7 @@ function Painel() {
         <Stat
           label="Quais passaram pelos filtros? (FORWARD)"
           value={String(approved.length)}
-          hint={`${data?.rejected7d ?? 0} candidatos recusados nos últimos 7 dias`}
+          hint={`${data?.rejectedForward7d ?? 0} recusados FORWARD nos últimos 7 dias · ${data?.rejectedHistorical7d ?? 0} historical/baseline (fora desta métrica)`}
           tone={approved.length > 0 ? "text-success" : "text-muted-foreground"}
         />
         <div className="panel p-4">
