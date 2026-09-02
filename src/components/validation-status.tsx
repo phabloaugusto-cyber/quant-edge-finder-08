@@ -68,14 +68,16 @@ export function ValidationStatusCard() {
               : "—"
           }
         />
-        <Item label="Candidatos coletados" value={String(rows.length)} />
-        <Item label="Aprovados" value={String(approved.length)} />
-        <Item label="Rejeitados" value={String(rejected.length)} />
+        <Item label="Candidatos FORWARD" value={String(rows.length)} />
+        <Item label="Aprovados (forward)" value={String(approved.length)} />
+        <Item label="Rejeitados (forward)" value={String(rejected.length)} />
         <Item label="Concluídos / acompanhando" value={`${closed} / ${tracking}`} />
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
-        {detail} N total da amostra concluída: <span className="num">{closed}</span>.{" "}
+        {detail} N total da amostra concluída: <span className="num">{closed}</span>. Fora da
+        amostra prospectiva: <span className="num">{baseline}</span> candidato(s) HISTORICAL /
+        BASELINE (decisão criada antes do início oficial da validação).{" "}
         <Link to="/filtro" className="text-primary hover:underline">
           Ver Filter Effectiveness →
         </Link>
