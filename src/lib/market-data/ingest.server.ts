@@ -132,11 +132,10 @@ async function ingestOne(
       .eq("timeframe", timeframe);
 
     const stalenessMinutes = Math.round((Date.now() - new Date(lastTs).getTime()) / 60_000);
-    const limit = stalenessLimits[timeframe] ?? DEFAULT_STALENESS[timeframe] ?? 240;
-    // Fora do pregão o atraso é natural: só marcamos desatualizado se o
-    // mercado estiver aberto (ou se o dado for muito antigo, ex.: diário).
-    const isStale =
-      stalenessMinutes > limit && (isMarketOpen() || timeframe === "1d" || stalenessMinutes > 4 * 24 * 60);
+    // Atraso = falta o último candle FECHADO esperado para o pregão da B3
+    // (America/Sao_Paulo). Ter dados do pregão anterior não é estar em dia.
+    void stalenessLimits;
+    const isStale = isSeriesStale(timeframe, lastTs);
     const quality: DataQuality = isStale ? "stale" : gaps.length > 0 ? "gap" : "ok";
 
     await supabaseAdmin.from("asset_data_status").upsert(
@@ -297,16 +296,14 @@ export async function runIngestion(options: {
 
 /** Reavalia atraso das séries sem chamar o provedor (usado pela tela de dados). */
 export async function refreshStaleness(): Promise<void> {
-  const limits = await readSetting<Record<string, number>>("data.staleness_minutes", DEFAULT_STALENESS);
   const { data: rows } = await supabaseAdmin
     .from("asset_data_status")
     .select("id, timeframe, last_candle_ts, quality");
   for (const row of rows ?? []) {
     if (!row.last_candle_ts) continue;
     const minutes = Math.round((Date.now() - new Date(row.last_candle_ts).getTime()) / 60_000);
-    const isStale =
-      minutes > (limits[row.timeframe] ?? DEFAULT_STALENESS[row.timeframe] ?? 240) &&
-      (isMarketOpen() || row.timeframe === "1d" || minutes > 4 * 24 * 60);
+    const tf = row.timeframe as IngestTimeframe;
+    const isStale = TIMEFRAME_MINUTES[tf] ? isSeriesStale(tf, row.last_candle_ts) : false;
     await supabaseAdmin
       .from("asset_data_status")
       .update({
