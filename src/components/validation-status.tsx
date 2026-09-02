@@ -6,6 +6,7 @@ import {
   DEFAULT_VALIDATION_THRESHOLDS,
   computeGroupStats,
   isApproved,
+  isForward,
   isRejected,
   statusTone,
   validationStatus,
