@@ -6,6 +6,8 @@ import { OpportunityFunnel } from "@/components/opportunity-funnel";
 import { ValidationStatusCard } from "@/components/validation-status";
 import { InfoHint } from "@/components/info-hint";
 import { confidenceTone, protectionTone, verdictTone, DEFAULT_CONFIDENCE_RULES } from "@/lib/decision";
+import { isSeriesStale } from "@/lib/market-data/session";
+import { TIMEFRAME_MINUTES, type IngestTimeframe } from "@/lib/market-data/types";
 
 import {
   DEFAULT_BANDS,
@@ -57,7 +59,7 @@ async function loadDashboard() {
     supabase
       .from("signals")
       .select(
-        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, price, risk_reward, timeframe, regime, risk_gate_decision, gate_reasons, assets(symbol, name)",
+        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, created_at, price, risk_reward, timeframe, regime, risk_gate_decision, gate_reasons, assets(symbol, name)",
       )
       .order("generated_at", { ascending: false })
       .limit(40),
@@ -77,7 +79,7 @@ async function loadDashboard() {
       .from("rejected_candidates")
       .select("id", { count: "exact", head: true })
       .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
-    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale"),
+    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale, last_candle_ts"),
     supabase
       .from("ingestion_runs")
       .select("finished_at, status")
@@ -87,7 +89,7 @@ async function loadDashboard() {
     supabase.from("candidate_outcomes").select("id", { count: "exact", head: true }).neq("status", "closed"),
     supabase
       .from("engine_versions")
-      .select("version, label, is_active")
+      .select("version, label, is_active, validation_started_at")
       .eq("is_active", true)
       .limit(1),
   ]);
@@ -112,7 +114,14 @@ async function loadDashboard() {
     registeredAssets: assets.count ?? 0,
     assetsWithData: new Set(status.map((s) => s.asset_id)).size,
     seriesCount: status.length,
-    staleSeries: status.filter((s) => s.is_stale).length,
+    // Atraso avaliado AGORA contra o último candle fechado esperado do pregão
+    // da B3 — não o valor congelado na última ingestão.
+    staleSeries: status.filter((s) =>
+      TIMEFRAME_MINUTES[s.timeframe as IngestTimeframe]
+        ? isSeriesStale(s.timeframe as IngestTimeframe, s.last_candle_ts)
+        : s.is_stale,
+    ).length,
+    validationStartedAt: engine.data?.[0]?.validation_started_at ?? null,
     lastIngestion: lastIngestion.data?.[0] ?? null,
     outcomesClosed: outClosed.count ?? 0,
     outcomesTracking: outTracking.count ?? 0,
@@ -124,15 +133,44 @@ async function loadDashboard() {
 
 type RegimeEvidence = { label: string; value: string; supports: string };
 
+/** Distingue visualmente decisão prospectiva (FORWARD) de registro histórico. */
+function CohortBadge({ forward }: { forward: boolean }) {
+  if (forward) {
+    return (
+      <span className="ml-2 rounded border border-success/40 px-1 py-0.5 text-[10px] uppercase tracking-wide text-success">
+        Forward
+      </span>
+    );
+  }
+  return (
+    <span
+      className="ml-2 rounded border border-border px-1 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground"
+      title="Registro histórico/baseline: decidido antes do início da validação prospectiva. Não representa sinal atual."
+    >
+      Histórico · não é sinal atual
+    </span>
+  );
+}
+
 function Painel() {
   const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboard });
 
   const bands = data?.bands ?? DEFAULT_BANDS;
   const signals = data?.signals ?? [];
-  const approved = signals.filter(
+  const validationStart = data?.validationStartedAt ?? null;
+  // FORWARD = decisão criada depois do início oficial da validação prospectiva.
+  // Tudo anterior permanece no banco, mas é HISTORICAL/BASELINE — nunca é
+  // apresentado como oportunidade atual.
+  const isForward = (s: { created_at?: string | null }) =>
+    !!validationStart && !!s.created_at && new Date(s.created_at) >= new Date(validationStart);
+  const forwardSignals = signals.filter(isForward);
+  const approved = forwardSignals.filter(
     (s) => s.risk_gate_decision === "approved" && Number(s.score) >= bands.moderate,
   );
-  const candidates = signals.filter((s) => Number(s.score) >= bands.undefined);
+  const candidates = forwardSignals.filter((s) => Number(s.score) >= bands.undefined);
+  const historicalCandidates = signals.filter(
+    (s) => !isForward(s) && Number(s.score) >= bands.undefined,
+  );
   const ranking = [...signals].sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 10);
   const regimeEvidence =
     ((data?.regime?.details as { evidence?: RegimeEvidence[] } | null)?.evidence ?? []);
@@ -203,12 +241,12 @@ function Painel() {
           )}
         </div>
         <Stat
-          label="Existem oportunidades?"
+          label="Existem oportunidades agora? (FORWARD)"
           value={String(candidates.length)}
-          hint={`${data?.assetsWithData ?? 0} ativos com dados ingeridos (${data?.seriesCount ?? 0} séries ativo/timeframe) · ${data?.registeredAssets ?? 0} ativos cadastrados`}
+          hint={`${historicalCandidates.length} candidato(s) HISTORICAL/BASELINE fora da amostra prospectiva · ${data?.assetsWithData ?? 0} ativos com dados (${data?.seriesCount ?? 0} séries)`}
         />
         <Stat
-          label="Quais passaram pelos filtros?"
+          label="Quais passaram pelos filtros? (FORWARD)"
           value={String(approved.length)}
           hint={`${data?.rejected7d ?? 0} candidatos recusados nos últimos 7 dias`}
           tone={approved.length > 0 ? "text-success" : "text-muted-foreground"}
@@ -296,6 +334,7 @@ function Painel() {
                         >
                           {s.assets?.symbol}
                         </Link>
+                        <CohortBadge forward={isForward(s)} />
                       </td>
                       <td className={`num py-2 font-semibold ${scoreTone(Number(s.score), bands)}`}>
                         {fmtNum(Number(s.score), 0)}
@@ -351,6 +390,7 @@ function Painel() {
                     >
                       {s.assets?.symbol}
                       <span className="ml-1 text-xs text-muted-foreground">{s.timeframe}</span>
+                      <CohortBadge forward={isForward(s)} />
                     </Link>
                     <span className="inline-flex items-center gap-1 text-xs">
                       <GateTag value={s.risk_gate_decision} />

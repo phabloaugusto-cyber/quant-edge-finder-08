@@ -2026,6 +2026,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      call_cron_endpoint: { Args: { _path: string }; Returns: number }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
