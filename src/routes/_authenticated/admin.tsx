@@ -67,8 +67,11 @@ function Admin() {
   });
 
   const saveSetting = useMutation({
-    mutationFn: async ({ key, value }: { key: string; value: unknown }) => {
-      const { error } = await supabase.from("system_settings").update({ value }).eq("key", key);
+    mutationFn: async ({ key, value }: { key: string; value: Record<string, unknown> }) => {
+      const { error } = await supabase
+        .from("system_settings")
+        .update({ value: value as never })
+        .eq("key", key);
       if (error) throw error;
     },
     onSuccess: () => {
