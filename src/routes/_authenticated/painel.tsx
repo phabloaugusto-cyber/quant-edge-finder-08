@@ -1,0 +1,260 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
+import {
+  DEFAULT_BANDS,
+  REGIME_LABELS,
+  classify,
+  fmtDateTime,
+  fmtNum,
+  scoreTone,
+  type ScoreBands,
+} from "@/lib/quant";
+
+export const Route = createFileRoute("/_authenticated/painel")({
+  head: () => ({
+    meta: [
+      { title: "Painel de oportunidades — Quant Terminal" },
+      {
+        name: "description",
+        content:
+          "Regime de mercado, ranking de oportunidades por score, sinais recentes e operações simuladas em aberto.",
+      },
+      { property: "og:title", content: "Painel de oportunidades — Quant Terminal" },
+      {
+        property: "og:description",
+        content: "Score de oportunidades, Risk Gate e desempenho do sistema em um só painel.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Painel,
+});
+
+async function loadDashboard() {
+  const [settings, signals, trades, regimes, assets] = await Promise.all([
+    supabase.from("system_settings").select("key, value"),
+    supabase
+      .from("signals")
+      .select("id, score, direction, classification, generated_at, price, risk_reward, timeframe, regime, risk_gate_decision, assets(symbol, name)")
+      .order("generated_at", { ascending: false })
+      .limit(40),
+    supabase.from("paper_trades").select("*, assets(symbol)").eq("status", "open").limit(20),
+    supabase
+      .from("market_regimes")
+      .select("regime, confidence, ts, scope")
+      .order("ts", { ascending: false })
+      .limit(1),
+    supabase.from("assets").select("id", { count: "exact", head: true }).eq("is_active", true),
+  ]);
+
+  const bands =
+    ((settings.data?.find((s) => s.key === "score_bands")?.value as ScoreBands | undefined) ??
+      DEFAULT_BANDS);
+
+  return {
+    bands,
+    signals: signals.data ?? [],
+    trades: trades.data ?? [],
+    regime: regimes.data?.[0] ?? null,
+    activeAssets: assets.count ?? 0,
+  };
+}
+
+function Painel() {
+  const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboard });
+
+  const bands = data?.bands ?? DEFAULT_BANDS;
+  const signals = data?.signals ?? [];
+  const approved = signals.filter(
+    (s) => s.risk_gate_decision === "approved" && Number(s.score) >= bands.moderate,
+  );
+  const ranking = [...signals].sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 10);
+
+  return (
+    <AppShell>
+      <PageHeader
+        title="Mercado agora"
+        subtitle="A pergunta não é para onde o preço vai, e sim se existe evidência estatística suficiente para assumir o risco."
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat
+          label="Regime atual"
+          value={data?.regime ? REGIME_LABELS[data.regime.regime] ?? "—" : "Sem leitura"}
+          hint={data?.regime ? `Confiança ${fmtNum(Number(data.regime.confidence), 0)}%` : "Aguardando dados de mercado"}
+        />
+        <Stat label="Ativos monitorados" value={String(data?.activeAssets ?? 0)} hint="Cadastro ativo" />
+        <Stat
+          label="Oportunidades aprovadas"
+          value={String(approved.length)}
+          hint="Após Risk Engine e Risk Gate"
+          tone={approved.length > 0 ? "text-success" : "text-muted-foreground"}
+        />
+        <Stat
+          label="Paper trades abertos"
+          value={String(data?.trades.length ?? 0)}
+          hint="Simulações em andamento"
+        />
+      </div>
+
+      {!isLoading && approved.length === 0 && (
+        <div className="panel mt-4 border-warning/40 p-6 text-center">
+          <p className="num text-lg font-semibold text-warning">
+            NENHUMA OPORTUNIDADE DE ALTA QUALIDADE NO MOMENTO
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Não operar é uma decisão válida e desejável. O sistema só apresenta um setup quando os
+            modelos, o regime e o risco/retorno sustentam a operação.
+          </p>
+        </div>
+      )}
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <Panel title="Ranking de oportunidades" className="lg:col-span-2">
+          {ranking.length === 0 ? (
+            <EmptyState text="Nenhum sinal registrado ainda. Assim que houver candles e a análise for executada, o ranking aparece aqui." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="label-caps border-b border-border text-left">
+                    <th className="pb-2">Ativo</th>
+                    <th className="pb-2">Score</th>
+                    <th className="pb-2">Classificação</th>
+                    <th className="pb-2">R/R</th>
+                    <th className="pb-2">Gate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ranking.map((s) => (
+                    <tr key={s.id} className="border-b border-border/60 last:border-0">
+                      <td className="py-2">
+                        <Link
+                          to="/ativos/$symbol"
+                          params={{ symbol: s.assets?.symbol ?? "" }}
+                          className="num font-medium hover:text-primary"
+                        >
+                          {s.assets?.symbol}
+                        </Link>
+                      </td>
+                      <td className={`num py-2 font-semibold ${scoreTone(Number(s.score), bands)}`}>
+                        {fmtNum(Number(s.score), 0)}
+                      </td>
+                      <td className="py-2 text-xs text-muted-foreground">
+                        {classify(Number(s.score), bands)}
+                      </td>
+                      <td className="num py-2">{fmtNum(Number(s.risk_reward))}</td>
+                      <td className="py-2 text-xs">
+                        <GateTag value={s.risk_gate_decision} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+
+        <div className="space-y-4">
+          <Panel title="Faixas de classificação">
+            <ul className="space-y-1 text-sm">
+              <li className="flex justify-between">
+                <span>Excepcional</span>
+                <span className="num text-success">{bands.exceptional}–100</span>
+              </li>
+              <li className="flex justify-between">
+                <span>Forte</span>
+                <span className="num text-success">{bands.strong}–{bands.exceptional - 1}</span>
+              </li>
+              <li className="flex justify-between">
+                <span>Moderada / observar</span>
+                <span className="num text-primary">{bands.moderate}–{bands.strong - 1}</span>
+              </li>
+              <li className="flex justify-between">
+                <span>Indefinido</span>
+                <span className="num text-warning">{bands.undefined}–{bands.moderate - 1}</span>
+              </li>
+              <li className="flex justify-between">
+                <span>Não operar</span>
+                <span className="num text-destructive">&lt; {bands.undefined}</span>
+              </li>
+            </ul>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Configurável em Administração, sem alterar código.
+            </p>
+          </Panel>
+
+          <Panel title="Últimos sinais">
+            {signals.length === 0 ? (
+              <EmptyState text="Sem sinais registrados." />
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {signals.slice(0, 6).map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-2">
+                    <span className="num">{s.assets?.symbol}</span>
+                    <span className="text-xs text-muted-foreground">{fmtDateTime(s.generated_at)}</span>
+                    <span className={`num ${scoreTone(Number(s.score), bands)}`}>
+                      {fmtNum(Number(s.score), 0)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Panel title="Operações simuladas abertas">
+          {(data?.trades.length ?? 0) === 0 ? (
+            <EmptyState text="Nenhuma operação simulada aberta." />
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {data?.trades.map((t) => (
+                <li key={t.id} className="flex items-center justify-between">
+                  <span className="num">{t.assets?.symbol}</span>
+                  <span className="text-xs uppercase text-muted-foreground">{t.direction}</span>
+                  <span className="num">{fmtNum(Number(t.entry_price))}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+        <Panel title="Performance do sistema">
+          <p className="text-sm text-muted-foreground">
+            Expectancy, profit factor, drawdown e acurácia recente aparecem aqui assim que existirem
+            resultados de paper trading registrados.
+          </p>
+          <Link to="/performance" className="mt-3 inline-block text-sm text-primary hover:underline">
+            Abrir página de performance →
+          </Link>
+        </Panel>
+      </div>
+    </AppShell>
+  );
+}
+
+export function GateTag({ value }: { value: string }) {
+  const map: Record<string, string> = {
+    approved: "border-success/40 text-success",
+    blocked: "border-destructive/40 text-destructive",
+    review: "border-warning/40 text-warning",
+  };
+  const label: Record<string, string> = {
+    approved: "Aprovado",
+    blocked: "Bloqueado",
+    review: "Em análise",
+  };
+  return (
+    <span className={`rounded border px-2 py-0.5 text-[11px] ${map[value] ?? ""}`}>
+      {label[value] ?? value}
+    </span>
+  );
+}
+
+export function EmptyState({ text }: { text: string }) {
+  return <p className="py-6 text-center text-sm text-muted-foreground">{text}</p>;
+}
