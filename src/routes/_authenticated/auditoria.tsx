@@ -171,7 +171,7 @@ function Auditoria() {
     try {
       const r = await runAnalysis({ data: {} });
       toast.success(`Análise ${r.engineVersion} concluída`, {
-        description: `${r.indicatorsComputed} indicadores gravados · ${r.funnel.approved} aprovado(s) de ${r.funnel.combinations_analyzed} combinações`,
+        description: `${r.indicatorsComputed} indicadores gravados · ${r.funnel['approved']} aprovado(s) de ${r.funnel['combinations_analyzed']} combinações`,
       });
       await queryClient.invalidateQueries();
     } catch (e) {
