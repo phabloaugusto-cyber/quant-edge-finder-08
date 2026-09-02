@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
+import { authorizeCron } from "@/lib/cron-guard";
 
 export const Route = createFileRoute("/api/public/cron/run-analysis")({
   server: {
