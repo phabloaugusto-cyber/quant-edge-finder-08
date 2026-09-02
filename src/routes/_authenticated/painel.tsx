@@ -133,7 +133,12 @@ function Painel() {
         </div>
       )}
 
+      <div className="mt-4">
+        <OpportunityFunnel run={data?.run ?? null} />
+      </div>
+
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
+
         <Panel title="Ranking de oportunidades" className="lg:col-span-2">
           {ranking.length === 0 ? (
             <EmptyState text="Nenhum sinal registrado ainda. Assim que houver candles e a análise for executada, o ranking aparece aqui." />
