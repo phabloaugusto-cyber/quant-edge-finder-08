@@ -6,7 +6,7 @@ import { OpportunityFunnel } from "@/components/opportunity-funnel";
 import { ValidationStatusCard } from "@/components/validation-status";
 import { InfoHint } from "@/components/info-hint";
 import { confidenceTone, protectionTone, verdictTone, DEFAULT_CONFIDENCE_RULES } from "@/lib/decision";
-import { isSeriesStale } from "@/lib/market-data/session";
+import { isSeriesStale, expectedLastClosedCandle } from "@/lib/market-data/session";
 import { TIMEFRAME_MINUTES, type IngestTimeframe } from "@/lib/market-data/types";
 
 import {
