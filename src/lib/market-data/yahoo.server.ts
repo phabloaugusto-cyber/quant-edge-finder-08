@@ -1,0 +1,120 @@
+import type {
+  FetchCandlesParams,
+  IngestTimeframe,
+  MarketDataProvider,
+  RawCandle,
+} from "./types";
+
+// Provedor gratuito, sem chave de API, com cobertura da B3 (sufixo .SA) e
+// suporte a intradiário (5m/15m/60m) e diário. Escolhido para a fase de
+// validação por custo zero e ausência de cadastro; a interface
+// MarketDataProvider permite trocar por brapi.dev / provedor pago depois.
+
+const INTERVAL: Record<IngestTimeframe, string> = {
+  "5m": "5m",
+  "15m": "15m",
+  "1h": "60m",
+  "1d": "1d",
+};
+
+function rangeFor(days: number): string {
+  if (days <= 5) return "5d";
+  if (days <= 30) return "1mo";
+  if (days <= 90) return "3mo";
+  if (days <= 180) return "6mo";
+  if (days <= 365) return "1y";
+  return "2y";
+}
+
+interface YahooChartResponse {
+  chart?: {
+    error?: { code?: string; description?: string } | null;
+    result?: Array<{
+      timestamp?: number[];
+      indicators?: {
+        quote?: Array<{
+          open?: (number | null)[];
+          high?: (number | null)[];
+          low?: (number | null)[];
+          close?: (number | null)[];
+          volume?: (number | null)[];
+        }>;
+      };
+    }>;
+  };
+}
+
+export const yahooProvider: MarketDataProvider = {
+  code: "yahoo_finance",
+  name: "Yahoo Finance (chart API)",
+
+  supports(timeframe) {
+    return timeframe in INTERVAL;
+  },
+
+  toProviderSymbol(symbol) {
+    if (symbol === "IBOV") return "^BVSP";
+    return symbol.endsWith(".SA") ? symbol : `${symbol}.SA`;
+  },
+
+  async fetchCandles({ providerSymbol, timeframe, lookbackDays }: FetchCandlesParams): Promise<RawCandle[]> {
+    const url =
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(providerSymbol)}` +
+      `?interval=${INTERVAL[timeframe]}&range=${rangeFor(lookbackDays)}&includePrePost=false`;
+
+    const res = await fetch(url, {
+      headers: {
+        "user-agent": "Mozilla/5.0 (compatible; QuantTerminal/1.0)",
+        accept: "application/json",
+      },
+    });
+
+    if (!res.ok) {
+      throw new Error(`Provedor respondeu ${res.status} para ${providerSymbol} (${timeframe})`);
+    }
+
+    const json = (await res.json()) as YahooChartResponse;
+    if (json.chart?.error) {
+      throw new Error(
+        `Provedor recusou ${providerSymbol}: ${json.chart.error.description ?? json.chart.error.code ?? "erro desconhecido"}`,
+      );
+    }
+
+    const result = json.chart?.result?.[0];
+    const stamps = result?.timestamp ?? [];
+    const q = result?.indicators?.quote?.[0];
+    if (!q || stamps.length === 0) return [];
+
+    const candles: RawCandle[] = [];
+    for (let i = 0; i < stamps.length; i++) {
+      const open = q.open?.[i];
+      const high = q.high?.[i];
+      const low = q.low?.[i];
+      const close = q.close?.[i];
+      const stamp = stamps[i];
+      // Candles incompletos do provedor são descartados — nunca preenchidos
+      // com valores estimados.
+      if (
+        stamp == null ||
+        open == null ||
+        high == null ||
+        low == null ||
+        close == null ||
+        !Number.isFinite(open) ||
+        !Number.isFinite(close)
+      ) {
+        continue;
+      }
+      candles.push({
+        ts: new Date(stamp * 1000).toISOString(),
+        open,
+        high,
+        low,
+        close,
+        volume: Number(q.volume?.[i] ?? 0),
+      });
+    }
+
+    return candles.sort((a, b) => a.ts.localeCompare(b.ts));
+  },
+};
