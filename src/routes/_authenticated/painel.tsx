@@ -66,7 +66,7 @@ async function loadDashboard() {
       .from("market_regimes")
       .select("regime, confidence, ts, scope, timeframe, details, assets(symbol)")
       .order("ts", { ascending: false })
-      .limit(1),
+      .limit(60),
     supabase.from("assets").select("id", { count: "exact", head: true }).eq("is_active", true),
     supabase
       .from("analysis_runs")
