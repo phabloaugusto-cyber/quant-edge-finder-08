@@ -122,7 +122,9 @@ export const FUNNEL_STAGES = [
   { key: "statistical_edge", label: "Com vantagem estatística" },
   { key: "regime_compatible", label: "Compatíveis com o regime atual" },
   { key: "risk_accepted", label: "Com risco aceitável" },
-  { key: "high_confidence", label: "Com alta confiança" },
+  // Esta etapa NÃO exige "alta confiança": ela verifica se o grau de confiança
+  // convertido em escala numérica atinge o mínimo exigido (min_confidence).
+  { key: "high_confidence", label: "Confiança ≥ mínimo exigido" },
   { key: "approved", label: "Aprovados" },
 ] as const;
 

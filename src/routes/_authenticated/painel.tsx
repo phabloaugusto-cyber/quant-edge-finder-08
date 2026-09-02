@@ -77,7 +77,7 @@ async function loadDashboard() {
       .limit(1),
     supabase
       .from("rejected_candidates")
-      .select("id", { count: "exact", head: true })
+      .select("id, created_at")
       .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
     supabase.from("asset_data_status").select("asset_id, timeframe, is_stale, last_candle_ts"),
     supabase
@@ -85,8 +85,17 @@ async function loadDashboard() {
       .select("finished_at, status")
       .order("started_at", { ascending: false })
       .limit(1),
-    supabase.from("candidate_outcomes").select("id", { count: "exact", head: true }).eq("status", "closed"),
-    supabase.from("candidate_outcomes").select("id", { count: "exact", head: true }).neq("status", "closed"),
+    // Contadores de Forward Validation usam EXCLUSIVAMENTE a coorte prospectiva.
+    supabase
+      .from("candidate_outcomes")
+      .select("id", { count: "exact", head: true })
+      .eq("sample_cohort", "forward")
+      .eq("status", "closed"),
+    supabase
+      .from("candidate_outcomes")
+      .select("id", { count: "exact", head: true })
+      .eq("sample_cohort", "forward")
+      .neq("status", "closed"),
     supabase
       .from("engine_versions")
       .select("version, label, is_active, validation_started_at")
