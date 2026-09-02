@@ -49,24 +49,63 @@ async function readConfig(): Promise<OutcomeConfig> {
   };
 }
 
+/**
+ * Início oficial da Forward Validation (engine ativo congelado).
+ * Só decisões criadas em ou após esse instante entram na amostra prospectiva.
+ */
+async function forwardValidationStartedAt(): Promise<string | null> {
+  const { data } = await supabaseAdmin
+    .from("engine_versions")
+    .select("validation_started_at")
+    .eq("is_active", true)
+    .order("frozen_at", { ascending: false })
+    .limit(1);
+  return data?.[0]?.validation_started_at ?? null;
+}
+
+/** Classificação temporal imutável de um candidato. */
+function temporalFields(
+  signalCandleAt: string,
+  decisionCreatedAt: string,
+  fvStart: string | null,
+) {
+  const cohort =
+    fvStart && new Date(decisionCreatedAt).getTime() >= new Date(fvStart).getTime()
+      ? "forward"
+      : "historical";
+  // O Outcome Engine nunca pode observar mercado anterior à decisão real,
+  // mesmo que o candle de origem seja mais antigo.
+  const observation =
+    new Date(decisionCreatedAt).getTime() > new Date(signalCandleAt).getTime()
+      ? decisionCreatedAt
+      : signalCandleAt;
+  return {
+    signal_candle_at: signalCandleAt,
+    decision_created_at: decisionCreatedAt,
+    observation_started_at: observation,
+    sample_cohort: cohort,
+  };
+}
+
 /** Cria o registro de acompanhamento para todo candidato ainda não inscrito. */
 async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
-  const [{ data: tracked }, { data: signals }, { data: rejected }] = await Promise.all([
+  const [{ data: tracked }, { data: signals }, { data: rejected }, fvStart] = await Promise.all([
     supabaseAdmin.from("candidate_outcomes").select("signal_id, rejected_candidate_id"),
     supabaseAdmin
       .from("signals")
       .select(
-        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, verdict, risk_gate_decision, direction, generated_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, regime",
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, verdict, risk_gate_decision, direction, generated_at, created_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, regime",
       )
       .order("generated_at", { ascending: false })
       .limit(3000),
     supabaseAdmin
       .from("rejected_candidates")
       .select(
-        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, rejected_stage, direction, generated_at, price, stop_price, target_price, opportunity_score, protection_score, confidence_grade, sample_size, regime",
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, rejected_stage, direction, generated_at, created_at, price, stop_price, target_price, opportunity_score, protection_score, confidence_grade, sample_size, regime",
       )
       .order("generated_at", { ascending: false })
       .limit(3000),
+    forwardValidationStartedAt(),
   ]);
 
   const seenSignals = new Set((tracked ?? []).map((t) => t.signal_id).filter(Boolean) as string[]);
