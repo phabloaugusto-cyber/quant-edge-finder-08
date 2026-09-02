@@ -151,7 +151,9 @@ function Painel() {
                 <thead>
                   <tr className="label-caps border-b border-border text-left">
                     <th className="pb-2">Ativo</th>
-                    <th className="pb-2">Score</th>
+                    <th className="pb-2">Opportunity</th>
+                    <th className="pb-2">Protection</th>
+                    <th className="pb-2">Confiança</th>
                     <th className="pb-2">Classificação</th>
                     <th className="pb-2">R/R</th>
                     <th className="pb-2">Gate</th>
@@ -172,6 +174,17 @@ function Painel() {
                       <td className={`num py-2 font-semibold ${scoreTone(Number(s.score), bands)}`}>
                         {fmtNum(Number(s.score), 0)}
                       </td>
+                      <td
+                        className={`num py-2 ${protectionTone(
+                          s.protection_score === null ? null : Number(s.protection_score),
+                        )}`}
+                      >
+                        {s.protection_score === null ? "—" : fmtNum(Number(s.protection_score), 0)}
+                      </td>
+                      <td className={`num py-2 text-xs ${confidenceTone(s.confidence_grade)}`}>
+                        {s.confidence_grade ?? "—"}
+                        <span className="ml-1 text-muted-foreground">N={s.sample_size ?? 0}</span>
+                      </td>
                       <td className="py-2 text-xs text-muted-foreground">
                         {classify(Number(s.score), bands)}
                       </td>
@@ -180,6 +193,7 @@ function Painel() {
                         <GateTag value={s.risk_gate_decision} />
                       </td>
                     </tr>
+
                   ))}
                 </tbody>
               </table>
