@@ -115,7 +115,48 @@ function AtivoPage() {
         subtitle={asset ? `${asset.name ?? ""} · ${asset.market}${asset.sector ? ` · ${asset.sector}` : ""}` : "Ativo não encontrado"}
       />
 
+      {last && (
+        <Panel title="Decisão completa" className="mb-4">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="space-y-1 text-sm">
+              <Row label="Opportunity Score" value={`${fmtNum(Number(last.score), 0)}/100`} tone={scoreTone(Number(last.score))} />
+              <Row
+                label="Protection Score"
+                value={last.protection_score === null ? "—" : `${fmtNum(Number(last.protection_score), 0)}/100`}
+                tone={protectionTone(last.protection_score === null ? null : Number(last.protection_score))}
+              />
+              <Row
+                label="Confidence"
+                value={`${last.confidence_grade ?? "—"} · N=${last.sample_size ?? 0}`}
+                tone={confidenceTone(last.confidence_grade)}
+              />
+              <Row label="Regime" value={last.regime ? REGIME_LABELS[last.regime] ?? last.regime : "—"} />
+              <Row label="Risco/retorno" value={last.risk_reward ? `1:${fmtNum(Number(last.risk_reward))}` : "—"} />
+              <Row label="Engine" value={last.engine_version} />
+            </div>
+            <div>
+              <div className="label-caps mb-2 text-success">Fatores favoráveis</div>
+              <FactorList items={(data?.factors ?? []).filter((f) => f.kind === "positive")} empty="Nenhum registrado." />
+            </div>
+            <div>
+              <div className="label-caps mb-2 text-destructive">Fatores contrários</div>
+              <FactorList items={(data?.factors ?? []).filter((f) => f.kind !== "positive")} empty="Nenhum registrado." />
+            </div>
+          </div>
+          <div className="mt-4 border-t border-border pt-3">
+            <span className="label-caps">Decisão final</span>
+            <div className={`num mt-1 text-lg font-semibold ${verdictTone(last.verdict)}`}>
+              {last.verdict ?? (last.risk_gate_decision === "approved" ? "APROVADO" : "REJEITADO")}
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {(last.gate_reasons ?? []).join(" · ") || "Sem motivo registrado."}
+            </p>
+          </div>
+        </Panel>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+
         <Stat label="Último fechamento" value={candle ? fmtNum(Number(candle.close)) : "—"} hint={candle ? fmtDateTime(candle.ts) : "Sem candles"} />
         <Stat
           label="Score atual"
