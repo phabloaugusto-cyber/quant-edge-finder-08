@@ -332,9 +332,26 @@ function Painel() {
               </span>
             </li>
             {(data?.staleSeriesList?.length ?? 0) > 0 && (
-              <li className="text-xs text-warning">
-                Atrasadas:{" "}
-                {data!.staleSeriesList.map((s) => `${s.symbol} ${s.timeframe} (último ${fmtDateTime(s.last)})`).join(" · ")}
+              <li className="space-y-1 text-[11px] text-warning">
+                <span className="label-caps block text-warning">Séries atrasadas (ausência de dado, não condição de mercado)</span>
+                {data!.staleSeriesList.map((s) => (
+                  <div key={`${s.symbol}-${s.timeframe}`} className="rounded border border-warning/30 px-2 py-1">
+                    <span className="num font-medium">
+                      {s.symbol} {s.timeframe}
+                    </span>
+                    <div className="text-muted-foreground">
+                      Último candle: {fmtDateTime(s.last)} · Esperado: {fmtDateTime(s.expected)}
+                    </div>
+                    <div className="text-muted-foreground">
+                      Fornecedor: {s.provider} · Última tentativa: {fmtDateTime(s.lastAttempt)} · Último
+                      sucesso: {fmtDateTime(s.lastSuccess)} · Falhas seguidas: {s.failures}
+                    </div>
+                    <div className="text-muted-foreground">Motivo: {s.reason}</div>
+                    <div className="text-muted-foreground">
+                      Próxima tentativa: no próximo ciclo de ingestão agendado
+                    </div>
+                  </div>
+                ))}
               </li>
             )}
             <li className="flex items-baseline justify-between gap-2">
