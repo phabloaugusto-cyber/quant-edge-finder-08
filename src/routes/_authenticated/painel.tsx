@@ -6,6 +6,8 @@ import { OpportunityFunnel } from "@/components/opportunity-funnel";
 import { ValidationStatusCard } from "@/components/validation-status";
 import { InfoHint } from "@/components/info-hint";
 import { confidenceTone, protectionTone, verdictTone, DEFAULT_CONFIDENCE_RULES } from "@/lib/decision";
+import { isSeriesStale } from "@/lib/market-data/session";
+import { TIMEFRAME_MINUTES, type IngestTimeframe } from "@/lib/market-data/types";
 
 import {
   DEFAULT_BANDS,
@@ -112,7 +114,14 @@ async function loadDashboard() {
     registeredAssets: assets.count ?? 0,
     assetsWithData: new Set(status.map((s) => s.asset_id)).size,
     seriesCount: status.length,
-    staleSeries: status.filter((s) => s.is_stale).length,
+    // Atraso avaliado AGORA contra o último candle fechado esperado do pregão
+    // da B3 — não o valor congelado na última ingestão.
+    staleSeries: status.filter((s) =>
+      TIMEFRAME_MINUTES[s.timeframe as IngestTimeframe]
+        ? isSeriesStale(s.timeframe as IngestTimeframe, s.last_candle_ts)
+        : s.is_stale,
+    ).length,
+    validationStartedAt: engine.data?.[0]?.validation_started_at ?? null,
     lastIngestion: lastIngestion.data?.[0] ?? null,
     outcomesClosed: outClosed.count ?? 0,
     outcomesTracking: outTracking.count ?? 0,
