@@ -77,16 +77,25 @@ async function loadDashboard() {
       .limit(1),
     supabase
       .from("rejected_candidates")
-      .select("id", { count: "exact", head: true })
+      .select("id, created_at")
       .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
-    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale, last_candle_ts"),
+    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale, last_candle_ts, assets(symbol)"),
     supabase
       .from("ingestion_runs")
       .select("finished_at, status")
       .order("started_at", { ascending: false })
       .limit(1),
-    supabase.from("candidate_outcomes").select("id", { count: "exact", head: true }).eq("status", "closed"),
-    supabase.from("candidate_outcomes").select("id", { count: "exact", head: true }).neq("status", "closed"),
+    // Contadores de Forward Validation usam EXCLUSIVAMENTE a coorte prospectiva.
+    supabase
+      .from("candidate_outcomes")
+      .select("id", { count: "exact", head: true })
+      .eq("sample_cohort", "forward")
+      .eq("status", "closed"),
+    supabase
+      .from("candidate_outcomes")
+      .select("id", { count: "exact", head: true })
+      .eq("sample_cohort", "forward")
+      .neq("status", "closed"),
     supabase
       .from("engine_versions")
       .select("version, label, is_active, validation_started_at")
@@ -99,6 +108,7 @@ async function loadDashboard() {
       DEFAULT_BANDS);
 
   const status = dataStatus.data ?? [];
+  const vStart = engine.data?.[0]?.validation_started_at ?? null;
 
   return {
     bands,
@@ -121,13 +131,30 @@ async function loadDashboard() {
         ? isSeriesStale(s.timeframe as IngestTimeframe, s.last_candle_ts)
         : s.is_stale,
     ).length,
-    validationStartedAt: engine.data?.[0]?.validation_started_at ?? null,
+    staleSeriesList: status
+      .filter((s) =>
+        TIMEFRAME_MINUTES[s.timeframe as IngestTimeframe]
+          ? isSeriesStale(s.timeframe as IngestTimeframe, s.last_candle_ts)
+          : s.is_stale,
+      )
+      .map((s) => ({
+        symbol: s.assets?.symbol ?? "—",
+        timeframe: s.timeframe,
+        last: s.last_candle_ts,
+      })),
+    validationStartedAt: vStart,
     lastIngestion: lastIngestion.data?.[0] ?? null,
     outcomesClosed: outClosed.count ?? 0,
     outcomesTracking: outTracking.count ?? 0,
     engineLabel: engine.data?.[0]?.label ?? "Engine 1.0",
     run: run.data?.[0] ?? null,
-    rejected7d: rejected.count ?? 0,
+    // Rejeições separadas por coorte: nunca somar HISTORICAL em métrica FORWARD.
+    rejectedForward7d: (rejected.data ?? []).filter(
+      (r) => !!vStart && !!r.created_at && new Date(r.created_at) >= new Date(vStart),
+    ).length,
+    rejectedHistorical7d: (rejected.data ?? []).filter(
+      (r) => !vStart || !r.created_at || new Date(r.created_at) < new Date(vStart),
+    ).length,
   };
 }
 
@@ -248,7 +275,7 @@ function Painel() {
         <Stat
           label="Quais passaram pelos filtros? (FORWARD)"
           value={String(approved.length)}
-          hint={`${data?.rejected7d ?? 0} candidatos recusados nos últimos 7 dias`}
+          hint={`${data?.rejectedForward7d ?? 0} recusados FORWARD nos últimos 7 dias · ${data?.rejectedHistorical7d ?? 0} historical/baseline (fora desta métrica)`}
           tone={approved.length > 0 ? "text-success" : "text-muted-foreground"}
         />
         <div className="panel p-4">
@@ -264,12 +291,18 @@ function Painel() {
                 {(data?.seriesCount ?? 0) - (data?.staleSeries ?? 0)}/{data?.seriesCount ?? 0} séries em dia
               </span>
             </li>
+            {(data?.staleSeriesList?.length ?? 0) > 0 && (
+              <li className="text-xs text-warning">
+                Atrasadas:{" "}
+                {data!.staleSeriesList.map((s) => `${s.symbol} ${s.timeframe} (último ${fmtDateTime(s.last)})`).join(" · ")}
+              </li>
+            )}
             <li className="flex items-baseline justify-between gap-2">
               <span className="text-muted-foreground">Última ingestão</span>
               <span className="num text-xs">{fmtDateTime(data?.lastIngestion?.finished_at)}</span>
             </li>
             <li className="flex items-baseline justify-between gap-2">
-              <span className="text-muted-foreground">Forward validation</span>
+              <span className="text-muted-foreground">Forward validation (coorte FORWARD)</span>
               <span className="num">
                 {data?.outcomesClosed ?? 0} concluídos · {data?.outcomesTracking ?? 0} acompanhando
               </span>
