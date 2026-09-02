@@ -222,12 +222,12 @@ function Painel() {
           )}
         </div>
         <Stat
-          label="Existem oportunidades?"
+          label="Existem oportunidades agora? (FORWARD)"
           value={String(candidates.length)}
-          hint={`${data?.assetsWithData ?? 0} ativos com dados ingeridos (${data?.seriesCount ?? 0} séries ativo/timeframe) · ${data?.registeredAssets ?? 0} ativos cadastrados`}
+          hint={`${historicalCandidates.length} candidato(s) HISTORICAL/BASELINE fora da amostra prospectiva · ${data?.assetsWithData ?? 0} ativos com dados (${data?.seriesCount ?? 0} séries)`}
         />
         <Stat
-          label="Quais passaram pelos filtros?"
+          label="Quais passaram pelos filtros? (FORWARD)"
           value={String(approved.length)}
           hint={`${data?.rejected7d ?? 0} candidatos recusados nos últimos 7 dias`}
           tone={approved.length > 0 ? "text-success" : "text-muted-foreground"}
