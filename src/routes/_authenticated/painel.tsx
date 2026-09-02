@@ -426,3 +426,51 @@ export function GateTag({ value }: { value: string }) {
 export function EmptyState({ text }: { text: string }) {
   return <p className="py-6 text-center text-sm text-muted-foreground">{text}</p>;
 }
+
+function ConfidenceHint({ grade, n }: { grade?: string | null; n: number }) {
+  const r = DEFAULT_CONFIDENCE_RULES;
+  return (
+    <InfoHint label="Como a confiança é calculada">
+      <p className="font-medium text-foreground">
+        Confiança {grade ?? "—"} · N = {n}
+      </p>
+      <p className="mt-1 text-muted-foreground">
+        N é o tamanho da amostra histórica de ocorrências semelhantes usada para estimar a
+        vantagem estatística — não é o número de sinais nem o score.
+      </p>
+      <ul className="mt-2 space-y-0.5 text-muted-foreground">
+        <li>N ≥ {r.min_sample_a}: confiança A</li>
+        <li>N ≥ {r.min_sample_b}: confiança B+</li>
+        <li>N ≥ {r.min_sample_c}: confiança B</li>
+        <li>0 &lt; N &lt; {r.min_sample_c}: confiança C (amostra pequena)</li>
+        <li>N = 0: confiança D</li>
+      </ul>
+      <p className="mt-2 text-muted-foreground">
+        Divergência entre modelos ou desempenho fora da amostra abaixo do backtest rebaixam a nota.
+      </p>
+    </InfoHint>
+  );
+}
+
+function GateHint({ reasons }: { reasons: unknown }) {
+  const list = Array.isArray(reasons)
+    ? reasons.map((x) => (typeof x === "string" ? x : JSON.stringify(x)))
+    : [];
+  return (
+    <InfoHint label="Motivos do Risk Gate">
+      <p className="font-medium text-foreground">Decisão do Risk Gate</p>
+      <p className="mt-1 text-muted-foreground">
+        O Gate avalia risco (volatilidade, distância de stop/alvo, resistências, regime). Um score
+        na faixa moderada pode ser aprovado com ressalvas: a oportunidade é apenas moderada, mas
+        nenhum bloqueio de risco foi acionado.
+      </p>
+      {list.length > 0 && (
+        <ul className="mt-2 list-disc space-y-0.5 pl-4 text-muted-foreground">
+          {list.map((rsn, i) => (
+            <li key={i}>{rsn}</li>
+          ))}
+        </ul>
+      )}
+    </InfoHint>
+  );
+}
