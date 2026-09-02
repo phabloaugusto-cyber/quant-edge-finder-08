@@ -4,8 +4,10 @@
 - [x] Etapa 1 — Arquitetura base: banco completo (ativos, candles, indicadores, regimes, estratégias/versões, setups, sinais + subscores + fatores, risk analysis, paper trades, resultados, backtests, métricas, alertas, logs, provedores, configurações), RLS (leitura autenticada / escrita admin), autenticação (e-mail + Google), primeiro usuário vira admin.
 - [x] Interface dark premium (painel, ativos, página do ativo, performance, system health, administração configurável).
 
+- [x] Ingestão de candles reais da B3 (Yahoo Finance via camada de provedores), com anti-duplicidade, detecção de gaps, atraso e falhas, tela "Dados" e endpoint de cron.
+
 ## Próximas etapas
-- [ ] Etapa 2 — Ingestão de candles (camada de provedores) + cálculo de indicadores (SMA/EMA, RSI, MACD, ATR, ADX, Bollinger, volume relativo).
+- [ ] Etapa 2 — Indicadores (SMA/EMA, RSI, MACD, ATR, ADX, Bollinger, volume relativo) sobre os candles reais já ingeridos.
 - [ ] Etapa 3 — Score quantitativo multifator com pesos vindos de system_settings.
 - [ ] Etapa 4 — Detector de regime de mercado (por ativo e por índice).
 - [ ] Etapa 5 — Setups e regras por regime.

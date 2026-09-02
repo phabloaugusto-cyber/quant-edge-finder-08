@@ -1,3 +1,4 @@
+import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getProvider, DEFAULT_PROVIDER_CODE } from "./providers.server";
 import { TIMEFRAME_MINUTES, type DataQuality, type GapInfo, type IngestTimeframe } from "./types";
@@ -42,7 +43,7 @@ function detectGaps(timestamps: string[], timeframe: IngestTimeframe): GapInfo[]
 
     if (timeframe === "1d") {
       // Ignora fins de semana; sinaliza lacunas acima de 4 dias corridos.
-      if (diff <= 4 * 24 * 60 * 60 * 1000) continue;
+      if (diff <= 5 * 24 * 60 * 60 * 1000) continue;
     } else if (prev.toISOString().slice(0, 10) !== curr.toISOString().slice(0, 10)) {
       continue; // troca de pregão
     }
@@ -54,6 +55,14 @@ function detectGaps(timestamps: string[], timeframe: IngestTimeframe): GapInfo[]
     });
   }
   return gaps;
+}
+
+/** Pregão da B3: dias úteis, 10:00–18:15 BRT (13:00–21:15 UTC). */
+function isMarketOpen(now = new Date()): boolean {
+  const day = now.getUTCDay();
+  if (day === 0 || day === 6) return false;
+  const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+  return minutes >= 13 * 60 && minutes <= 21 * 60 + 15;
 }
 
 async function ingestOne(
@@ -129,7 +138,10 @@ async function ingestOne(
 
     const stalenessMinutes = Math.round((Date.now() - new Date(lastTs).getTime()) / 60_000);
     const limit = stalenessLimits[timeframe] ?? DEFAULT_STALENESS[timeframe] ?? 240;
-    const isStale = stalenessMinutes > limit;
+    // Fora do pregão o atraso é natural: só marcamos desatualizado se o
+    // mercado estiver aberto (ou se o dado for muito antigo, ex.: diário).
+    const isStale =
+      stalenessMinutes > limit && (isMarketOpen() || timeframe === "1d" || stalenessMinutes > 4 * 24 * 60);
     const quality: DataQuality = isStale ? "stale" : gaps.length > 0 ? "gap" : "ok";
 
     await supabaseAdmin.from("asset_data_status").upsert(
@@ -142,7 +154,7 @@ async function ingestOne(
         last_success_at: new Date().toISOString(),
         candles_total: count ?? 0,
         gaps_detected: gaps.length,
-        gap_details: gaps.slice(-10),
+        gap_details: gaps.slice(-10) as unknown as Json,
         is_stale: isStale,
         staleness_minutes: stalenessMinutes,
         quality,
@@ -282,7 +294,7 @@ export async function runIngestion(options: {
     level: ok === results.length ? "info" : "warn",
     source: `ingest:${providerCode}`,
     message: `Ingestão (${options.trigger}): ${ok}/${results.length} séries atualizadas, ${results.reduce((a, r) => a + r.inserted, 0)} candles novos.`,
-    context: { results },
+    context: ({ results } as unknown as Json),
   });
 
   return { provider: providerCode, results };
@@ -297,7 +309,9 @@ export async function refreshStaleness(): Promise<void> {
   for (const row of rows ?? []) {
     if (!row.last_candle_ts) continue;
     const minutes = Math.round((Date.now() - new Date(row.last_candle_ts).getTime()) / 60_000);
-    const isStale = minutes > (limits[row.timeframe] ?? DEFAULT_STALENESS[row.timeframe] ?? 240);
+    const isStale =
+      minutes > (limits[row.timeframe] ?? DEFAULT_STALENESS[row.timeframe] ?? 240) &&
+      (isMarketOpen() || row.timeframe === "1d" || minutes > 4 * 24 * 60);
     await supabaseAdmin
       .from("asset_data_status")
       .update({

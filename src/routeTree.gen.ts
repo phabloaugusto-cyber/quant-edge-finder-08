@@ -14,12 +14,14 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAtivosRouteImport } from './routes/_authenticated/ativos'
+import { Route as AuthenticatedDadosRouteImport } from './routes/_authenticated/dados'
 import { Route as AuthenticatedFiltroRouteImport } from './routes/_authenticated/filtro'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedSaudeRouteImport } from './routes/_authenticated/saude'
 import { Route as AuthenticatedValidacaoRouteImport } from './routes/_authenticated/validacao'
 import { Route as AuthenticatedAtivosSymbolRouteImport } from './routes/_authenticated/ativos_.$symbol'
+import { Route as ApiPublicCronIngestCandlesRouteImport } from './routes/api/public/cron/ingest-candles'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -43,6 +45,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
 const AuthenticatedAtivosRoute = AuthenticatedAtivosRouteImport.update({
   id: '/ativos',
   path: '/ativos',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDadosRoute = AuthenticatedDadosRouteImport.update({
+  id: '/dados',
+  path: '/dados',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedFiltroRoute = AuthenticatedFiltroRouteImport.update({
@@ -77,30 +84,40 @@ const AuthenticatedAtivosSymbolRoute =
     path: '/ativos/$symbol',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicCronIngestCandlesRoute =
+  ApiPublicCronIngestCandlesRouteImport.update({
+    id: '/api/public/cron/ingest-candles',
+    path: '/api/public/cron/ingest-candles',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ativos': typeof AuthenticatedAtivosRoute
+  '/dados': typeof AuthenticatedDadosRoute
   '/filtro': typeof AuthenticatedFiltroRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/saude': typeof AuthenticatedSaudeRoute
   '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
+  '/api/public/cron/ingest-candles': typeof ApiPublicCronIngestCandlesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ativos': typeof AuthenticatedAtivosRoute
+  '/dados': typeof AuthenticatedDadosRoute
   '/filtro': typeof AuthenticatedFiltroRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/saude': typeof AuthenticatedSaudeRoute
   '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
+  '/api/public/cron/ingest-candles': typeof ApiPublicCronIngestCandlesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -109,12 +126,14 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/ativos': typeof AuthenticatedAtivosRoute
+  '/_authenticated/dados': typeof AuthenticatedDadosRoute
   '/_authenticated/filtro': typeof AuthenticatedFiltroRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/saude': typeof AuthenticatedSaudeRoute
   '/_authenticated/validacao': typeof AuthenticatedValidacaoRoute
   '/_authenticated/ativos_/$symbol': typeof AuthenticatedAtivosSymbolRoute
+  '/api/public/cron/ingest-candles': typeof ApiPublicCronIngestCandlesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -123,24 +142,28 @@ export interface FileRouteTypes {
     | '/auth'
     | '/admin'
     | '/ativos'
+    | '/dados'
     | '/filtro'
     | '/painel'
     | '/performance'
     | '/saude'
     | '/validacao'
     | '/ativos/$symbol'
+    | '/api/public/cron/ingest-candles'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
     | '/admin'
     | '/ativos'
+    | '/dados'
     | '/filtro'
     | '/painel'
     | '/performance'
     | '/saude'
     | '/validacao'
     | '/ativos/$symbol'
+    | '/api/public/cron/ingest-candles'
   id:
     | '__root__'
     | '/'
@@ -148,18 +171,21 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/admin'
     | '/_authenticated/ativos'
+    | '/_authenticated/dados'
     | '/_authenticated/filtro'
     | '/_authenticated/painel'
     | '/_authenticated/performance'
     | '/_authenticated/saude'
     | '/_authenticated/validacao'
     | '/_authenticated/ativos_/$symbol'
+    | '/api/public/cron/ingest-candles'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiPublicCronIngestCandlesRoute: typeof ApiPublicCronIngestCandlesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -197,6 +223,13 @@ declare module '@tanstack/react-router' {
       path: '/ativos'
       fullPath: '/ativos'
       preLoaderRoute: typeof AuthenticatedAtivosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dados': {
+      id: '/_authenticated/dados'
+      path: '/dados'
+      fullPath: '/dados'
+      preLoaderRoute: typeof AuthenticatedDadosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/filtro': {
@@ -241,12 +274,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAtivosSymbolRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/cron/ingest-candles': {
+      id: '/api/public/cron/ingest-candles'
+      path: '/api/public/cron/ingest-candles'
+      fullPath: '/api/public/cron/ingest-candles'
+      preLoaderRoute: typeof ApiPublicCronIngestCandlesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAtivosRoute: typeof AuthenticatedAtivosRoute
+  AuthenticatedDadosRoute: typeof AuthenticatedDadosRoute
   AuthenticatedFiltroRoute: typeof AuthenticatedFiltroRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
@@ -258,6 +299,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAtivosRoute: AuthenticatedAtivosRoute,
+  AuthenticatedDadosRoute: AuthenticatedDadosRoute,
   AuthenticatedFiltroRoute: AuthenticatedFiltroRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
@@ -273,6 +315,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiPublicCronIngestCandlesRoute: ApiPublicCronIngestCandlesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
