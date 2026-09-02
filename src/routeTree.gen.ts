@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAtivosRouteImport } from './routes/_authenticated/ativos'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
+import { Route as AuthenticatedAtivosSymbolRouteImport } from './routes/_authenticated/ativos_.$symbol'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -39,18 +40,26 @@ const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
   path: '/painel',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAtivosSymbolRoute =
+  AuthenticatedAtivosSymbolRouteImport.update({
+    id: '/ativos_/$symbol',
+    path: '/ativos/$symbol',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/ativos': typeof AuthenticatedAtivosRoute
   '/painel': typeof AuthenticatedPainelRoute
+  '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/ativos': typeof AuthenticatedAtivosRoute
   '/painel': typeof AuthenticatedPainelRoute
+  '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -59,12 +68,13 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/ativos': typeof AuthenticatedAtivosRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
+  '/_authenticated/ativos_/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/ativos' | '/painel'
+  fullPaths: '/' | '/auth' | '/ativos' | '/painel' | '/ativos/$symbol'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/ativos' | '/painel'
+  to: '/' | '/auth' | '/ativos' | '/painel' | '/ativos/$symbol'
   id:
     | '__root__'
     | '/'
@@ -72,6 +82,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/ativos'
     | '/_authenticated/painel'
+    | '/_authenticated/ativos_/$symbol'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -117,17 +128,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPainelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/ativos_/$symbol': {
+      id: '/_authenticated/ativos_/$symbol'
+      path: '/ativos/$symbol'
+      fullPath: '/ativos/$symbol'
+      preLoaderRoute: typeof AuthenticatedAtivosSymbolRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAtivosRoute: typeof AuthenticatedAtivosRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
+  AuthenticatedAtivosSymbolRoute: typeof AuthenticatedAtivosSymbolRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAtivosRoute: AuthenticatedAtivosRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
+  AuthenticatedAtivosSymbolRoute: AuthenticatedAtivosSymbolRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
