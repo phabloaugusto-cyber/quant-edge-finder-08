@@ -38,19 +38,32 @@ export const Route = createFileRoute("/_authenticated/painel")({
 });
 
 async function loadDashboard() {
-  const [settings, signals, trades, regimes, assets, run, rejected] = await Promise.all([
+  const [
+    settings,
+    signals,
+    trades,
+    regimes,
+    assets,
+    run,
+    rejected,
+    dataStatus,
+    lastIngestion,
+    outClosed,
+    outTracking,
+    engine,
+  ] = await Promise.all([
     supabase.from("system_settings").select("key, value"),
     supabase
       .from("signals")
       .select(
-        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, price, risk_reward, timeframe, regime, risk_gate_decision, assets(symbol, name)",
+        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, price, risk_reward, timeframe, regime, risk_gate_decision, gate_reasons, assets(symbol, name)",
       )
       .order("generated_at", { ascending: false })
       .limit(40),
     supabase.from("paper_trades").select("*, assets(symbol)").eq("status", "open").limit(20),
     supabase
       .from("market_regimes")
-      .select("regime, confidence, ts, scope")
+      .select("regime, confidence, ts, scope, timeframe, details, assets(symbol)")
       .order("ts", { ascending: false })
       .limit(1),
     supabase.from("assets").select("id", { count: "exact", head: true }).eq("is_active", true),
@@ -63,23 +76,46 @@ async function loadDashboard() {
       .from("rejected_candidates")
       .select("id", { count: "exact", head: true })
       .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
+    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale"),
+    supabase
+      .from("ingestion_runs")
+      .select("finished_at, status")
+      .order("started_at", { ascending: false })
+      .limit(1),
+    supabase.from("candidate_outcomes").select("id", { count: "exact", head: true }).eq("status", "closed"),
+    supabase.from("candidate_outcomes").select("id", { count: "exact", head: true }).neq("status", "closed"),
+    supabase
+      .from("engine_versions")
+      .select("version, label, is_active")
+      .eq("is_active", true)
+      .limit(1),
   ]);
 
   const bands =
     ((settings.data?.find((s) => s.key === "score_bands")?.value as ScoreBands | undefined) ??
       DEFAULT_BANDS);
 
+  const status = dataStatus.data ?? [];
+
   return {
     bands,
     signals: signals.data ?? [],
     trades: trades.data ?? [],
     regime: regimes.data?.[0] ?? null,
-    activeAssets: assets.count ?? 0,
+    registeredAssets: assets.count ?? 0,
+    assetsWithData: new Set(status.map((s) => s.asset_id)).size,
+    seriesCount: status.length,
+    staleSeries: status.filter((s) => s.is_stale).length,
+    lastIngestion: lastIngestion.data?.[0] ?? null,
+    outcomesClosed: outClosed.count ?? 0,
+    outcomesTracking: outTracking.count ?? 0,
+    engineLabel: engine.data?.[0]?.label ?? "Engine 1.0",
     run: run.data?.[0] ?? null,
     rejected7d: rejected.count ?? 0,
   };
 }
 
+type RegimeEvidence = { label: string; value: string; supports: string };
 
 function Painel() {
   const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboard });
@@ -91,6 +127,9 @@ function Painel() {
   );
   const candidates = signals.filter((s) => Number(s.score) >= bands.undefined);
   const ranking = [...signals].sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 10);
+  const regimeEvidence =
+    ((data?.regime?.details as { evidence?: RegimeEvidence[] } | null)?.evidence ?? []);
+
 
 
   return (
