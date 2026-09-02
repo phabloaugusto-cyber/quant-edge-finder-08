@@ -279,6 +279,14 @@ function Painel() {
           <div className="num mt-2 text-2xl font-semibold">
             {data?.regime ? REGIME_LABELS[data.regime.regime] ?? "—" : "Sem leitura"}
           </div>
+          {data?.regimeStale && (
+            <div className="mt-1 rounded border border-warning/40 px-2 py-1 text-[11px] text-warning">
+              REFERÊNCIA DESATUALIZADA — a série {data.regime?.assets?.symbol}{" "}
+              {data.regime?.timeframe} está atrasada (último candle{" "}
+              {fmtDateTime(data.regimeLastCandle)}). A classificação abaixo é preservada como
+              calculada, mas NÃO representa o mercado agora.
+            </div>
+          )}
           <div className="mt-1 text-xs text-muted-foreground">
             {data?.regime
               ? `Confiança na classificação do regime: ${fmtNum(Number(data.regime.confidence), 0)}%${
