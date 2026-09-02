@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
+import { authorizeCron } from "@/lib/cron-guard";
 
 export const Route = createFileRoute("/api/public/cron/run-outcomes")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const unauthorized = await authenticateCronRequest(request);
+        const unauthorized = await authorizeCron(request);
         if (unauthorized) return unauthorized;
 
         const { runOutcomeEngine } = await import("@/lib/outcome/engine.server");
