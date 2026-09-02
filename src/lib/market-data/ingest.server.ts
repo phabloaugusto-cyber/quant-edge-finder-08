@@ -2,6 +2,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getProvider, DEFAULT_PROVIDER_CODE } from "./providers.server";
 import { TIMEFRAME_MINUTES, type DataQuality, type GapInfo, type IngestTimeframe } from "./types";
+import { isSeriesStale } from "./session";
 
 const DEFAULT_UNIVERSE = ["PETR4", "VALE3", "ITUB4", "BBDC4", "BOVA11"];
 const DEFAULT_TIMEFRAMES: IngestTimeframe[] = ["15m", "1h", "1d"];
@@ -57,13 +58,7 @@ function detectGaps(timestamps: string[], timeframe: IngestTimeframe): GapInfo[]
   return gaps;
 }
 
-/** Pregão da B3: dias úteis, 10:00–18:15 BRT (13:00–21:15 UTC). */
-function isMarketOpen(now = new Date()): boolean {
-  const day = now.getUTCDay();
-  if (day === 0 || day === 6) return false;
-  const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
-  return minutes >= 13 * 60 && minutes <= 21 * 60 + 15;
-}
+// Pregão da B3 e último candle fechado esperado vivem em ./session.
 
 async function ingestOne(
   asset: { id: string; symbol: string; provider_symbol: string | null },
