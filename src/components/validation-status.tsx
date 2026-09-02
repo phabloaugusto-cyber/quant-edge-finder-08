@@ -17,7 +17,7 @@ async function load() {
   const [outcomes, engine, settings] = await Promise.all([
     supabase
       .from("candidate_outcomes")
-      .select("decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r")
+      .select("decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_cohort")
       .limit(5000),
     supabase
       .from("engine_versions")
