@@ -108,8 +108,10 @@ export const yahooProvider: MarketDataProvider = {
       ) {
         continue;
       }
-      // O provedor devolve também o candle em formação (parcial). Ele nunca
-      // entra no banco: só candles cujo período já terminou.
+      // O provedor devolve também o candle em formação (parcial), com
+      // timestamp "vivo" fora da grade do timeframe. Ele nunca entra no banco:
+      // exigimos timestamp alinhado à grade E período já encerrado.
+      if (timeframe !== "1d" && (stamp * 1000) % stepMs !== 0) continue;
       if (stamp * 1000 + stepMs > nowMs) continue;
       candles.push({
         ts: new Date(stamp * 1000).toISOString(),
