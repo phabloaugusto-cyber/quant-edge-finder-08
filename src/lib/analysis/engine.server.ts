@@ -561,7 +561,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
               .from("signals")
               .select("id")
               .eq("asset_id", asset.id)
-              .eq("timeframe", timeframe)
+              .eq("timeframe", timeframe as "5m" | "15m" | "1h" | "4h" | "1d")
               .eq("generated_at", generatedAt)
               .eq("engine_version", ENGINE_VERSION)
               .maybeSingle();
