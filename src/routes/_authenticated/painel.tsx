@@ -79,7 +79,11 @@ async function loadDashboard() {
       .from("rejected_candidates")
       .select("id, created_at")
       .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
-    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale, last_candle_ts, assets(symbol)"),
+    supabase
+      .from("asset_data_status")
+      .select(
+        "asset_id, timeframe, is_stale, last_candle_ts, provider, last_ingested_at, last_success_at, last_error, consecutive_failures, assets(symbol)",
+      ),
     supabase
       .from("ingestion_runs")
       .select("finished_at, status")
