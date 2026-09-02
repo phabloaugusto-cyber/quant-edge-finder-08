@@ -140,15 +140,58 @@ function Painel() {
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat
-          label="Como está o mercado?"
-          value={data?.regime ? REGIME_LABELS[data.regime.regime] ?? "—" : "Sem leitura"}
-          hint={data?.regime ? `Confiança ${fmtNum(Number(data.regime.confidence), 0)}%` : "Aguardando dados de mercado"}
-        />
+        <div className="panel p-4">
+          <div className="label-caps flex items-center gap-1">
+            Como está o mercado?
+            <InfoHint label="Como o regime é classificado">
+              <p className="font-medium text-foreground">Confiança na classificação do regime</p>
+              <p className="mt-1 text-muted-foreground">
+                Indica o quanto os indicadores concordam entre si sobre <em>qual</em> é o regime
+                atual (força de ADX, direção de DI, ATR, Bollinger, RSI e estrutura de preço). Não é
+                probabilidade de alta nem previsão de valorização.
+              </p>
+              {regimeEvidence.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {regimeEvidence.map((e) => (
+                    <li key={e.label} className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">{e.label}</span>
+                      <span className="num">
+                        {e.value}
+                        <span className="ml-1 text-muted-foreground">({e.supports})</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </InfoHint>
+          </div>
+          <div className="num mt-2 text-2xl font-semibold">
+            {data?.regime ? REGIME_LABELS[data.regime.regime] ?? "—" : "Sem leitura"}
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            {data?.regime
+              ? `Confiança na classificação do regime: ${fmtNum(Number(data.regime.confidence), 0)}%${
+                  data.regime.assets?.symbol
+                    ? ` · ${data.regime.assets.symbol} ${data.regime.timeframe}`
+                    : ""
+                }`
+              : "Aguardando dados de mercado"}
+          </div>
+          {regimeEvidence.length > 0 && (
+            <ul className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
+              {regimeEvidence.slice(0, 3).map((e) => (
+                <li key={e.label} className="flex justify-between gap-2">
+                  <span>{e.label}</span>
+                  <span className="num">{e.value}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <Stat
           label="Existem oportunidades?"
           value={String(candidates.length)}
-          hint={`${data?.activeAssets ?? 0} ativos monitorados`}
+          hint={`${data?.assetsWithData ?? 0} ativos com dados ingeridos (${data?.seriesCount ?? 0} séries ativo/timeframe) · ${data?.registeredAssets ?? 0} ativos cadastrados`}
         />
         <Stat
           label="Quais passaram pelos filtros?"
@@ -156,12 +199,37 @@ function Painel() {
           hint={`${data?.rejected7d ?? 0} candidatos recusados nos últimos 7 dias`}
           tone={approved.length > 0 ? "text-success" : "text-muted-foreground"}
         />
-        <Stat
-          label="O sistema está funcionando bem?"
-          value={String(data?.trades.length ?? 0)}
-          hint="Paper trades abertos · detalhes em Validação"
-        />
+        <div className="panel p-4">
+          <div className="label-caps">O sistema está funcionando bem?</div>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            <li className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">Engine</span>
+              <span className="num">{data?.engineLabel ?? "—"} · congelado</span>
+            </li>
+            <li className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">Dados</span>
+              <span className={`num ${(data?.staleSeries ?? 0) > 0 ? "text-warning" : "text-success"}`}>
+                {(data?.seriesCount ?? 0) - (data?.staleSeries ?? 0)}/{data?.seriesCount ?? 0} séries em dia
+              </span>
+            </li>
+            <li className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">Última ingestão</span>
+              <span className="num text-xs">{fmtDateTime(data?.lastIngestion?.finished_at)}</span>
+            </li>
+            <li className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">Forward validation</span>
+              <span className="num">
+                {data?.outcomesClosed ?? 0} concluídos · {data?.outcomesTracking ?? 0} acompanhando
+              </span>
+            </li>
+            <li className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">Paper trades abertos</span>
+              <span className="num">{data?.trades.length ?? 0}</span>
+            </li>
+          </ul>
+        </div>
       </div>
+
 
 
       {!isLoading && approved.length === 0 && (
