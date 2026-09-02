@@ -56,7 +56,13 @@ async function load() {
 
 function FilterEffectiveness() {
   const { data, isLoading } = useQuery({ queryKey: ["filter-effectiveness"], queryFn: load });
-  const rows = data ?? [];
+  const [cohort, setCohort] = useState<SampleCohort>("forward");
+  const all = data ?? [];
+  const rows = all.filter((r) => (cohort === "forward" ? isForward(r) : !isForward(r)));
+  const counts = {
+    forward: all.filter(isForward).length,
+    historical: all.filter((r) => !isForward(r)).length,
+  };
 
   const approved = rows.filter(isApproved);
   const rejected = rows.filter(isRejected);
