@@ -6,7 +6,7 @@ import { OpportunityFunnel } from "@/components/opportunity-funnel";
 import { ValidationStatusCard } from "@/components/validation-status";
 import { InfoHint } from "@/components/info-hint";
 import { confidenceTone, protectionTone, verdictTone, DEFAULT_CONFIDENCE_RULES } from "@/lib/decision";
-import { isSeriesStale } from "@/lib/market-data/session";
+import { isSeriesStale, expectedLastClosedCandle } from "@/lib/market-data/session";
 import { TIMEFRAME_MINUTES, type IngestTimeframe } from "@/lib/market-data/types";
 
 import {
@@ -79,7 +79,11 @@ async function loadDashboard() {
       .from("rejected_candidates")
       .select("id, created_at")
       .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
-    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale, last_candle_ts, assets(symbol)"),
+    supabase
+      .from("asset_data_status")
+      .select(
+        "asset_id, timeframe, is_stale, last_candle_ts, provider, last_ingested_at, last_success_at, last_error, consecutive_failures, assets(symbol)",
+      ),
     supabase
       .from("ingestion_runs")
       .select("finished_at, status")
@@ -110,17 +114,31 @@ async function loadDashboard() {
   const status = dataStatus.data ?? [];
   const vStart = engine.data?.[0]?.validation_started_at ?? null;
 
+  // Referência de mercado: prioriza o índice (BOVA11, diário). Uma única série
+  // de um ativo isolado nunca representa "o mercado".
+  const regime =
+    (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11" && r.timeframe === "1d") ??
+    (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11") ??
+    regimes.data?.[0] ??
+    null;
+  // A série que originou o regime pode estar atrasada. O valor calculado é
+  // preservado, mas a interface precisa dizer isso explicitamente.
+  const regimeStatus = regime
+    ? status.find((s) => s.assets?.symbol === regime.assets?.symbol && s.timeframe === regime.timeframe)
+    : undefined;
+  const regimeStale = regimeStatus
+    ? TIMEFRAME_MINUTES[regimeStatus.timeframe as IngestTimeframe]
+      ? isSeriesStale(regimeStatus.timeframe as IngestTimeframe, regimeStatus.last_candle_ts)
+      : regimeStatus.is_stale
+    : false;
+
   return {
     bands,
     signals: signals.data ?? [],
     trades: trades.data ?? [],
-    // Referência de mercado: prioriza o índice (BOVA11, diário). Uma única série
-    // de um ativo isolado nunca representa "o mercado".
-    regime:
-      (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11" && r.timeframe === "1d") ??
-      (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11") ??
-      regimes.data?.[0] ??
-      null,
+    regime,
+    regimeStale,
+    regimeLastCandle: regimeStatus?.last_candle_ts ?? null,
     registeredAssets: assets.count ?? 0,
     assetsWithData: new Set(status.map((s) => s.asset_id)).size,
     seriesCount: status.length,
@@ -141,6 +159,20 @@ async function loadDashboard() {
         symbol: s.assets?.symbol ?? "—",
         timeframe: s.timeframe,
         last: s.last_candle_ts,
+        // Auditoria: o que era esperado, quem forneceu, quando foi a última
+        // tentativa e por que a série ficou atrasada.
+        expected: TIMEFRAME_MINUTES[s.timeframe as IngestTimeframe]
+          ? expectedLastClosedCandle(s.timeframe as IngestTimeframe)
+          : null,
+        provider: s.provider ?? "—",
+        lastAttempt: s.last_ingested_at ?? null,
+        lastSuccess: s.last_success_at ?? null,
+        failures: s.consecutive_failures ?? 0,
+        reason:
+          s.last_error ??
+          (s.consecutive_failures && s.consecutive_failures > 0
+            ? "Falhas consecutivas na ingestão"
+            : "Provedor não entregou o candle fechado esperado (ausência de dado, não condição de mercado)"),
       })),
     validationStartedAt: vStart,
     lastIngestion: lastIngestion.data?.[0] ?? null,
@@ -159,6 +191,16 @@ async function loadDashboard() {
 }
 
 type RegimeEvidence = { label: string; value: string; supports: string };
+
+/** Idade do sinal em relação a agora. Informativo: não expira nada. */
+function formatAge(ts: string | null | undefined): string {
+  if (!ts) return "—";
+  const min = Math.max(0, Math.round((Date.now() - new Date(ts).getTime()) / 60000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h}h${String(min % 60).padStart(2, "0")}`;
+  return `${Math.floor(h / 24)}d ${h % 24}h`;
+}
 
 /** Distingue visualmente decisão prospectiva (FORWARD) de registro histórico. */
 function CohortBadge({ forward }: { forward: boolean }) {
@@ -247,6 +289,14 @@ function Painel() {
           <div className="num mt-2 text-2xl font-semibold">
             {data?.regime ? REGIME_LABELS[data.regime.regime] ?? "—" : "Sem leitura"}
           </div>
+          {data?.regimeStale && (
+            <div className="mt-1 rounded border border-warning/40 px-2 py-1 text-[11px] text-warning">
+              REFERÊNCIA DESATUALIZADA — a série {data.regime?.assets?.symbol}{" "}
+              {data.regime?.timeframe} está atrasada (último candle{" "}
+              {fmtDateTime(data.regimeLastCandle)}). A classificação abaixo é preservada como
+              calculada, mas NÃO representa o mercado agora.
+            </div>
+          )}
           <div className="mt-1 text-xs text-muted-foreground">
             {data?.regime
               ? `Confiança na classificação do regime: ${fmtNum(Number(data.regime.confidence), 0)}%${
@@ -292,9 +342,26 @@ function Painel() {
               </span>
             </li>
             {(data?.staleSeriesList?.length ?? 0) > 0 && (
-              <li className="text-xs text-warning">
-                Atrasadas:{" "}
-                {data!.staleSeriesList.map((s) => `${s.symbol} ${s.timeframe} (último ${fmtDateTime(s.last)})`).join(" · ")}
+              <li className="space-y-1 text-[11px] text-warning">
+                <span className="label-caps block text-warning">Séries atrasadas (ausência de dado, não condição de mercado)</span>
+                {data!.staleSeriesList.map((s) => (
+                  <div key={`${s.symbol}-${s.timeframe}`} className="rounded border border-warning/30 px-2 py-1">
+                    <span className="num font-medium">
+                      {s.symbol} {s.timeframe}
+                    </span>
+                    <div className="text-muted-foreground">
+                      Último candle: {fmtDateTime(s.last)} · Esperado: {fmtDateTime(s.expected)}
+                    </div>
+                    <div className="text-muted-foreground">
+                      Fornecedor: {s.provider} · Última tentativa: {fmtDateTime(s.lastAttempt)} · Último
+                      sucesso: {fmtDateTime(s.lastSuccess)} · Falhas seguidas: {s.failures}
+                    </div>
+                    <div className="text-muted-foreground">Motivo: {s.reason}</div>
+                    <div className="text-muted-foreground">
+                      Próxima tentativa: no próximo ciclo de ingestão agendado
+                    </div>
+                  </div>
+                ))}
               </li>
             )}
             <li className="flex items-baseline justify-between gap-2">
@@ -348,6 +415,7 @@ function Painel() {
                 <thead>
                   <tr className="label-caps border-b border-border text-left">
                     <th className="pb-2">Ativo</th>
+                    <th className="pb-2">Sinal (TF · decisão · idade)</th>
                     <th className="pb-2">Opportunity</th>
                     <th className="pb-2">Protection</th>
                     <th className="pb-2">Confiança (N = amostra)</th>
@@ -368,6 +436,13 @@ function Painel() {
                           {s.assets?.symbol}
                         </Link>
                         <CohortBadge forward={isForward(s)} />
+                      </td>
+                      <td className="py-2 text-[11px] text-muted-foreground">
+                        <span className="num">{s.timeframe}</span> · {fmtDateTime(s.generated_at)}
+                        <span className="block">
+                          Idade: {formatAge(s.generated_at)} · Freshness: sem regra de expiração
+                          definida (pendente de aprovação)
+                        </span>
                       </td>
                       <td className={`num py-2 font-semibold ${scoreTone(Number(s.score), bands)}`}>
                         {fmtNum(Number(s.score), 0)}
