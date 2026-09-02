@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAtivosRouteImport } from './routes/_authenticated/ativos'
+import { Route as AuthenticatedDadosRouteImport } from './routes/_authenticated/dados'
 import { Route as AuthenticatedFiltroRouteImport } from './routes/_authenticated/filtro'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
@@ -44,6 +45,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
 const AuthenticatedAtivosRoute = AuthenticatedAtivosRouteImport.update({
   id: '/ativos',
   path: '/ativos',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDadosRoute = AuthenticatedDadosRouteImport.update({
+  id: '/dados',
+  path: '/dados',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedFiltroRoute = AuthenticatedFiltroRouteImport.update({
@@ -90,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ativos': typeof AuthenticatedAtivosRoute
+  '/dados': typeof AuthenticatedDadosRoute
   '/filtro': typeof AuthenticatedFiltroRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ativos': typeof AuthenticatedAtivosRoute
+  '/dados': typeof AuthenticatedDadosRoute
   '/filtro': typeof AuthenticatedFiltroRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/ativos': typeof AuthenticatedAtivosRoute
+  '/_authenticated/dados': typeof AuthenticatedDadosRoute
   '/_authenticated/filtro': typeof AuthenticatedFiltroRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/admin'
     | '/ativos'
+    | '/dados'
     | '/filtro'
     | '/painel'
     | '/performance'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/admin'
     | '/ativos'
+    | '/dados'
     | '/filtro'
     | '/painel'
     | '/performance'
@@ -160,6 +171,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/admin'
     | '/_authenticated/ativos'
+    | '/_authenticated/dados'
     | '/_authenticated/filtro'
     | '/_authenticated/painel'
     | '/_authenticated/performance'
@@ -211,6 +223,13 @@ declare module '@tanstack/react-router' {
       path: '/ativos'
       fullPath: '/ativos'
       preLoaderRoute: typeof AuthenticatedAtivosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dados': {
+      id: '/_authenticated/dados'
+      path: '/dados'
+      fullPath: '/dados'
+      preLoaderRoute: typeof AuthenticatedDadosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/filtro': {
@@ -268,6 +287,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAtivosRoute: typeof AuthenticatedAtivosRoute
+  AuthenticatedDadosRoute: typeof AuthenticatedDadosRoute
   AuthenticatedFiltroRoute: typeof AuthenticatedFiltroRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
@@ -279,6 +299,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAtivosRoute: AuthenticatedAtivosRoute,
+  AuthenticatedDadosRoute: AuthenticatedDadosRoute,
   AuthenticatedFiltroRoute: AuthenticatedFiltroRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
