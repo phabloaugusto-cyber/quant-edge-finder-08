@@ -43,7 +43,7 @@ async function load() {
   const { data } = await supabase
     .from("candidate_outcomes")
     .select(
-      "id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_size, engine_version, analysis_mode, generated_at",
+      "id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_size, engine_version, analysis_mode, generated_at, sample_cohort, signal_candle_at, decision_created_at, observation_started_at",
     )
     .order("generated_at", { ascending: false })
     .limit(5000);
