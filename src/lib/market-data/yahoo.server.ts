@@ -108,6 +108,9 @@ export const yahooProvider: MarketDataProvider = {
       ) {
         continue;
       }
+      // O provedor devolve também o candle em formação (parcial). Ele nunca
+      // entra no banco: só candles cujo período já terminou.
+      if (stamp * 1000 + stepMs > nowMs) continue;
       candles.push({
         ts: new Date(stamp * 1000).toISOString(),
         open,
