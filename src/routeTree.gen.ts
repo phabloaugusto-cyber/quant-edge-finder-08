@@ -18,6 +18,7 @@ import { Route as AuthenticatedFiltroRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedSaudeRouteImport } from './routes/_authenticated/saude'
+import { Route as AuthenticatedValidacaoRouteImport } from './routes/_authenticated/validacao'
 import { Route as AuthenticatedAtivosSymbolRouteImport } from './routes/_authenticated/ativos_.$symbol'
 
 const IndexRoute = IndexRouteImport.update({
@@ -65,6 +66,11 @@ const AuthenticatedSaudeRoute = AuthenticatedSaudeRouteImport.update({
   path: '/saude',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedValidacaoRoute = AuthenticatedValidacaoRouteImport.update({
+  id: '/validacao',
+  path: '/validacao',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAtivosSymbolRoute =
   AuthenticatedAtivosSymbolRouteImport.update({
     id: '/ativos_/$symbol',
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/saude': typeof AuthenticatedSaudeRoute
+  '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRoutesByTo {
@@ -92,6 +99,7 @@ export interface FileRoutesByTo {
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/saude': typeof AuthenticatedSaudeRoute
+  '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRoutesById {
@@ -105,6 +113,7 @@ export interface FileRoutesById {
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/saude': typeof AuthenticatedSaudeRoute
+  '/_authenticated/validacao': typeof AuthenticatedValidacaoRoute
   '/_authenticated/ativos_/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRouteTypes {
@@ -118,6 +127,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/performance'
     | '/saude'
+    | '/validacao'
     | '/ativos/$symbol'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -129,6 +139,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/performance'
     | '/saude'
+    | '/validacao'
     | '/ativos/$symbol'
   id:
     | '__root__'
@@ -141,6 +152,7 @@ export interface FileRouteTypes {
     | '/_authenticated/painel'
     | '/_authenticated/performance'
     | '/_authenticated/saude'
+    | '/_authenticated/validacao'
     | '/_authenticated/ativos_/$symbol'
   fileRoutesById: FileRoutesById
 }
@@ -215,6 +227,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSaudeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/validacao': {
+      id: '/_authenticated/validacao'
+      path: '/validacao'
+      fullPath: '/validacao'
+      preLoaderRoute: typeof AuthenticatedValidacaoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/ativos_/$symbol': {
       id: '/_authenticated/ativos_/$symbol'
       path: '/ativos/$symbol'
@@ -232,6 +251,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedSaudeRoute: typeof AuthenticatedSaudeRoute
+  AuthenticatedValidacaoRoute: typeof AuthenticatedValidacaoRoute
   AuthenticatedAtivosSymbolRoute: typeof AuthenticatedAtivosSymbolRoute
 }
 
@@ -242,6 +262,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedSaudeRoute: AuthenticatedSaudeRoute,
+  AuthenticatedValidacaoRoute: AuthenticatedValidacaoRoute,
   AuthenticatedAtivosSymbolRoute: AuthenticatedAtivosSymbolRoute,
 }
 

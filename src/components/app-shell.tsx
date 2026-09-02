@@ -8,10 +8,13 @@ import { useAuth } from "@/hooks/useAuth";
 const NAV = [
   { to: "/painel", label: "Painel" },
   { to: "/ativos", label: "Ativos" },
+  { to: "/filtro", label: "Filtro" },
+  { to: "/validacao", label: "Validação" },
   { to: "/performance", label: "Performance" },
   { to: "/saude", label: "System Health" },
   { to: "/admin", label: "Administração" },
 ] as const;
+
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useRouterState({ select: (s) => s.location });
