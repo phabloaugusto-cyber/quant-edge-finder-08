@@ -703,24 +703,33 @@ export type Database = {
       indicators: {
         Row: {
           asset_id: string
+          calc_version: string
+          computed_at: string
           created_at: string
           id: number
+          params: Json
           timeframe: Database["public"]["Enums"]["timeframe"]
           ts: string
           values: Json
         }
         Insert: {
           asset_id: string
+          calc_version?: string
+          computed_at?: string
           created_at?: string
           id?: number
+          params?: Json
           timeframe: Database["public"]["Enums"]["timeframe"]
           ts: string
           values?: Json
         }
         Update: {
           asset_id?: string
+          calc_version?: string
+          computed_at?: string
           created_at?: string
           id?: number
+          params?: Json
           timeframe?: Database["public"]["Enums"]["timeframe"]
           ts?: string
           values?: Json
