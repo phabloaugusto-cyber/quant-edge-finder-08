@@ -337,6 +337,77 @@ function Painel() {
               </table>
             </div>
           )}
+
+          {/* Mobile: cada oportunidade vira um card legível */}
+          {ranking.length > 0 && (
+            <ul className="space-y-2 md:hidden">
+              {ranking.map((s) => (
+                <li key={s.id} className="rounded-lg border border-border/60 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <Link
+                      to="/ativos/$symbol"
+                      params={{ symbol: s.assets?.symbol ?? "" }}
+                      className="num text-base font-semibold hover:text-primary"
+                    >
+                      {s.assets?.symbol}
+                      <span className="ml-1 text-xs text-muted-foreground">{s.timeframe}</span>
+                    </Link>
+                    <span className="inline-flex items-center gap-1 text-xs">
+                      <GateTag value={s.risk_gate_decision} />
+                      <GateHint reasons={s.gate_reasons} />
+                    </span>
+                  </div>
+
+                  <p className={`mt-1 text-xs font-medium ${verdictTone(s.verdict)}`}>
+                    {s.verdict ?? classify(Number(s.score), bands)}
+                  </p>
+
+                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Opportunity</dt>
+                      <dd className={`num font-semibold ${scoreTone(Number(s.score), bands)}`}>
+                        {fmtNum(Number(s.score), 0)}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Protection</dt>
+                      <dd
+                        className={`num ${protectionTone(
+                          s.protection_score === null ? null : Number(s.protection_score),
+                        )}`}
+                      >
+                        {s.protection_score === null ? "—" : fmtNum(Number(s.protection_score), 0)}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Confiança / N</dt>
+                      <dd
+                        className={`num inline-flex items-center gap-1 ${confidenceTone(
+                          s.confidence_grade,
+                        )}`}
+                      >
+                        {s.confidence_grade ?? "—"}
+                        <span className="text-muted-foreground">N={s.sample_size ?? 0}</span>
+                        <ConfidenceHint grade={s.confidence_grade} n={Number(s.sample_size ?? 0)} />
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">R/R</dt>
+                      <dd className="num">{fmtNum(Number(s.risk_reward))}</dd>
+                    </div>
+                  </dl>
+
+                  <Link
+                    to="/ativos/$symbol"
+                    params={{ symbol: s.assets?.symbol ?? "" }}
+                    className="mt-2 inline-block text-xs text-primary hover:underline"
+                  >
+                    Ver detalhes da decisão →
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
 
         <div className="space-y-4">
