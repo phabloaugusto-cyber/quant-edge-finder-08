@@ -138,10 +138,20 @@ function Painel() {
 
   const bands = data?.bands ?? DEFAULT_BANDS;
   const signals = data?.signals ?? [];
-  const approved = signals.filter(
+  const validationStart = data?.validationStartedAt ?? null;
+  // FORWARD = decisão criada depois do início oficial da validação prospectiva.
+  // Tudo anterior permanece no banco, mas é HISTORICAL/BASELINE — nunca é
+  // apresentado como oportunidade atual.
+  const isForward = (s: { created_at?: string | null }) =>
+    !!validationStart && !!s.created_at && new Date(s.created_at) >= new Date(validationStart);
+  const forwardSignals = signals.filter(isForward);
+  const approved = forwardSignals.filter(
     (s) => s.risk_gate_decision === "approved" && Number(s.score) >= bands.moderate,
   );
-  const candidates = signals.filter((s) => Number(s.score) >= bands.undefined);
+  const candidates = forwardSignals.filter((s) => Number(s.score) >= bands.undefined);
+  const historicalCandidates = signals.filter(
+    (s) => !isForward(s) && Number(s.score) >= bands.undefined,
+  );
   const ranking = [...signals].sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 10);
   const regimeEvidence =
     ((data?.regime?.details as { evidence?: RegimeEvidence[] } | null)?.evidence ?? []);
