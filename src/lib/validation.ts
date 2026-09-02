@@ -17,6 +17,26 @@ export interface OutcomeRow {
   mfe_r: number | string | null;
   mae_r: number | string | null;
   sample_size?: number | null;
+  /** "forward" = decidido após o início oficial da validação prospectiva. */
+  sample_cohort?: string | null;
+  signal_candle_at?: string | null;
+  decision_created_at?: string | null;
+  observation_started_at?: string | null;
+}
+
+export type SampleCohort = "forward" | "historical";
+
+export const COHORT_LABEL: Record<string, string> = {
+  forward: "FORWARD (prospectiva)",
+  historical: "HISTORICAL / BASELINE",
+};
+
+/** Amostra prospectiva: decisão criada em ou após o início da Forward Validation. */
+export function isForward(r: OutcomeRow) {
+  return (r.sample_cohort ?? "historical") === "forward";
+}
+export function isHistorical(r: OutcomeRow) {
+  return !isForward(r);
 }
 
 export interface GroupStats {
