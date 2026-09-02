@@ -11,8 +11,10 @@ import {
   computeGroupStats,
   groupByKey,
   isApproved,
+  isForward,
   isRejected,
   type OutcomeRow,
+  type SampleCohort,
 } from "@/lib/validation";
 import { EmptyState } from "./painel";
 
