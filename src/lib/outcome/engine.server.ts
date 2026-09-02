@@ -353,7 +353,10 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
       risk_per_unit: row.risk_per_unit === null ? null : Number(row.risk_per_unit),
       max_bars: row.max_bars,
     };
-    const bars = await loadForwardBars(c.asset_id, c.timeframe, c.generated_at, c.max_bars + 2);
+    // CORTE TEMPORAL: nunca observar mercado anterior ao momento real da decisão.
+    const observationStart =
+      row.observation_started_at ?? row.decision_created_at ?? row.generated_at;
+    const bars = await loadForwardBars(c.asset_id, c.timeframe, observationStart, c.max_bars + 2);
     const ev = evaluateOutcome(c, bars, cfg.horizons_bars);
 
     await supabaseAdmin
