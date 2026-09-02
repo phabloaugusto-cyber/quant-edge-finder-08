@@ -60,19 +60,38 @@ function AtivoPage() {
       ]);
 
       const last = signals.data?.[0];
-      const scores = last
-        ? (await supabase.from("signal_scores").select("factor, score, weight").eq("signal_id", last.id)).data ?? []
-        : [];
+      const [scoresRes, factorsRes, relationsRes, rejectedRes] = await Promise.all([
+        last
+          ? supabase.from("signal_scores").select("factor, score, weight").eq("signal_id", last.id)
+          : Promise.resolve({ data: [] as { factor: string; score: number; weight: number }[] }),
+        last
+          ? supabase.from("signal_factors").select("kind, label, detail").eq("signal_id", last.id)
+          : Promise.resolve({ data: [] as { kind: string; label: string; detail: string | null }[] }),
+        supabase
+          .from("asset_relations")
+          .select("id, relation_type, weight, notes, external_series(code, name), related:assets!asset_relations_related_asset_id_fkey(symbol)")
+          .eq("asset_id", asset.id),
+        supabase
+          .from("rejected_candidates")
+          .select("id, generated_at, opportunity_score, rejected_stage, rejection_reasons, hypothetical_result_r")
+          .eq("asset_id", asset.id)
+          .order("generated_at", { ascending: false })
+          .limit(10),
+      ]);
 
       return {
         asset,
         signals: signals.data ?? [],
         candles: candles.data ?? [],
         regime: regime.data?.[0] ?? null,
-        scores,
+        scores: scoresRes.data ?? [],
+        factors: factorsRes.data ?? [],
+        relations: relationsRes.data ?? [],
+        rejected: rejectedRes.data ?? [],
       };
     },
   });
+
 
   const asset = data?.asset;
   const last = data?.signals?.[0];
