@@ -133,6 +133,25 @@ async function loadDashboard() {
 
 type RegimeEvidence = { label: string; value: string; supports: string };
 
+/** Distingue visualmente decisão prospectiva (FORWARD) de registro histórico. */
+function CohortBadge({ forward }: { forward: boolean }) {
+  if (forward) {
+    return (
+      <span className="ml-2 rounded border border-success/40 px-1 py-0.5 text-[10px] uppercase tracking-wide text-success">
+        Forward
+      </span>
+    );
+  }
+  return (
+    <span
+      className="ml-2 rounded border border-border px-1 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground"
+      title="Registro histórico/baseline: decidido antes do início da validação prospectiva. Não representa sinal atual."
+    >
+      Histórico · não é sinal atual
+    </span>
+  );
+}
+
 function Painel() {
   const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboard });
 
