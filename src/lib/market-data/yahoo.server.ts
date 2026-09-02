@@ -1,8 +1,9 @@
-import type {
-  FetchCandlesParams,
-  IngestTimeframe,
-  MarketDataProvider,
-  RawCandle,
+import {
+  TIMEFRAME_MINUTES,
+  type FetchCandlesParams,
+  type IngestTimeframe,
+  type MarketDataProvider,
+  type RawCandle,
 } from "./types";
 
 // Provedor gratuito, sem chave de API, com cobertura da B3 (sufixo .SA) e
