@@ -5,7 +5,7 @@ import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { OpportunityFunnel } from "@/components/opportunity-funnel";
 import { ValidationStatusCard } from "@/components/validation-status";
 import { InfoHint } from "@/components/info-hint";
-import { confidenceTone, verdictTone } from "@/lib/decision";
+import { confidenceTone, protectionTone, verdictTone, DEFAULT_CONFIDENCE_RULES } from "@/lib/decision";
 
 import {
   DEFAULT_BANDS,
