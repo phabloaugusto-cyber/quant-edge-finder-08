@@ -79,6 +79,29 @@ function FilterEffectiveness() {
         subtitle="O FILTRO REALMENTE ESTÁ MELHORANDO A QUALIDADE DAS OPORTUNIDADES? Comparação prospectiva entre o que o Engine 1.0 aprovou e o que recusou."
       />
 
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {(["forward", "historical"] as SampleCohort[]).map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setCohort(c)}
+            className={`label-caps rounded-md border px-3 py-1.5 text-xs transition-colors ${
+              cohort === c
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {c === "forward" ? "Forward (prospectiva)" : "Historical / baseline"} ·{" "}
+            <span className="num">{counts[c]}</span>
+          </button>
+        ))}
+        <span className="text-xs text-muted-foreground">
+          {cohort === "forward"
+            ? "Somente decisões criadas após o início oficial da Forward Validation."
+            : "Decisões criadas antes do início oficial da validação — nunca misturadas à amostra prospectiva."}
+        </span>
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label="Aprovados acompanhados"
