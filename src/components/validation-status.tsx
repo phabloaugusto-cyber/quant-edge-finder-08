@@ -40,7 +40,10 @@ async function load() {
 
 export function ValidationStatusCard() {
   const { data } = useQuery({ queryKey: ["validation-status"], queryFn: load });
-  const rows = data?.rows ?? [];
+  const all = data?.rows ?? [];
+  // Amostra prospectiva: apenas decisões criadas após o início oficial da Forward Validation.
+  const rows = all.filter(isForward);
+  const baseline = all.length - rows.length;
   const approved = rows.filter(isApproved);
   const rejected = rows.filter(isRejected);
   const appStats = computeGroupStats(approved);
