@@ -428,6 +428,9 @@ export type Database = {
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           entry_price: number
+          episode_id: string | null
+          episode_role: string
+          episode_seq: number
           evaluated_at: string | null
           exit_price: number | null
           exit_ts: string | null
@@ -476,6 +479,9 @@ export type Database = {
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           entry_price: number
+          episode_id?: string | null
+          episode_role?: string
+          episode_seq?: number
           evaluated_at?: string | null
           exit_price?: number | null
           exit_ts?: string | null
@@ -524,6 +530,9 @@ export type Database = {
           direction?: Database["public"]["Enums"]["trade_direction"]
           engine_version?: string
           entry_price?: number
+          episode_id?: string | null
+          episode_role?: string
+          episode_seq?: number
           evaluated_at?: string | null
           exit_price?: number | null
           exit_ts?: string | null
@@ -565,6 +574,13 @@ export type Database = {
             columns: ["asset_id"]
             isOneToOne: false
             referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_outcomes_episode_id_fkey"
+            columns: ["episode_id"]
+            isOneToOne: false
+            referencedRelation: "opportunity_episodes"
             referencedColumns: ["id"]
           },
           {
@@ -1061,6 +1077,81 @@ export type Database = {
             columns: ["asset_id"]
             isOneToOne: false
             referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      opportunity_episodes: {
+        Row: {
+          asset_id: string
+          closed_at: string | null
+          closed_reason: string | null
+          created_at: string
+          details: Json
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version: string
+          id: string
+          is_shadow: boolean
+          last_signal_at: string
+          primary_outcome_id: string | null
+          setup_id: string | null
+          signals_count: number
+          started_at: string
+          status: string
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          updated_at: string
+        }
+        Insert: {
+          asset_id: string
+          closed_at?: string | null
+          closed_reason?: string | null
+          created_at?: string
+          details?: Json
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version: string
+          id?: string
+          is_shadow?: boolean
+          last_signal_at: string
+          primary_outcome_id?: string | null
+          setup_id?: string | null
+          signals_count?: number
+          started_at: string
+          status?: string
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          updated_at?: string
+        }
+        Update: {
+          asset_id?: string
+          closed_at?: string | null
+          closed_reason?: string | null
+          created_at?: string
+          details?: Json
+          direction?: Database["public"]["Enums"]["trade_direction"]
+          engine_version?: string
+          id?: string
+          is_shadow?: boolean
+          last_signal_at?: string
+          primary_outcome_id?: string | null
+          setup_id?: string | null
+          signals_count?: number
+          started_at?: string
+          status?: string
+          timeframe?: Database["public"]["Enums"]["timeframe"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "opportunity_episodes_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "opportunity_episodes_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
             referencedColumns: ["id"]
           },
         ]
