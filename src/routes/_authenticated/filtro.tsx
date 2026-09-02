@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,8 +11,10 @@ import {
   computeGroupStats,
   groupByKey,
   isApproved,
+  isForward,
   isRejected,
   type OutcomeRow,
+  type SampleCohort,
 } from "@/lib/validation";
 import { EmptyState } from "./painel";
 
@@ -40,7 +43,7 @@ async function load() {
   const { data } = await supabase
     .from("candidate_outcomes")
     .select(
-      "id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_size, engine_version, analysis_mode, generated_at",
+      "id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_size, engine_version, analysis_mode, generated_at, sample_cohort, signal_candle_at, decision_created_at, observation_started_at",
     )
     .order("generated_at", { ascending: false })
     .limit(5000);
@@ -53,7 +56,13 @@ async function load() {
 
 function FilterEffectiveness() {
   const { data, isLoading } = useQuery({ queryKey: ["filter-effectiveness"], queryFn: load });
-  const rows = data ?? [];
+  const [cohort, setCohort] = useState<SampleCohort>("forward");
+  const all = data ?? [];
+  const rows = all.filter((r) => (cohort === "forward" ? isForward(r) : !isForward(r)));
+  const counts = {
+    forward: all.filter(isForward).length,
+    historical: all.filter((r) => !isForward(r)).length,
+  };
 
   const approved = rows.filter(isApproved);
   const rejected = rows.filter(isRejected);
@@ -69,6 +78,29 @@ function FilterEffectiveness() {
         title="Filter Effectiveness"
         subtitle="O FILTRO REALMENTE ESTÁ MELHORANDO A QUALIDADE DAS OPORTUNIDADES? Comparação prospectiva entre o que o Engine 1.0 aprovou e o que recusou."
       />
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {(["forward", "historical"] as SampleCohort[]).map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setCohort(c)}
+            className={`label-caps rounded-md border px-3 py-1.5 text-xs transition-colors ${
+              cohort === c
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {c === "forward" ? "Forward (prospectiva)" : "Historical / baseline"} ·{" "}
+            <span className="num">{counts[c]}</span>
+          </button>
+        ))}
+        <span className="text-xs text-muted-foreground">
+          {cohort === "forward"
+            ? "Somente decisões criadas após o início oficial da Forward Validation."
+            : "Decisões criadas antes do início oficial da validação — nunca misturadas à amostra prospectiva."}
+        </span>
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat

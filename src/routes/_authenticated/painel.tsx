@@ -66,7 +66,7 @@ async function loadDashboard() {
       .from("market_regimes")
       .select("regime, confidence, ts, scope, timeframe, details, assets(symbol)")
       .order("ts", { ascending: false })
-      .limit(1),
+      .limit(60),
     supabase.from("assets").select("id", { count: "exact", head: true }).eq("is_active", true),
     supabase
       .from("analysis_runs")
@@ -102,7 +102,13 @@ async function loadDashboard() {
     bands,
     signals: signals.data ?? [],
     trades: trades.data ?? [],
-    regime: regimes.data?.[0] ?? null,
+    // Referência de mercado: prioriza o índice (BOVA11, diário). Uma única série
+    // de um ativo isolado nunca representa "o mercado".
+    regime:
+      (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11" && r.timeframe === "1d") ??
+      (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11") ??
+      regimes.data?.[0] ??
+      null,
     registeredAssets: assets.count ?? 0,
     assetsWithData: new Set(status.map((s) => s.asset_id)).size,
     seriesCount: status.length,
@@ -143,13 +149,20 @@ function Painel() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="panel p-4">
           <div className="label-caps flex items-center gap-1">
-            Como está o mercado?
+            {data?.regime?.assets?.symbol
+              ? `Regime — referência ${data.regime.assets.symbol} ${data.regime.timeframe}`
+              : "Regime — série de referência"}
             <InfoHint label="Como o regime é classificado">
               <p className="font-medium text-foreground">Confiança na classificação do regime</p>
               <p className="mt-1 text-muted-foreground">
                 Indica o quanto os indicadores concordam entre si sobre <em>qual</em> é o regime
                 atual (força de ADX, direção de DI, ATR, Bollinger, RSI e estrutura de preço). Não é
                 probabilidade de alta nem previsão de valorização.
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                Este card mostra apenas a série de referência acima (índice BOVA11 quando
+                disponível), não o mercado inteiro. Cada ativo tem seu próprio regime na página do
+                ativo.
               </p>
               {regimeEvidence.length > 0 && (
                 <ul className="mt-2 space-y-1">
@@ -259,7 +272,7 @@ function Painel() {
           {ranking.length === 0 ? (
             <EmptyState text="Nenhum sinal registrado ainda. Assim que houver candles e a análise for executada, o ranking aparece aqui." />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="label-caps border-b border-border text-left">
@@ -323,6 +336,77 @@ function Painel() {
                 </tbody>
               </table>
             </div>
+          )}
+
+          {/* Mobile: cada oportunidade vira um card legível */}
+          {ranking.length > 0 && (
+            <ul className="space-y-2 md:hidden">
+              {ranking.map((s) => (
+                <li key={s.id} className="rounded-lg border border-border/60 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <Link
+                      to="/ativos/$symbol"
+                      params={{ symbol: s.assets?.symbol ?? "" }}
+                      className="num text-base font-semibold hover:text-primary"
+                    >
+                      {s.assets?.symbol}
+                      <span className="ml-1 text-xs text-muted-foreground">{s.timeframe}</span>
+                    </Link>
+                    <span className="inline-flex items-center gap-1 text-xs">
+                      <GateTag value={s.risk_gate_decision} />
+                      <GateHint reasons={s.gate_reasons} />
+                    </span>
+                  </div>
+
+                  <p className={`mt-1 text-xs font-medium ${verdictTone(s.verdict)}`}>
+                    {s.verdict ?? classify(Number(s.score), bands)}
+                  </p>
+
+                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Opportunity</dt>
+                      <dd className={`num font-semibold ${scoreTone(Number(s.score), bands)}`}>
+                        {fmtNum(Number(s.score), 0)}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Protection</dt>
+                      <dd
+                        className={`num ${protectionTone(
+                          s.protection_score === null ? null : Number(s.protection_score),
+                        )}`}
+                      >
+                        {s.protection_score === null ? "—" : fmtNum(Number(s.protection_score), 0)}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">Confiança / N</dt>
+                      <dd
+                        className={`num inline-flex items-center gap-1 ${confidenceTone(
+                          s.confidence_grade,
+                        )}`}
+                      >
+                        {s.confidence_grade ?? "—"}
+                        <span className="text-muted-foreground">N={s.sample_size ?? 0}</span>
+                        <ConfidenceHint grade={s.confidence_grade} n={Number(s.sample_size ?? 0)} />
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-muted-foreground">R/R</dt>
+                      <dd className="num">{fmtNum(Number(s.risk_reward))}</dd>
+                    </div>
+                  </dl>
+
+                  <Link
+                    to="/ativos/$symbol"
+                    params={{ symbol: s.assets?.symbol ?? "" }}
+                    className="mt-2 inline-block text-xs text-primary hover:underline"
+                  >
+                    Ver detalhes da decisão →
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
         </Panel>
 

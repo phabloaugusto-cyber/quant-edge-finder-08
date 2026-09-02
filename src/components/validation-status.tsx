@@ -6,6 +6,7 @@ import {
   DEFAULT_VALIDATION_THRESHOLDS,
   computeGroupStats,
   isApproved,
+  isForward,
   isRejected,
   statusTone,
   validationStatus,
@@ -17,7 +18,7 @@ async function load() {
   const [outcomes, engine, settings] = await Promise.all([
     supabase
       .from("candidate_outcomes")
-      .select("decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r")
+      .select("decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_cohort")
       .limit(5000),
     supabase
       .from("engine_versions")
@@ -39,7 +40,10 @@ async function load() {
 
 export function ValidationStatusCard() {
   const { data } = useQuery({ queryKey: ["validation-status"], queryFn: load });
-  const rows = data?.rows ?? [];
+  const all = data?.rows ?? [];
+  // Amostra prospectiva: apenas decisões criadas após o início oficial da Forward Validation.
+  const rows = all.filter(isForward);
+  const baseline = all.length - rows.length;
   const approved = rows.filter(isApproved);
   const rejected = rows.filter(isRejected);
   const appStats = computeGroupStats(approved);
@@ -64,14 +68,16 @@ export function ValidationStatusCard() {
               : "—"
           }
         />
-        <Item label="Candidatos coletados" value={String(rows.length)} />
-        <Item label="Aprovados" value={String(approved.length)} />
-        <Item label="Rejeitados" value={String(rejected.length)} />
+        <Item label="Candidatos FORWARD" value={String(rows.length)} />
+        <Item label="Aprovados (forward)" value={String(approved.length)} />
+        <Item label="Rejeitados (forward)" value={String(rejected.length)} />
         <Item label="Concluídos / acompanhando" value={`${closed} / ${tracking}`} />
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
-        {detail} N total da amostra concluída: <span className="num">{closed}</span>.{" "}
+        {detail} N total da amostra concluída: <span className="num">{closed}</span>. Fora da
+        amostra prospectiva: <span className="num">{baseline}</span> candidato(s) HISTORICAL /
+        BASELINE (decisão criada antes do início oficial da validação).{" "}
         <Link to="/filtro" className="text-primary hover:underline">
           Ver Filter Effectiveness →
         </Link>

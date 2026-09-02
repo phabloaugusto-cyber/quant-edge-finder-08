@@ -49,24 +49,63 @@ async function readConfig(): Promise<OutcomeConfig> {
   };
 }
 
+/**
+ * Início oficial da Forward Validation (engine ativo congelado).
+ * Só decisões criadas em ou após esse instante entram na amostra prospectiva.
+ */
+async function forwardValidationStartedAt(): Promise<string | null> {
+  const { data } = await supabaseAdmin
+    .from("engine_versions")
+    .select("validation_started_at")
+    .eq("is_active", true)
+    .order("frozen_at", { ascending: false })
+    .limit(1);
+  return data?.[0]?.validation_started_at ?? null;
+}
+
+/** Classificação temporal imutável de um candidato. */
+function temporalFields(
+  signalCandleAt: string,
+  decisionCreatedAt: string,
+  fvStart: string | null,
+) {
+  const cohort =
+    fvStart && new Date(decisionCreatedAt).getTime() >= new Date(fvStart).getTime()
+      ? "forward"
+      : "historical";
+  // O Outcome Engine nunca pode observar mercado anterior à decisão real,
+  // mesmo que o candle de origem seja mais antigo.
+  const observation =
+    new Date(decisionCreatedAt).getTime() > new Date(signalCandleAt).getTime()
+      ? decisionCreatedAt
+      : signalCandleAt;
+  return {
+    signal_candle_at: signalCandleAt,
+    decision_created_at: decisionCreatedAt,
+    observation_started_at: observation,
+    sample_cohort: cohort,
+  };
+}
+
 /** Cria o registro de acompanhamento para todo candidato ainda não inscrito. */
 async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
-  const [{ data: tracked }, { data: signals }, { data: rejected }] = await Promise.all([
+  const [{ data: tracked }, { data: signals }, { data: rejected }, fvStart] = await Promise.all([
     supabaseAdmin.from("candidate_outcomes").select("signal_id, rejected_candidate_id"),
     supabaseAdmin
       .from("signals")
       .select(
-        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, verdict, risk_gate_decision, direction, generated_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, regime",
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, verdict, risk_gate_decision, direction, generated_at, created_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, regime",
       )
       .order("generated_at", { ascending: false })
       .limit(3000),
     supabaseAdmin
       .from("rejected_candidates")
       .select(
-        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, rejected_stage, direction, generated_at, price, stop_price, target_price, opportunity_score, protection_score, confidence_grade, sample_size, regime",
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, rejected_stage, direction, generated_at, created_at, price, stop_price, target_price, opportunity_score, protection_score, confidence_grade, sample_size, regime",
       )
       .order("generated_at", { ascending: false })
       .limit(3000),
+    forwardValidationStartedAt(),
   ]);
 
   const seenSignals = new Set((tracked ?? []).map((t) => t.signal_id).filter(Boolean) as string[]);
@@ -102,6 +141,7 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
       sample_size: s.sample_size ?? 0,
       regime: s.regime,
       max_bars: cfg.max_bars[s.timeframe] ?? 24,
+      ...temporalFields(s.generated_at, s.created_at, fvStart),
     });
   }
 
@@ -131,6 +171,7 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
       sample_size: r.sample_size ?? 0,
       regime: r.regime,
       max_bars: cfg.max_bars[r.timeframe] ?? 24,
+      ...temporalFields(r.generated_at, r.created_at, fvStart),
     });
   }
 
@@ -289,7 +330,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   const { data: pending } = await supabaseAdmin
     .from("candidate_outcomes")
     .select(
-      "id, asset_id, timeframe, direction, generated_at, entry_price, stop_price, target_price, risk_per_unit, max_bars",
+      "id, asset_id, timeframe, direction, generated_at, observation_started_at, decision_created_at, entry_price, stop_price, target_price, risk_per_unit, max_bars",
     )
     .eq("status", "tracking")
     .order("generated_at", { ascending: true })
@@ -312,7 +353,10 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
       risk_per_unit: row.risk_per_unit === null ? null : Number(row.risk_per_unit),
       max_bars: row.max_bars,
     };
-    const bars = await loadForwardBars(c.asset_id, c.timeframe, c.generated_at, c.max_bars + 2);
+    // CORTE TEMPORAL: nunca observar mercado anterior ao momento real da decisão.
+    const observationStart =
+      row.observation_started_at ?? row.decision_created_at ?? row.generated_at;
+    const bars = await loadForwardBars(c.asset_id, c.timeframe, observationStart, c.max_bars + 2);
     const ev = evaluateOutcome(c, bars, cfg.horizons_bars);
 
     await supabaseAdmin
