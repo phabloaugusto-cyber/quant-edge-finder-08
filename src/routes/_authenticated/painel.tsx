@@ -405,6 +405,7 @@ function Painel() {
                 <thead>
                   <tr className="label-caps border-b border-border text-left">
                     <th className="pb-2">Ativo</th>
+                    <th className="pb-2">Sinal (TF · decisão · idade)</th>
                     <th className="pb-2">Opportunity</th>
                     <th className="pb-2">Protection</th>
                     <th className="pb-2">Confiança (N = amostra)</th>
