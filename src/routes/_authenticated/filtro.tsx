@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/filtro")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: FilterEffectiveness;
+  component: FilterEffectiveness,
 });
 
 async function load() {
