@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { OpportunityFunnel } from "@/components/opportunity-funnel";
 import { ValidationStatusCard } from "@/components/validation-status";
-import { confidenceTone, protectionTone } from "@/lib/decision";
+import { InfoHint } from "@/components/info-hint";
+import { confidenceTone, verdictTone } from "@/lib/decision";
 
 import {
   DEFAULT_BANDS,
