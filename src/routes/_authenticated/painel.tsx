@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { OpportunityFunnel } from "@/components/opportunity-funnel";
 import { ValidationStatusCard } from "@/components/validation-status";
-import { confidenceTone, protectionTone } from "@/lib/decision";
+import { InfoHint } from "@/components/info-hint";
+import { confidenceTone, protectionTone, verdictTone, DEFAULT_CONFIDENCE_RULES } from "@/lib/decision";
 
 import {
   DEFAULT_BANDS,
@@ -38,19 +39,32 @@ export const Route = createFileRoute("/_authenticated/painel")({
 });
 
 async function loadDashboard() {
-  const [settings, signals, trades, regimes, assets, run, rejected] = await Promise.all([
+  const [
+    settings,
+    signals,
+    trades,
+    regimes,
+    assets,
+    run,
+    rejected,
+    dataStatus,
+    lastIngestion,
+    outClosed,
+    outTracking,
+    engine,
+  ] = await Promise.all([
     supabase.from("system_settings").select("key, value"),
     supabase
       .from("signals")
       .select(
-        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, price, risk_reward, timeframe, regime, risk_gate_decision, assets(symbol, name)",
+        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, price, risk_reward, timeframe, regime, risk_gate_decision, gate_reasons, assets(symbol, name)",
       )
       .order("generated_at", { ascending: false })
       .limit(40),
     supabase.from("paper_trades").select("*, assets(symbol)").eq("status", "open").limit(20),
     supabase
       .from("market_regimes")
-      .select("regime, confidence, ts, scope")
+      .select("regime, confidence, ts, scope, timeframe, details, assets(symbol)")
       .order("ts", { ascending: false })
       .limit(1),
     supabase.from("assets").select("id", { count: "exact", head: true }).eq("is_active", true),
@@ -63,23 +77,46 @@ async function loadDashboard() {
       .from("rejected_candidates")
       .select("id", { count: "exact", head: true })
       .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
+    supabase.from("asset_data_status").select("asset_id, timeframe, is_stale"),
+    supabase
+      .from("ingestion_runs")
+      .select("finished_at, status")
+      .order("started_at", { ascending: false })
+      .limit(1),
+    supabase.from("candidate_outcomes").select("id", { count: "exact", head: true }).eq("status", "closed"),
+    supabase.from("candidate_outcomes").select("id", { count: "exact", head: true }).neq("status", "closed"),
+    supabase
+      .from("engine_versions")
+      .select("version, label, is_active")
+      .eq("is_active", true)
+      .limit(1),
   ]);
 
   const bands =
     ((settings.data?.find((s) => s.key === "score_bands")?.value as ScoreBands | undefined) ??
       DEFAULT_BANDS);
 
+  const status = dataStatus.data ?? [];
+
   return {
     bands,
     signals: signals.data ?? [],
     trades: trades.data ?? [],
     regime: regimes.data?.[0] ?? null,
-    activeAssets: assets.count ?? 0,
+    registeredAssets: assets.count ?? 0,
+    assetsWithData: new Set(status.map((s) => s.asset_id)).size,
+    seriesCount: status.length,
+    staleSeries: status.filter((s) => s.is_stale).length,
+    lastIngestion: lastIngestion.data?.[0] ?? null,
+    outcomesClosed: outClosed.count ?? 0,
+    outcomesTracking: outTracking.count ?? 0,
+    engineLabel: engine.data?.[0]?.label ?? "Engine 1.0",
     run: run.data?.[0] ?? null,
     rejected7d: rejected.count ?? 0,
   };
 }
 
+type RegimeEvidence = { label: string; value: string; supports: string };
 
 function Painel() {
   const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboard });
@@ -91,6 +128,9 @@ function Painel() {
   );
   const candidates = signals.filter((s) => Number(s.score) >= bands.undefined);
   const ranking = [...signals].sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 10);
+  const regimeEvidence =
+    ((data?.regime?.details as { evidence?: RegimeEvidence[] } | null)?.evidence ?? []);
+
 
 
   return (
@@ -101,15 +141,58 @@ function Painel() {
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat
-          label="Como está o mercado?"
-          value={data?.regime ? REGIME_LABELS[data.regime.regime] ?? "—" : "Sem leitura"}
-          hint={data?.regime ? `Confiança ${fmtNum(Number(data.regime.confidence), 0)}%` : "Aguardando dados de mercado"}
-        />
+        <div className="panel p-4">
+          <div className="label-caps flex items-center gap-1">
+            Como está o mercado?
+            <InfoHint label="Como o regime é classificado">
+              <p className="font-medium text-foreground">Confiança na classificação do regime</p>
+              <p className="mt-1 text-muted-foreground">
+                Indica o quanto os indicadores concordam entre si sobre <em>qual</em> é o regime
+                atual (força de ADX, direção de DI, ATR, Bollinger, RSI e estrutura de preço). Não é
+                probabilidade de alta nem previsão de valorização.
+              </p>
+              {regimeEvidence.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {regimeEvidence.map((e) => (
+                    <li key={e.label} className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">{e.label}</span>
+                      <span className="num">
+                        {e.value}
+                        <span className="ml-1 text-muted-foreground">({e.supports})</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </InfoHint>
+          </div>
+          <div className="num mt-2 text-2xl font-semibold">
+            {data?.regime ? REGIME_LABELS[data.regime.regime] ?? "—" : "Sem leitura"}
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            {data?.regime
+              ? `Confiança na classificação do regime: ${fmtNum(Number(data.regime.confidence), 0)}%${
+                  data.regime.assets?.symbol
+                    ? ` · ${data.regime.assets.symbol} ${data.regime.timeframe}`
+                    : ""
+                }`
+              : "Aguardando dados de mercado"}
+          </div>
+          {regimeEvidence.length > 0 && (
+            <ul className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
+              {regimeEvidence.slice(0, 3).map((e) => (
+                <li key={e.label} className="flex justify-between gap-2">
+                  <span>{e.label}</span>
+                  <span className="num">{e.value}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <Stat
           label="Existem oportunidades?"
           value={String(candidates.length)}
-          hint={`${data?.activeAssets ?? 0} ativos monitorados`}
+          hint={`${data?.assetsWithData ?? 0} ativos com dados ingeridos (${data?.seriesCount ?? 0} séries ativo/timeframe) · ${data?.registeredAssets ?? 0} ativos cadastrados`}
         />
         <Stat
           label="Quais passaram pelos filtros?"
@@ -117,12 +200,37 @@ function Painel() {
           hint={`${data?.rejected7d ?? 0} candidatos recusados nos últimos 7 dias`}
           tone={approved.length > 0 ? "text-success" : "text-muted-foreground"}
         />
-        <Stat
-          label="O sistema está funcionando bem?"
-          value={String(data?.trades.length ?? 0)}
-          hint="Paper trades abertos · detalhes em Validação"
-        />
+        <div className="panel p-4">
+          <div className="label-caps">O sistema está funcionando bem?</div>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            <li className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">Engine</span>
+              <span className="num">{data?.engineLabel ?? "—"} · congelado</span>
+            </li>
+            <li className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">Dados</span>
+              <span className={`num ${(data?.staleSeries ?? 0) > 0 ? "text-warning" : "text-success"}`}>
+                {(data?.seriesCount ?? 0) - (data?.staleSeries ?? 0)}/{data?.seriesCount ?? 0} séries em dia
+              </span>
+            </li>
+            <li className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">Última ingestão</span>
+              <span className="num text-xs">{fmtDateTime(data?.lastIngestion?.finished_at)}</span>
+            </li>
+            <li className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">Forward validation</span>
+              <span className="num">
+                {data?.outcomesClosed ?? 0} concluídos · {data?.outcomesTracking ?? 0} acompanhando
+              </span>
+            </li>
+            <li className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">Paper trades abertos</span>
+              <span className="num">{data?.trades.length ?? 0}</span>
+            </li>
+          </ul>
+        </div>
       </div>
+
 
 
       {!isLoading && approved.length === 0 && (
@@ -158,8 +266,8 @@ function Painel() {
                     <th className="pb-2">Ativo</th>
                     <th className="pb-2">Opportunity</th>
                     <th className="pb-2">Protection</th>
-                    <th className="pb-2">Confiança</th>
-                    <th className="pb-2">Classificação</th>
+                    <th className="pb-2">Confiança (N = amostra)</th>
+                    <th className="pb-2">Decisão</th>
                     <th className="pb-2">R/R</th>
                     <th className="pb-2">Gate</th>
                   </tr>
@@ -187,17 +295,29 @@ function Painel() {
                         {s.protection_score === null ? "—" : fmtNum(Number(s.protection_score), 0)}
                       </td>
                       <td className={`num py-2 text-xs ${confidenceTone(s.confidence_grade)}`}>
-                        {s.confidence_grade ?? "—"}
-                        <span className="ml-1 text-muted-foreground">N={s.sample_size ?? 0}</span>
+                        <span className="inline-flex items-center gap-1">
+                          {s.confidence_grade ?? "—"}
+                          <span className="text-muted-foreground">N={s.sample_size ?? 0}</span>
+                          <ConfidenceHint grade={s.confidence_grade} n={Number(s.sample_size ?? 0)} />
+                        </span>
                       </td>
-                      <td className="py-2 text-xs text-muted-foreground">
-                        {classify(Number(s.score), bands)}
+                      <td className="py-2 text-xs">
+                        <span className={`font-medium ${verdictTone(s.verdict)}`}>
+                          {s.verdict ?? classify(Number(s.score), bands)}
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          Score {fmtNum(Number(s.score), 0)} · {classify(Number(s.score), bands)}
+                        </span>
                       </td>
                       <td className="num py-2">{fmtNum(Number(s.risk_reward))}</td>
                       <td className="py-2 text-xs">
-                        <GateTag value={s.risk_gate_decision} />
+                        <span className="inline-flex items-center gap-1">
+                          <GateTag value={s.risk_gate_decision} />
+                          <GateHint reasons={s.gate_reasons} />
+                        </span>
                       </td>
                     </tr>
+
 
                   ))}
                 </tbody>
@@ -305,4 +425,52 @@ export function GateTag({ value }: { value: string }) {
 
 export function EmptyState({ text }: { text: string }) {
   return <p className="py-6 text-center text-sm text-muted-foreground">{text}</p>;
+}
+
+function ConfidenceHint({ grade, n }: { grade?: string | null; n: number }) {
+  const r = DEFAULT_CONFIDENCE_RULES;
+  return (
+    <InfoHint label="Como a confiança é calculada">
+      <p className="font-medium text-foreground">
+        Confiança {grade ?? "—"} · N = {n}
+      </p>
+      <p className="mt-1 text-muted-foreground">
+        N é o tamanho da amostra histórica de ocorrências semelhantes usada para estimar a
+        vantagem estatística — não é o número de sinais nem o score.
+      </p>
+      <ul className="mt-2 space-y-0.5 text-muted-foreground">
+        <li>N ≥ {r.min_sample_a}: confiança A</li>
+        <li>N ≥ {r.min_sample_b}: confiança B+</li>
+        <li>N ≥ {r.min_sample_c}: confiança B</li>
+        <li>0 &lt; N &lt; {r.min_sample_c}: confiança C (amostra pequena)</li>
+        <li>N = 0: confiança D</li>
+      </ul>
+      <p className="mt-2 text-muted-foreground">
+        Divergência entre modelos ou desempenho fora da amostra abaixo do backtest rebaixam a nota.
+      </p>
+    </InfoHint>
+  );
+}
+
+function GateHint({ reasons }: { reasons: unknown }) {
+  const list = Array.isArray(reasons)
+    ? reasons.map((x) => (typeof x === "string" ? x : JSON.stringify(x)))
+    : [];
+  return (
+    <InfoHint label="Motivos do Risk Gate">
+      <p className="font-medium text-foreground">Decisão do Risk Gate</p>
+      <p className="mt-1 text-muted-foreground">
+        O Gate avalia risco (volatilidade, distância de stop/alvo, resistências, regime). Um score
+        na faixa moderada pode ser aprovado com ressalvas: a oportunidade é apenas moderada, mas
+        nenhum bloqueio de risco foi acionado.
+      </p>
+      {list.length > 0 && (
+        <ul className="mt-2 list-disc space-y-0.5 pl-4 text-muted-foreground">
+          {list.map((rsn, i) => (
+            <li key={i}>{rsn}</li>
+          ))}
+        </ul>
+      )}
+    </InfoHint>
+  );
 }
