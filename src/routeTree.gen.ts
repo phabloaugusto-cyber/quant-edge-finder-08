@@ -14,9 +14,11 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAtivosRouteImport } from './routes/_authenticated/ativos'
+import { Route as AuthenticatedFiltroRouteImport } from './routes/_authenticated/filtro'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedSaudeRouteImport } from './routes/_authenticated/saude'
+import { Route as AuthenticatedValidacaoRouteImport } from './routes/_authenticated/validacao'
 import { Route as AuthenticatedAtivosSymbolRouteImport } from './routes/_authenticated/ativos_.$symbol'
 
 const IndexRoute = IndexRouteImport.update({
@@ -43,6 +45,11 @@ const AuthenticatedAtivosRoute = AuthenticatedAtivosRouteImport.update({
   path: '/ativos',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedFiltroRoute = AuthenticatedFiltroRouteImport.update({
+  id: '/filtro',
+  path: '/filtro',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
   id: '/painel',
   path: '/painel',
@@ -59,6 +66,11 @@ const AuthenticatedSaudeRoute = AuthenticatedSaudeRouteImport.update({
   path: '/saude',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedValidacaoRoute = AuthenticatedValidacaoRouteImport.update({
+  id: '/validacao',
+  path: '/validacao',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAtivosSymbolRoute =
   AuthenticatedAtivosSymbolRouteImport.update({
     id: '/ativos_/$symbol',
@@ -71,9 +83,11 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ativos': typeof AuthenticatedAtivosRoute
+  '/filtro': typeof AuthenticatedFiltroRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/saude': typeof AuthenticatedSaudeRoute
+  '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRoutesByTo {
@@ -81,9 +95,11 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ativos': typeof AuthenticatedAtivosRoute
+  '/filtro': typeof AuthenticatedFiltroRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/saude': typeof AuthenticatedSaudeRoute
+  '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRoutesById {
@@ -93,9 +109,11 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/ativos': typeof AuthenticatedAtivosRoute
+  '/_authenticated/filtro': typeof AuthenticatedFiltroRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/saude': typeof AuthenticatedSaudeRoute
+  '/_authenticated/validacao': typeof AuthenticatedValidacaoRoute
   '/_authenticated/ativos_/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRouteTypes {
@@ -105,9 +123,11 @@ export interface FileRouteTypes {
     | '/auth'
     | '/admin'
     | '/ativos'
+    | '/filtro'
     | '/painel'
     | '/performance'
     | '/saude'
+    | '/validacao'
     | '/ativos/$symbol'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -115,9 +135,11 @@ export interface FileRouteTypes {
     | '/auth'
     | '/admin'
     | '/ativos'
+    | '/filtro'
     | '/painel'
     | '/performance'
     | '/saude'
+    | '/validacao'
     | '/ativos/$symbol'
   id:
     | '__root__'
@@ -126,9 +148,11 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/admin'
     | '/_authenticated/ativos'
+    | '/_authenticated/filtro'
     | '/_authenticated/painel'
     | '/_authenticated/performance'
     | '/_authenticated/saude'
+    | '/_authenticated/validacao'
     | '/_authenticated/ativos_/$symbol'
   fileRoutesById: FileRoutesById
 }
@@ -175,6 +199,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAtivosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/filtro': {
+      id: '/_authenticated/filtro'
+      path: '/filtro'
+      fullPath: '/filtro'
+      preLoaderRoute: typeof AuthenticatedFiltroRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/painel': {
       id: '/_authenticated/painel'
       path: '/painel'
@@ -196,6 +227,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSaudeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/validacao': {
+      id: '/_authenticated/validacao'
+      path: '/validacao'
+      fullPath: '/validacao'
+      preLoaderRoute: typeof AuthenticatedValidacaoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/ativos_/$symbol': {
       id: '/_authenticated/ativos_/$symbol'
       path: '/ativos/$symbol'
@@ -209,18 +247,22 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAtivosRoute: typeof AuthenticatedAtivosRoute
+  AuthenticatedFiltroRoute: typeof AuthenticatedFiltroRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedSaudeRoute: typeof AuthenticatedSaudeRoute
+  AuthenticatedValidacaoRoute: typeof AuthenticatedValidacaoRoute
   AuthenticatedAtivosSymbolRoute: typeof AuthenticatedAtivosSymbolRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAtivosRoute: AuthenticatedAtivosRoute,
+  AuthenticatedFiltroRoute: AuthenticatedFiltroRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedSaudeRoute: AuthenticatedSaudeRoute,
+  AuthenticatedValidacaoRoute: AuthenticatedValidacaoRoute,
   AuthenticatedAtivosSymbolRoute: AuthenticatedAtivosSymbolRoute,
 }
 

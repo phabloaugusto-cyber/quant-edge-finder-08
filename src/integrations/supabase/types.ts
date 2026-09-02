@@ -65,6 +65,121 @@ export type Database = {
           },
         ]
       }
+      analysis_runs: {
+        Row: {
+          approved: number
+          combinations_analyzed: number
+          details: Json
+          engine_version: string
+          error: string | null
+          finished_at: string | null
+          high_confidence: number
+          id: string
+          regime_compatible: number
+          risk_accepted: number
+          started_at: string
+          statistical_edge: number
+          status: string
+          technical_signals: number
+          trigger: string
+          valid_setups: number
+        }
+        Insert: {
+          approved?: number
+          combinations_analyzed?: number
+          details?: Json
+          engine_version: string
+          error?: string | null
+          finished_at?: string | null
+          high_confidence?: number
+          id?: string
+          regime_compatible?: number
+          risk_accepted?: number
+          started_at?: string
+          statistical_edge?: number
+          status?: string
+          technical_signals?: number
+          trigger?: string
+          valid_setups?: number
+        }
+        Update: {
+          approved?: number
+          combinations_analyzed?: number
+          details?: Json
+          engine_version?: string
+          error?: string | null
+          finished_at?: string | null
+          high_confidence?: number
+          id?: string
+          regime_compatible?: number
+          risk_accepted?: number
+          started_at?: string
+          statistical_edge?: number
+          status?: string
+          technical_signals?: number
+          trigger?: string
+          valid_setups?: number
+        }
+        Relationships: []
+      }
+      asset_relations: {
+        Row: {
+          asset_id: string
+          created_at: string
+          expected_correlation: number | null
+          id: string
+          notes: string | null
+          related_asset_id: string | null
+          relation_type: string
+          series_id: string | null
+          weight: number
+        }
+        Insert: {
+          asset_id: string
+          created_at?: string
+          expected_correlation?: number | null
+          id?: string
+          notes?: string | null
+          related_asset_id?: string | null
+          relation_type?: string
+          series_id?: string | null
+          weight?: number
+        }
+        Update: {
+          asset_id?: string
+          created_at?: string
+          expected_correlation?: number | null
+          id?: string
+          notes?: string | null
+          related_asset_id?: string | null
+          relation_type?: string
+          series_id?: string | null
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asset_relations_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asset_relations_related_asset_id_fkey"
+            columns: ["related_asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asset_relations_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "external_series"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assets: {
         Row: {
           created_at: string
@@ -323,6 +438,197 @@ export type Database = {
         }
         Relationships: []
       }
+      economic_events: {
+        Row: {
+          actual_value: number | null
+          code: string | null
+          country: string
+          created_at: string
+          forecast_value: number | null
+          id: string
+          importance: string
+          metadata: Json
+          previous_value: number | null
+          scheduled_at: string
+          source: string | null
+          title: string
+        }
+        Insert: {
+          actual_value?: number | null
+          code?: string | null
+          country?: string
+          created_at?: string
+          forecast_value?: number | null
+          id?: string
+          importance?: string
+          metadata?: Json
+          previous_value?: number | null
+          scheduled_at: string
+          source?: string | null
+          title: string
+        }
+        Update: {
+          actual_value?: number | null
+          code?: string | null
+          country?: string
+          created_at?: string
+          forecast_value?: number | null
+          id?: string
+          importance?: string
+          metadata?: Json
+          previous_value?: number | null
+          scheduled_at?: string
+          source?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
+      engine_health: {
+        Row: {
+          computed_at: string
+          details: Json
+          engine_version: string
+          environment: string
+          expectancy: number | null
+          id: number
+          max_drawdown: number | null
+          payoff: number | null
+          period_end: string | null
+          period_start: string | null
+          profit_factor: number | null
+          sample_size: number
+          setup_id: string | null
+          strategy_id: string | null
+          win_rate: number | null
+        }
+        Insert: {
+          computed_at?: string
+          details?: Json
+          engine_version: string
+          environment: string
+          expectancy?: number | null
+          id?: number
+          max_drawdown?: number | null
+          payoff?: number | null
+          period_end?: string | null
+          period_start?: string | null
+          profit_factor?: number | null
+          sample_size?: number
+          setup_id?: string | null
+          strategy_id?: string | null
+          win_rate?: number | null
+        }
+        Update: {
+          computed_at?: string
+          details?: Json
+          engine_version?: string
+          environment?: string
+          expectancy?: number | null
+          id?: number
+          max_drawdown?: number | null
+          payoff?: number | null
+          period_end?: string | null
+          period_start?: string | null
+          profit_factor?: number | null
+          sample_size?: number
+          setup_id?: string | null
+          strategy_id?: string | null
+          win_rate?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "engine_health_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engine_health_strategy_id_fkey"
+            columns: ["strategy_id"]
+            isOneToOne: false
+            referencedRelation: "strategies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      external_series: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          is_active: boolean
+          kind: string
+          metadata: Json
+          name: string
+          provider: string | null
+          provider_symbol: string | null
+          unit: string | null
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          kind?: string
+          metadata?: Json
+          name: string
+          provider?: string | null
+          provider_symbol?: string | null
+          unit?: string | null
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          kind?: string
+          metadata?: Json
+          name?: string
+          provider?: string | null
+          provider_symbol?: string | null
+          unit?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      external_series_points: {
+        Row: {
+          created_at: string
+          id: number
+          metadata: Json
+          series_id: string
+          ts: string
+          value: number
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          metadata?: Json
+          series_id: string
+          ts: string
+          value: number
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          metadata?: Json
+          series_id?: string
+          ts?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "external_series_points_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "external_series"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       indicators: {
         Row: {
           asset_id: string
@@ -543,6 +849,233 @@ export type Database = {
         }
         Relationships: []
       }
+      real_validation_trades: {
+        Row: {
+          actual_entry: number
+          asset_id: string
+          closed_at: string | null
+          confidence_grade: string | null
+          costs: number
+          created_at: string
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version: string | null
+          exit_price: number | null
+          expected_entry: number | null
+          id: string
+          latency_ms: number | null
+          notes: string | null
+          opened_at: string
+          opportunity_score: number | null
+          protection_score: number | null
+          quantity: number
+          result_amount: number | null
+          result_r: number | null
+          setup_id: string | null
+          signal_id: string | null
+          slippage: number | null
+          status: Database["public"]["Enums"]["trade_status"]
+          stop_price: number | null
+          target_price: number | null
+          updated_at: string
+        }
+        Insert: {
+          actual_entry: number
+          asset_id: string
+          closed_at?: string | null
+          confidence_grade?: string | null
+          costs?: number
+          created_at?: string
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version?: string | null
+          exit_price?: number | null
+          expected_entry?: number | null
+          id?: string
+          latency_ms?: number | null
+          notes?: string | null
+          opened_at?: string
+          opportunity_score?: number | null
+          protection_score?: number | null
+          quantity?: number
+          result_amount?: number | null
+          result_r?: number | null
+          setup_id?: string | null
+          signal_id?: string | null
+          slippage?: number | null
+          status?: Database["public"]["Enums"]["trade_status"]
+          stop_price?: number | null
+          target_price?: number | null
+          updated_at?: string
+        }
+        Update: {
+          actual_entry?: number
+          asset_id?: string
+          closed_at?: string | null
+          confidence_grade?: string | null
+          costs?: number
+          created_at?: string
+          direction?: Database["public"]["Enums"]["trade_direction"]
+          engine_version?: string | null
+          exit_price?: number | null
+          expected_entry?: number | null
+          id?: string
+          latency_ms?: number | null
+          notes?: string | null
+          opened_at?: string
+          opportunity_score?: number | null
+          protection_score?: number | null
+          quantity?: number
+          result_amount?: number | null
+          result_r?: number | null
+          setup_id?: string | null
+          signal_id?: string | null
+          slippage?: number | null
+          status?: Database["public"]["Enums"]["trade_status"]
+          stop_price?: number | null
+          target_price?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "real_validation_trades_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "real_validation_trades_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "real_validation_trades_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "signals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rejected_candidates: {
+        Row: {
+          analysis_run_id: string | null
+          asset_id: string
+          confidence_grade: string | null
+          created_at: string
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version: string
+          evaluated_at: string | null
+          evaluation_details: Json
+          generated_at: string
+          hypothetical_exit_price: number | null
+          hypothetical_hit_stop: boolean | null
+          hypothetical_hit_target: boolean | null
+          hypothetical_result_r: number | null
+          hypothetical_was_correct: boolean | null
+          id: string
+          indicators_snapshot: Json
+          opportunity_score: number
+          params_snapshot: Json
+          price: number
+          protection_score: number | null
+          regime: Database["public"]["Enums"]["regime_type"] | null
+          rejected_stage: string
+          rejection_reasons: string[]
+          risk_reward: number | null
+          sample_size: number
+          setup_id: string | null
+          stop_price: number | null
+          target_price: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+        }
+        Insert: {
+          analysis_run_id?: string | null
+          asset_id: string
+          confidence_grade?: string | null
+          created_at?: string
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version: string
+          evaluated_at?: string | null
+          evaluation_details?: Json
+          generated_at?: string
+          hypothetical_exit_price?: number | null
+          hypothetical_hit_stop?: boolean | null
+          hypothetical_hit_target?: boolean | null
+          hypothetical_result_r?: number | null
+          hypothetical_was_correct?: boolean | null
+          id?: string
+          indicators_snapshot?: Json
+          opportunity_score?: number
+          params_snapshot?: Json
+          price: number
+          protection_score?: number | null
+          regime?: Database["public"]["Enums"]["regime_type"] | null
+          rejected_stage: string
+          rejection_reasons?: string[]
+          risk_reward?: number | null
+          sample_size?: number
+          setup_id?: string | null
+          stop_price?: number | null
+          target_price?: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+        }
+        Update: {
+          analysis_run_id?: string | null
+          asset_id?: string
+          confidence_grade?: string | null
+          created_at?: string
+          direction?: Database["public"]["Enums"]["trade_direction"]
+          engine_version?: string
+          evaluated_at?: string | null
+          evaluation_details?: Json
+          generated_at?: string
+          hypothetical_exit_price?: number | null
+          hypothetical_hit_stop?: boolean | null
+          hypothetical_hit_target?: boolean | null
+          hypothetical_result_r?: number | null
+          hypothetical_was_correct?: boolean | null
+          id?: string
+          indicators_snapshot?: Json
+          opportunity_score?: number
+          params_snapshot?: Json
+          price?: number
+          protection_score?: number | null
+          regime?: Database["public"]["Enums"]["regime_type"] | null
+          rejected_stage?: string
+          rejection_reasons?: string[]
+          risk_reward?: number | null
+          sample_size?: number
+          setup_id?: string | null
+          stop_price?: number | null
+          target_price?: number | null
+          timeframe?: Database["public"]["Enums"]["timeframe"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rejected_candidates_analysis_run_id_fkey"
+            columns: ["analysis_run_id"]
+            isOneToOne: false
+            referencedRelation: "analysis_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rejected_candidates_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rejected_candidates_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       risk_analysis: {
         Row: {
           atr: number | null
@@ -615,6 +1148,9 @@ export type Database = {
           is_active: boolean
           name: string
           rules: Json
+          status: Database["public"]["Enums"]["engine_status"]
+          status_reason: string | null
+          status_updated_at: string
           strategy_id: string | null
           timeframes: Database["public"]["Enums"]["timeframe"][]
           updated_at: string
@@ -628,6 +1164,9 @@ export type Database = {
           is_active?: boolean
           name: string
           rules?: Json
+          status?: Database["public"]["Enums"]["engine_status"]
+          status_reason?: string | null
+          status_updated_at?: string
           strategy_id?: string | null
           timeframes?: Database["public"]["Enums"]["timeframe"][]
           updated_at?: string
@@ -641,6 +1180,9 @@ export type Database = {
           is_active?: boolean
           name?: string
           rules?: Json
+          status?: Database["public"]["Enums"]["engine_status"]
+          status_reason?: string | null
+          status_updated_at?: string
           strategy_id?: string | null
           timeframes?: Database["public"]["Enums"]["timeframe"][]
           updated_at?: string
@@ -721,9 +1263,11 @@ export type Database = {
       }
       signals: {
         Row: {
+          analysis_run_id: string | null
           asset_id: string
           classification: string
           confidence: number
+          confidence_grade: string | null
           created_at: string
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
@@ -734,21 +1278,28 @@ export type Database = {
           generated_at: string
           id: string
           indicators_snapshot: Json
+          params_snapshot: Json
           price: number
+          protection_score: number | null
           regime: Database["public"]["Enums"]["regime_type"] | null
           risk_engine_decision: Database["public"]["Enums"]["gate_decision"]
           risk_gate_decision: Database["public"]["Enums"]["gate_decision"]
           risk_reward: number | null
+          sample_size: number
           score: number
           setup_id: string | null
           stop_price: number | null
+          strategy_version_id: string | null
           target_price: number | null
           timeframe: Database["public"]["Enums"]["timeframe"]
+          verdict: string | null
         }
         Insert: {
+          analysis_run_id?: string | null
           asset_id: string
           classification: string
           confidence?: number
+          confidence_grade?: string | null
           created_at?: string
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version?: string
@@ -759,21 +1310,28 @@ export type Database = {
           generated_at?: string
           id?: string
           indicators_snapshot?: Json
+          params_snapshot?: Json
           price: number
+          protection_score?: number | null
           regime?: Database["public"]["Enums"]["regime_type"] | null
           risk_engine_decision?: Database["public"]["Enums"]["gate_decision"]
           risk_gate_decision?: Database["public"]["Enums"]["gate_decision"]
           risk_reward?: number | null
+          sample_size?: number
           score: number
           setup_id?: string | null
           stop_price?: number | null
+          strategy_version_id?: string | null
           target_price?: number | null
           timeframe: Database["public"]["Enums"]["timeframe"]
+          verdict?: string | null
         }
         Update: {
+          analysis_run_id?: string | null
           asset_id?: string
           classification?: string
           confidence?: number
+          confidence_grade?: string | null
           created_at?: string
           direction?: Database["public"]["Enums"]["trade_direction"]
           engine_version?: string
@@ -784,18 +1342,30 @@ export type Database = {
           generated_at?: string
           id?: string
           indicators_snapshot?: Json
+          params_snapshot?: Json
           price?: number
+          protection_score?: number | null
           regime?: Database["public"]["Enums"]["regime_type"] | null
           risk_engine_decision?: Database["public"]["Enums"]["gate_decision"]
           risk_gate_decision?: Database["public"]["Enums"]["gate_decision"]
           risk_reward?: number | null
+          sample_size?: number
           score?: number
           setup_id?: string | null
           stop_price?: number | null
+          strategy_version_id?: string | null
           target_price?: number | null
           timeframe?: Database["public"]["Enums"]["timeframe"]
+          verdict?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "signals_analysis_run_fk"
+            columns: ["analysis_run_id"]
+            isOneToOne: false
+            referencedRelation: "analysis_runs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "signals_asset_id_fkey"
             columns: ["asset_id"]
@@ -810,6 +1380,13 @@ export type Database = {
             referencedRelation: "setups"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "signals_strategy_version_id_fkey"
+            columns: ["strategy_version_id"]
+            isOneToOne: false
+            referencedRelation: "strategy_versions"
+            referencedColumns: ["id"]
+          },
         ]
       }
       strategies: {
@@ -820,6 +1397,9 @@ export type Database = {
           id: string
           is_active: boolean
           name: string
+          status: Database["public"]["Enums"]["engine_status"]
+          status_reason: string | null
+          status_updated_at: string
           updated_at: string
         }
         Insert: {
@@ -829,6 +1409,9 @@ export type Database = {
           id?: string
           is_active?: boolean
           name: string
+          status?: Database["public"]["Enums"]["engine_status"]
+          status_reason?: string | null
+          status_updated_at?: string
           updated_at?: string
         }
         Update: {
@@ -838,9 +1421,66 @@ export type Database = {
           id?: string
           is_active?: boolean
           name?: string
+          status?: Database["public"]["Enums"]["engine_status"]
+          status_reason?: string | null
+          status_updated_at?: string
           updated_at?: string
         }
         Relationships: []
+      }
+      strategy_suspensions: {
+        Row: {
+          created_at: string
+          id: string
+          metrics: Json
+          new_status: Database["public"]["Enums"]["engine_status"]
+          previous_status: Database["public"]["Enums"]["engine_status"] | null
+          reason: string
+          resolved_at: string | null
+          setup_id: string | null
+          strategy_id: string | null
+          triggered_by: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          metrics?: Json
+          new_status: Database["public"]["Enums"]["engine_status"]
+          previous_status?: Database["public"]["Enums"]["engine_status"] | null
+          reason: string
+          resolved_at?: string | null
+          setup_id?: string | null
+          strategy_id?: string | null
+          triggered_by?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          metrics?: Json
+          new_status?: Database["public"]["Enums"]["engine_status"]
+          previous_status?: Database["public"]["Enums"]["engine_status"] | null
+          reason?: string
+          resolved_at?: string | null
+          setup_id?: string | null
+          strategy_id?: string | null
+          triggered_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "strategy_suspensions_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "strategy_suspensions_strategy_id_fkey"
+            columns: ["strategy_id"]
+            isOneToOne: false
+            referencedRelation: "strategies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       strategy_versions: {
         Row: {
@@ -1034,6 +1674,12 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "analyst" | "user"
+      engine_status:
+        | "normal"
+        | "attention"
+        | "degrading"
+        | "suspended"
+        | "insufficient_data"
       gate_decision: "approved" | "blocked" | "review"
       log_level: "debug" | "info" | "warn" | "error"
       regime_type:
@@ -1178,6 +1824,13 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "analyst", "user"],
+      engine_status: [
+        "normal",
+        "attention",
+        "degrading",
+        "suspended",
+        "insufficient_data",
+      ],
       gate_decision: ["approved", "blocked", "review"],
       log_level: ["debug", "info", "warn", "error"],
       regime_type: [

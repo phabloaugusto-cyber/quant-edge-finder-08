@@ -2,6 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
+import { OpportunityFunnel } from "@/components/opportunity-funnel";
+import { confidenceTone, protectionTone } from "@/lib/decision";
+
 import {
   DEFAULT_BANDS,
   REGIME_LABELS,
@@ -34,11 +37,13 @@ export const Route = createFileRoute("/_authenticated/painel")({
 });
 
 async function loadDashboard() {
-  const [settings, signals, trades, regimes, assets] = await Promise.all([
+  const [settings, signals, trades, regimes, assets, run, rejected] = await Promise.all([
     supabase.from("system_settings").select("key, value"),
     supabase
       .from("signals")
-      .select("id, score, direction, classification, generated_at, price, risk_reward, timeframe, regime, risk_gate_decision, assets(symbol, name)")
+      .select(
+        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, price, risk_reward, timeframe, regime, risk_gate_decision, assets(symbol, name)",
+      )
       .order("generated_at", { ascending: false })
       .limit(40),
     supabase.from("paper_trades").select("*, assets(symbol)").eq("status", "open").limit(20),
@@ -48,6 +53,15 @@ async function loadDashboard() {
       .order("ts", { ascending: false })
       .limit(1),
     supabase.from("assets").select("id", { count: "exact", head: true }).eq("is_active", true),
+    supabase
+      .from("analysis_runs")
+      .select("*")
+      .order("started_at", { ascending: false })
+      .limit(1),
+    supabase
+      .from("rejected_candidates")
+      .select("id", { count: "exact", head: true })
+      .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
   ]);
 
   const bands =
@@ -60,8 +74,11 @@ async function loadDashboard() {
     trades: trades.data ?? [],
     regime: regimes.data?.[0] ?? null,
     activeAssets: assets.count ?? 0,
+    run: run.data?.[0] ?? null,
+    rejected7d: rejected.count ?? 0,
   };
 }
+
 
 function Painel() {
   const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboard });
@@ -71,34 +88,41 @@ function Painel() {
   const approved = signals.filter(
     (s) => s.risk_gate_decision === "approved" && Number(s.score) >= bands.moderate,
   );
+  const candidates = signals.filter((s) => Number(s.score) >= bands.undefined);
   const ranking = [...signals].sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 10);
+
 
   return (
     <AppShell>
       <PageHeader
         title="Mercado agora"
-        subtitle="A pergunta não é para onde o preço vai, e sim se existe evidência estatística suficiente para assumir o risco."
+        subtitle="Inteligência de decisão e proteção. A pergunta não é para onde o preço vai, e sim se existe evidência estatística suficiente para assumir o risco agora."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
-          label="Regime atual"
+          label="Como está o mercado?"
           value={data?.regime ? REGIME_LABELS[data.regime.regime] ?? "—" : "Sem leitura"}
           hint={data?.regime ? `Confiança ${fmtNum(Number(data.regime.confidence), 0)}%` : "Aguardando dados de mercado"}
         />
-        <Stat label="Ativos monitorados" value={String(data?.activeAssets ?? 0)} hint="Cadastro ativo" />
         <Stat
-          label="Oportunidades aprovadas"
+          label="Existem oportunidades?"
+          value={String(candidates.length)}
+          hint={`${data?.activeAssets ?? 0} ativos monitorados`}
+        />
+        <Stat
+          label="Quais passaram pelos filtros?"
           value={String(approved.length)}
-          hint="Após Risk Engine e Risk Gate"
+          hint={`${data?.rejected7d ?? 0} candidatos recusados nos últimos 7 dias`}
           tone={approved.length > 0 ? "text-success" : "text-muted-foreground"}
         />
         <Stat
-          label="Paper trades abertos"
+          label="O sistema está funcionando bem?"
           value={String(data?.trades.length ?? 0)}
-          hint="Simulações em andamento"
+          hint="Paper trades abertos · detalhes em Validação"
         />
       </div>
+
 
       {!isLoading && approved.length === 0 && (
         <div className="panel mt-4 border-warning/40 p-6 text-center">
@@ -112,7 +136,12 @@ function Painel() {
         </div>
       )}
 
+      <div className="mt-4">
+        <OpportunityFunnel run={data?.run ?? null} />
+      </div>
+
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
+
         <Panel title="Ranking de oportunidades" className="lg:col-span-2">
           {ranking.length === 0 ? (
             <EmptyState text="Nenhum sinal registrado ainda. Assim que houver candles e a análise for executada, o ranking aparece aqui." />
@@ -122,7 +151,9 @@ function Painel() {
                 <thead>
                   <tr className="label-caps border-b border-border text-left">
                     <th className="pb-2">Ativo</th>
-                    <th className="pb-2">Score</th>
+                    <th className="pb-2">Opportunity</th>
+                    <th className="pb-2">Protection</th>
+                    <th className="pb-2">Confiança</th>
                     <th className="pb-2">Classificação</th>
                     <th className="pb-2">R/R</th>
                     <th className="pb-2">Gate</th>
@@ -143,6 +174,17 @@ function Painel() {
                       <td className={`num py-2 font-semibold ${scoreTone(Number(s.score), bands)}`}>
                         {fmtNum(Number(s.score), 0)}
                       </td>
+                      <td
+                        className={`num py-2 ${protectionTone(
+                          s.protection_score === null ? null : Number(s.protection_score),
+                        )}`}
+                      >
+                        {s.protection_score === null ? "—" : fmtNum(Number(s.protection_score), 0)}
+                      </td>
+                      <td className={`num py-2 text-xs ${confidenceTone(s.confidence_grade)}`}>
+                        {s.confidence_grade ?? "—"}
+                        <span className="ml-1 text-muted-foreground">N={s.sample_size ?? 0}</span>
+                      </td>
                       <td className="py-2 text-xs text-muted-foreground">
                         {classify(Number(s.score), bands)}
                       </td>
@@ -151,6 +193,7 @@ function Painel() {
                         <GateTag value={s.risk_gate_decision} />
                       </td>
                     </tr>
+
                   ))}
                 </tbody>
               </table>
