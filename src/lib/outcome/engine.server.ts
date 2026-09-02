@@ -27,6 +27,9 @@ export interface OutcomeRunResult {
   evaluated: number;
   closed: number;
   stillTracking: number;
+  episodesAssigned: number;
+  episodesCreated: number;
+  episodesClosed: number;
 }
 
 interface Bar {
@@ -184,6 +187,161 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
   return inserted;
 }
 
+// ============================================================================
+// OPPORTUNITY EPISODES
+// Camada exclusivamente estatística (validação): agrupa sinais consecutivos do
+// mesmo ativo + timeframe + direção + setup em UMA oportunidade. Nenhum sinal é
+// apagado ou reescrito — cada decisão continua registrada individualmente, só
+// passa a ser marcada como "primary" (primeira do episódio) ou "continuation"
+// (reforço). O Engine 1.0 não é tocado.
+// ============================================================================
+
+export type EpisodeRole = "primary" | "continuation";
+
+const episodeKey = (r: {
+  asset_id: string;
+  timeframe: string;
+  direction: string;
+  setup_id: string | null;
+  is_shadow: boolean;
+}) => `${r.asset_id}|${r.timeframe}|${r.direction}|${r.setup_id ?? "none"}|${r.is_shadow}`;
+
+/**
+ * Atribui episódio a todo candidato ainda sem episódio (inclui backfill dos
+ * candidatos já existentes, em ordem cronológica da DECISÃO). Um episódio está
+ * ativo enquanto o sinal primário não tiver desfecho registrado.
+ */
+async function assignEpisodes(): Promise<{ assigned: number; created: number }> {
+  const { data: pendingRows } = await supabaseAdmin
+    .from("candidate_outcomes")
+    .select(
+      "id, asset_id, timeframe, direction, setup_id, is_shadow, engine_version, generated_at, decision_created_at",
+    )
+    .is("episode_id", null)
+    .limit(5000);
+
+  if (!pendingRows?.length) return { assigned: 0, created: 0 };
+
+  const { data: openEpisodes } = await supabaseAdmin
+    .from("opportunity_episodes")
+    .select("id, asset_id, timeframe, direction, setup_id, is_shadow, signals_count, primary_outcome_id")
+    .eq("status", "open");
+
+  const primaryIds = (openEpisodes ?? [])
+    .map((e) => e.primary_outcome_id)
+    .filter(Boolean) as string[];
+  const primaryStatus = new Map<string, string>();
+  if (primaryIds.length) {
+    const { data: prim } = await supabaseAdmin
+      .from("candidate_outcomes")
+      .select("id, status")
+      .in("id", primaryIds);
+    for (const p of prim ?? []) primaryStatus.set(p.id, p.status);
+  }
+
+  const active = new Map<string, { id: string; count: number; open: boolean }>();
+  for (const e of openEpisodes ?? []) {
+    const stillOpen = !e.primary_outcome_id || primaryStatus.get(e.primary_outcome_id) !== "closed";
+    active.set(episodeKey(e as never), { id: e.id, count: e.signals_count, open: stillOpen });
+  }
+
+  const sorted = [...pendingRows].sort((a, b) => {
+    const ta = new Date(a.decision_created_at ?? a.generated_at).getTime();
+    const tb = new Date(b.decision_created_at ?? b.generated_at).getTime();
+    return ta - tb;
+  });
+
+  let assigned = 0;
+  let created = 0;
+
+  for (const row of sorted) {
+    const key = episodeKey(row as never);
+    const at = row.decision_created_at ?? row.generated_at;
+    const current = active.get(key);
+
+    if (current?.open) {
+      const seq = current.count + 1;
+      await supabaseAdmin
+        .from("candidate_outcomes")
+        .update({ episode_id: current.id, episode_role: "continuation", episode_seq: seq })
+        .eq("id", row.id);
+      await supabaseAdmin
+        .from("opportunity_episodes")
+        .update({ signals_count: seq, last_signal_at: at })
+        .eq("id", current.id);
+      active.set(key, { ...current, count: seq });
+      assigned += 1;
+      continue;
+    }
+
+    const { data: created_ep } = await supabaseAdmin
+      .from("opportunity_episodes")
+      .insert({
+        asset_id: row.asset_id,
+        timeframe: row.timeframe,
+        direction: row.direction,
+        setup_id: row.setup_id,
+        is_shadow: row.is_shadow,
+        engine_version: row.engine_version,
+        status: "open",
+        started_at: at,
+        last_signal_at: at,
+        signals_count: 1,
+        primary_outcome_id: row.id,
+      })
+      .select("id")
+      .maybeSingle();
+
+    if (!created_ep?.id) continue;
+    await supabaseAdmin
+      .from("candidate_outcomes")
+      .update({ episode_id: created_ep.id, episode_role: "primary", episode_seq: 1 })
+      .eq("id", row.id);
+    active.set(key, { id: created_ep.id, count: 1, open: true });
+    assigned += 1;
+    created += 1;
+  }
+
+  return { assigned, created };
+}
+
+/**
+ * Encerra episódios cujo sinal primário já teve desfecho registrado pelo
+ * Outcome Engine (stop, alvo ou fim do horizonte). Nenhuma outra regra.
+ */
+async function closeFinishedEpisodes(): Promise<number> {
+  const { data: open } = await supabaseAdmin
+    .from("opportunity_episodes")
+    .select("id, primary_outcome_id")
+    .eq("status", "open")
+    .limit(2000);
+  const ids = (open ?? []).map((e) => e.primary_outcome_id).filter(Boolean) as string[];
+  if (!ids.length) return 0;
+
+  const { data: prim } = await supabaseAdmin
+    .from("candidate_outcomes")
+    .select("id, status, first_hit, exit_ts")
+    .in("id", ids)
+    .eq("status", "closed");
+
+  let closed = 0;
+  for (const p of prim ?? []) {
+    const ep = (open ?? []).find((e) => e.primary_outcome_id === p.id);
+    if (!ep) continue;
+    await supabaseAdmin
+      .from("opportunity_episodes")
+      .update({
+        status: "closed",
+        closed_at: p.exit_ts ?? new Date().toISOString(),
+        closed_reason: `desfecho do sinal primário: ${p.first_hit ?? "fim do horizonte"}`,
+      })
+      .eq("id", ep.id);
+    closed += 1;
+  }
+  return closed;
+}
+
+
 /** Candles FECHADOS estritamente posteriores à decisão, no timeframe da análise. */
 async function loadForwardBars(
   assetId: string,
@@ -326,6 +484,8 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   const startedAt = Date.now();
   const cfg = await readConfig();
   const enrolled = await enrollCandidates(cfg);
+  // Agrupa (e faz backfill de) sinais consecutivos em episódios de oportunidade.
+  const { assigned: episodesAssigned, created: episodesCreated } = await assignEpisodes();
 
   const { data: pending } = await supabaseAdmin
     .from("candidate_outcomes")
@@ -390,13 +550,23 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
     else stillTracking += 1;
   }
 
+  const episodesClosed = await closeFinishedEpisodes();
+
   await supabaseAdmin.from("system_logs").insert({
     level: "info",
     source: "outcome_engine",
     message: `Outcome Engine: ${enrolled} novos candidatos, ${evaluated} avaliados, ${closed} encerrados`,
-    context: { enrolled, evaluated, closed, stillTracking } as unknown as Json,
+    context: {
+      enrolled,
+      evaluated,
+      closed,
+      stillTracking,
+      episodesAssigned,
+      episodesCreated,
+      episodesClosed,
+    } as unknown as Json,
     duration_ms: Date.now() - startedAt,
   });
 
-  return { enrolled, evaluated, closed, stillTracking };
+  return { enrolled, evaluated, closed, stillTracking, episodesAssigned, episodesCreated, episodesClosed };
 }

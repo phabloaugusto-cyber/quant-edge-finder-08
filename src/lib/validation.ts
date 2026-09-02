@@ -22,6 +22,32 @@ export interface OutcomeRow {
   signal_candle_at?: string | null;
   decision_created_at?: string | null;
   observation_started_at?: string | null;
+  /** Episódio de oportunidade (agrupamento estatístico de sinais consecutivos). */
+  episode_id?: string | null;
+  /** "primary" = primeira decisão do episódio; "continuation" = reforço. */
+  episode_role?: string | null;
+  episode_seq?: number | null;
+}
+
+/** Sinal que abre o episódio — única observação estatisticamente independente. */
+export function isPrimarySignal(r: OutcomeRow) {
+  return (r.episode_role ?? "primary") === "primary";
+}
+export function isContinuationSignal(r: OutcomeRow) {
+  return !isPrimarySignal(r);
+}
+/** Somente sinais primários entram no N das métricas de validação. */
+export function primaryOnly(rows: OutcomeRow[]) {
+  return rows.filter(isPrimarySignal);
+}
+/** Diferença entre decisões registradas e tamanho efetivo da amostra. */
+export function sampleShape(rows: OutcomeRow[]) {
+  const primaries = primaryOnly(rows);
+  return {
+    rawSignals: rows.length,
+    independentOpportunities: primaries.length,
+    reinforcements: rows.length - primaries.length,
+  };
 }
 
 export type SampleCohort = "forward" | "historical";

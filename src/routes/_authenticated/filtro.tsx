@@ -13,6 +13,8 @@ import {
   isApproved,
   isForward,
   isRejected,
+  primaryOnly,
+  sampleShape,
   type OutcomeRow,
   type SampleCohort,
 } from "@/lib/validation";
@@ -43,7 +45,7 @@ async function load() {
   const { data } = await supabase
     .from("candidate_outcomes")
     .select(
-      "id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_size, engine_version, analysis_mode, generated_at, sample_cohort, signal_candle_at, decision_created_at, observation_started_at",
+      "id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_size, engine_version, analysis_mode, generated_at, sample_cohort, episode_id, episode_role, episode_seq, signal_candle_at, decision_created_at, observation_started_at",
     )
     .order("generated_at", { ascending: false })
     .limit(5000);
@@ -58,7 +60,11 @@ function FilterEffectiveness() {
   const { data, isLoading } = useQuery({ queryKey: ["filter-effectiveness"], queryFn: load });
   const [cohort, setCohort] = useState<SampleCohort>("forward");
   const all = data ?? [];
-  const rows = all.filter((r) => (cohort === "forward" ? isForward(r) : !isForward(r)));
+  const rawRows = all.filter((r) => (cohort === "forward" ? isForward(r) : !isForward(r)));
+  const shape = sampleShape(rawRows);
+  // Amostra efetiva: apenas o sinal primário de cada episódio de oportunidade.
+  // Reforços continuam registrados e auditáveis, mas não inflam N/expectancy/Protected R.
+  const rows = primaryOnly(rawRows);
   const counts = {
     forward: all.filter(isForward).length,
     historical: all.filter((r) => !isForward(r)).length,
@@ -102,7 +108,25 @@ function FilterEffectiveness() {
         </span>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Stat
+          label="Raw signals"
+          value={String(shape.rawSignals)}
+          hint="Decisões registradas pelo Engine 1.0 (inclui reforços do mesmo episódio)"
+        />
+        <Stat
+          label="Independent opportunities"
+          value={String(shape.independentOpportunities)}
+          hint={`Tamanho efetivo da amostra · ${shape.reinforcements} reforço(s) fora do N`}
+        />
+        <Stat
+          label="Reforços / continuações"
+          value={String(shape.reinforcements)}
+          hint="Sinais consecutivos do mesmo ativo, timeframe, direção e setup"
+        />
+      </div>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label="Aprovados acompanhados"
           value={String(appStats.n)}

@@ -572,7 +572,24 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
               .from("paper_trades")
               .select("id", { count: "exact", head: true })
               .eq("signal_id", signalId);
-            if (!count) {
+            // EPISÓDIO DE OPORTUNIDADE: enquanto houver paper trade aberto do
+            // mesmo ativo + timeframe + direção + setup, o novo sinal é apenas
+            // reforço da MESMA oportunidade — o sinal é registrado normalmente,
+            // mas não abre uma segunda simulação. Nenhuma decisão do Engine
+            // 1.0 é alterada por isso.
+            const { count: openSameEpisode } = await supabaseAdmin
+              .from("paper_trades")
+              .select("id, signals!inner(timeframe, setup_id, direction)", {
+                count: "exact",
+                head: true,
+              })
+              .eq("status", "open")
+              .eq("asset_id", asset.id)
+              .eq("direction", direction)
+              .eq("signals.timeframe", timeframe as "5m" | "15m" | "1h" | "4h" | "1d")
+              .eq("signals.setup_id", setupRow?.id ?? "");
+
+            if (!count && !openSameEpisode) {
               const late = !signal?.id;
               await supabaseAdmin.from("paper_trades").insert({
                 signal_id: signalId,

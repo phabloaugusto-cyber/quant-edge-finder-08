@@ -8,6 +8,8 @@ import {
   isApproved,
   isForward,
   isRejected,
+  primaryOnly,
+  sampleShape,
   statusTone,
   validationStatus,
   type OutcomeRow,
@@ -18,7 +20,7 @@ async function load() {
   const [outcomes, engine, settings] = await Promise.all([
     supabase
       .from("candidate_outcomes")
-      .select("decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_cohort")
+      .select("decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_cohort, episode_id, episode_role, episode_seq")
       .limit(5000),
     supabase
       .from("engine_versions")
@@ -42,8 +44,11 @@ export function ValidationStatusCard() {
   const { data } = useQuery({ queryKey: ["validation-status"], queryFn: load });
   const all = data?.rows ?? [];
   // Amostra prospectiva: apenas decisões criadas após o início oficial da Forward Validation.
-  const rows = all.filter(isForward);
-  const baseline = all.length - rows.length;
+  const rawRows = all.filter(isForward);
+  const shape = sampleShape(rawRows);
+  // Amostra efetiva: um sinal por episódio de oportunidade (reforços não contam).
+  const rows = primaryOnly(rawRows);
+  const baseline = all.length - rawRows.length;
   const approved = rows.filter(isApproved);
   const rejected = rows.filter(isRejected);
   const appStats = computeGroupStats(approved);
@@ -58,7 +63,7 @@ export function ValidationStatusCard() {
         <span className={`num text-lg font-semibold ${statusTone(status)}`}>{status}</span>
       </div>
 
-      <div className="mt-3 grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+      <div className="mt-3 grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-7">
         <Item label="Engine atual" value={data?.engine?.label ?? "Engine 1.0"} />
         <Item
           label="Validação desde"
@@ -68,13 +73,24 @@ export function ValidationStatusCard() {
               : "—"
           }
         />
-        <Item label="Candidatos FORWARD" value={String(rows.length)} />
+        <Item label="Raw signals (forward)" value={String(shape.rawSignals)} />
+        <Item
+          label="Independent opportunities"
+          value={String(shape.independentOpportunities)}
+        />
         <Item label="Aprovados (forward)" value={String(approved.length)} />
         <Item label="Rejeitados (forward)" value={String(rejected.length)} />
         <Item label="Concluídos / acompanhando" value={`${closed} / ${tracking}`} />
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
+        {shape.reinforcements > 0 ? (
+          <>
+            <span className="num">{shape.reinforcements}</span> sinal(is) de reforço/continuação
+            preservados individualmente, mas fora do N estatístico (mesmo episódio de
+            oportunidade).{" "}
+          </>
+        ) : null}
         {detail} N total da amostra concluída: <span className="num">{closed}</span>. Fora da
         amostra prospectiva: <span className="num">{baseline}</span> candidato(s) HISTORICAL /
         BASELINE (decisão criada antes do início oficial da validação).{" "}
