@@ -159,6 +159,20 @@ async function loadDashboard() {
         symbol: s.assets?.symbol ?? "—",
         timeframe: s.timeframe,
         last: s.last_candle_ts,
+        // Auditoria: o que era esperado, quem forneceu, quando foi a última
+        // tentativa e por que a série ficou atrasada.
+        expected: TIMEFRAME_MINUTES[s.timeframe as IngestTimeframe]
+          ? expectedLastClosedCandle(s.timeframe as IngestTimeframe)
+          : null,
+        provider: s.provider ?? "—",
+        lastAttempt: s.last_ingested_at ?? null,
+        lastSuccess: s.last_success_at ?? null,
+        failures: s.consecutive_failures ?? 0,
+        reason:
+          s.last_error ??
+          (s.consecutive_failures && s.consecutive_failures > 0
+            ? "Falhas consecutivas na ingestão"
+            : "Provedor não entregou o candle fechado esperado (ausência de dado, não condição de mercado)"),
       })),
     validationStartedAt: vStart,
     lastIngestion: lastIngestion.data?.[0] ?? null,
