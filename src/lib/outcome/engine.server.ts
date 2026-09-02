@@ -27,6 +27,9 @@ export interface OutcomeRunResult {
   evaluated: number;
   closed: number;
   stillTracking: number;
+  episodesAssigned: number;
+  episodesCreated: number;
+  episodesClosed: number;
 }
 
 interface Bar {
@@ -481,6 +484,8 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   const startedAt = Date.now();
   const cfg = await readConfig();
   const enrolled = await enrollCandidates(cfg);
+  // Agrupa (e faz backfill de) sinais consecutivos em episódios de oportunidade.
+  const { assigned: episodesAssigned, created: episodesCreated } = await assignEpisodes();
 
   const { data: pending } = await supabaseAdmin
     .from("candidate_outcomes")
@@ -545,13 +550,23 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
     else stillTracking += 1;
   }
 
+  const episodesClosed = await closeFinishedEpisodes();
+
   await supabaseAdmin.from("system_logs").insert({
     level: "info",
     source: "outcome_engine",
     message: `Outcome Engine: ${enrolled} novos candidatos, ${evaluated} avaliados, ${closed} encerrados`,
-    context: { enrolled, evaluated, closed, stillTracking } as unknown as Json,
+    context: {
+      enrolled,
+      evaluated,
+      closed,
+      stillTracking,
+      episodesAssigned,
+      episodesCreated,
+      episodesClosed,
+    } as unknown as Json,
     duration_ms: Date.now() - startedAt,
   });
 
-  return { enrolled, evaluated, closed, stillTracking };
+  return { enrolled, evaluated, closed, stillTracking, episodesAssigned, episodesCreated, episodesClosed };
 }
