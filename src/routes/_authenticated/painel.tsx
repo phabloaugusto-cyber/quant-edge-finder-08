@@ -91,28 +91,33 @@ function Painel() {
     <AppShell>
       <PageHeader
         title="Mercado agora"
-        subtitle="A pergunta não é para onde o preço vai, e sim se existe evidência estatística suficiente para assumir o risco."
+        subtitle="Inteligência de decisão e proteção. A pergunta não é para onde o preço vai, e sim se existe evidência estatística suficiente para assumir o risco agora."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
-          label="Regime atual"
+          label="Como está o mercado?"
           value={data?.regime ? REGIME_LABELS[data.regime.regime] ?? "—" : "Sem leitura"}
           hint={data?.regime ? `Confiança ${fmtNum(Number(data.regime.confidence), 0)}%` : "Aguardando dados de mercado"}
         />
-        <Stat label="Ativos monitorados" value={String(data?.activeAssets ?? 0)} hint="Cadastro ativo" />
         <Stat
-          label="Oportunidades aprovadas"
+          label="Existem oportunidades?"
+          value={String(candidates.length)}
+          hint={`${data?.activeAssets ?? 0} ativos monitorados`}
+        />
+        <Stat
+          label="Quais passaram pelos filtros?"
           value={String(approved.length)}
-          hint="Após Risk Engine e Risk Gate"
+          hint={`${data?.rejected7d ?? 0} candidatos recusados nos últimos 7 dias`}
           tone={approved.length > 0 ? "text-success" : "text-muted-foreground"}
         />
         <Stat
-          label="Paper trades abertos"
+          label="O sistema está funcionando bem?"
           value={String(data?.trades.length ?? 0)}
-          hint="Simulações em andamento"
+          hint="Paper trades abertos · detalhes em Validação"
         />
       </div>
+
 
       {!isLoading && approved.length === 0 && (
         <div className="panel mt-4 border-warning/40 p-6 text-center">
