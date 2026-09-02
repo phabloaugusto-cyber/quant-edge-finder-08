@@ -122,6 +122,74 @@ export type Database = {
         }
         Relationships: []
       }
+      asset_data_status: {
+        Row: {
+          asset_id: string
+          candles_total: number
+          consecutive_failures: number
+          created_at: string
+          gap_details: Json
+          gaps_detected: number
+          id: string
+          is_stale: boolean
+          last_candle_ts: string | null
+          last_error: string | null
+          last_ingested_at: string | null
+          last_success_at: string | null
+          provider: string | null
+          quality: string
+          staleness_minutes: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          updated_at: string
+        }
+        Insert: {
+          asset_id: string
+          candles_total?: number
+          consecutive_failures?: number
+          created_at?: string
+          gap_details?: Json
+          gaps_detected?: number
+          id?: string
+          is_stale?: boolean
+          last_candle_ts?: string | null
+          last_error?: string | null
+          last_ingested_at?: string | null
+          last_success_at?: string | null
+          provider?: string | null
+          quality?: string
+          staleness_minutes?: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          updated_at?: string
+        }
+        Update: {
+          asset_id?: string
+          candles_total?: number
+          consecutive_failures?: number
+          created_at?: string
+          gap_details?: Json
+          gaps_detected?: number
+          id?: string
+          is_stale?: boolean
+          last_candle_ts?: string | null
+          last_error?: string | null
+          last_ingested_at?: string | null
+          last_success_at?: string | null
+          provider?: string | null
+          quality?: string
+          staleness_minutes?: number | null
+          timeframe?: Database["public"]["Enums"]["timeframe"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asset_data_status_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       asset_relations: {
         Row: {
           asset_id: string
@@ -353,6 +421,7 @@ export type Database = {
           created_at: string
           high: number
           id: number
+          ingested_at: string
           low: number
           open: number
           provider: string | null
@@ -366,6 +435,7 @@ export type Database = {
           created_at?: string
           high: number
           id?: number
+          ingested_at?: string
           low: number
           open: number
           provider?: string | null
@@ -379,6 +449,7 @@ export type Database = {
           created_at?: string
           high?: number
           id?: number
+          ingested_at?: string
           low?: number
           open?: number
           provider?: string | null
@@ -657,6 +728,71 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "indicators_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ingestion_runs: {
+        Row: {
+          asset_id: string | null
+          candles_fetched: number
+          candles_inserted: number
+          created_at: string
+          details: Json
+          duplicates_skipped: number
+          duration_ms: number | null
+          error: string | null
+          finished_at: string | null
+          gaps_detected: number
+          id: string
+          provider: string
+          started_at: string
+          status: string
+          timeframe: Database["public"]["Enums"]["timeframe"] | null
+          trigger: string
+        }
+        Insert: {
+          asset_id?: string | null
+          candles_fetched?: number
+          candles_inserted?: number
+          created_at?: string
+          details?: Json
+          duplicates_skipped?: number
+          duration_ms?: number | null
+          error?: string | null
+          finished_at?: string | null
+          gaps_detected?: number
+          id?: string
+          provider: string
+          started_at?: string
+          status?: string
+          timeframe?: Database["public"]["Enums"]["timeframe"] | null
+          trigger?: string
+        }
+        Update: {
+          asset_id?: string | null
+          candles_fetched?: number
+          candles_inserted?: number
+          created_at?: string
+          details?: Json
+          duplicates_skipped?: number
+          duration_ms?: number | null
+          error?: string | null
+          finished_at?: string | null
+          gaps_detected?: number
+          id?: string
+          provider?: string
+          started_at?: string
+          status?: string
+          timeframe?: Database["public"]["Enums"]["timeframe"] | null
+          trigger?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ingestion_runs_asset_id_fkey"
             columns: ["asset_id"]
             isOneToOne: false
             referencedRelation: "assets"
