@@ -171,6 +171,7 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
       sample_size: r.sample_size ?? 0,
       regime: r.regime,
       max_bars: cfg.max_bars[r.timeframe] ?? 24,
+      ...temporalFields(r.generated_at, r.created_at, fvStart),
     });
   }
 
