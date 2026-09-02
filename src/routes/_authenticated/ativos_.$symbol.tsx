@@ -1,0 +1,159 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
+import { EmptyState, GateTag } from "./painel";
+import { FACTOR_LABELS, REGIME_LABELS, fmtDateTime, fmtNum, scoreTone } from "@/lib/quant";
+
+export const Route = createFileRoute("/_authenticated/ativos_/$symbol")({
+  head: ({ params }) => ({
+    meta: [
+      { title: `${params.symbol} — análise quantitativa | Quant Terminal` },
+      {
+        name: "description",
+        content: `Score, regime, setups detectados, risco e histórico de sinais do ativo ${params.symbol}.`,
+      },
+      { property: "og:title", content: `${params.symbol} — análise quantitativa` },
+      {
+        property: "og:description",
+        content: `Score, regime e histórico de sinais de ${params.symbol}.`,
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: AtivoPage,
+});
+
+function AtivoPage() {
+  const { symbol } = Route.useParams();
+
+  const { data } = useQuery({
+    queryKey: ["asset", symbol],
+    queryFn: async () => {
+      const { data: asset } = await supabase
+        .from("assets")
+        .select("*")
+        .eq("symbol", symbol)
+        .maybeSingle();
+      if (!asset) return { asset: null, signals: [], candles: [], regime: null, scores: [] };
+
+      const [signals, candles, regime] = await Promise.all([
+        supabase
+          .from("signals")
+          .select("*")
+          .eq("asset_id", asset.id)
+          .order("generated_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("candles")
+          .select("ts, open, high, low, close, volume")
+          .eq("asset_id", asset.id)
+          .order("ts", { ascending: false })
+          .limit(1),
+        supabase
+          .from("market_regimes")
+          .select("regime, confidence, ts")
+          .eq("asset_id", asset.id)
+          .order("ts", { ascending: false })
+          .limit(1),
+      ]);
+
+      const last = signals.data?.[0];
+      const scores = last
+        ? (await supabase.from("signal_scores").select("factor, score, weight").eq("signal_id", last.id)).data ?? []
+        : [];
+
+      return {
+        asset,
+        signals: signals.data ?? [],
+        candles: candles.data ?? [],
+        regime: regime.data?.[0] ?? null,
+        scores,
+      };
+    },
+  });
+
+  const asset = data?.asset;
+  const last = data?.signals?.[0];
+  const candle = data?.candles?.[0];
+
+  return (
+    <AppShell>
+      <PageHeader
+        title={symbol}
+        subtitle={asset ? `${asset.name ?? ""} · ${asset.market}${asset.sector ? ` · ${asset.sector}` : ""}` : "Ativo não encontrado"}
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Último fechamento" value={candle ? fmtNum(Number(candle.close)) : "—"} hint={candle ? fmtDateTime(candle.ts) : "Sem candles"} />
+        <Stat
+          label="Score atual"
+          value={last ? fmtNum(Number(last.score), 0) : "—"}
+          tone={last ? scoreTone(Number(last.score)) : ""}
+          hint={last?.classification ?? "Sem análise"}
+        />
+        <Stat
+          label="Regime"
+          value={data?.regime ? REGIME_LABELS[data.regime.regime] ?? "—" : "—"}
+          hint={data?.regime ? fmtDateTime(data.regime.ts) : "Sem leitura"}
+        />
+        <Stat label="Risco/retorno" value={last ? fmtNum(Number(last.risk_reward)) : "—"} hint="Da última análise" />
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Panel title="Subscores da última análise">
+          {(data?.scores.length ?? 0) === 0 ? (
+            <EmptyState text="Nenhuma análise gerada para este ativo ainda." />
+          ) : (
+            <ul className="space-y-2">
+              {data?.scores.map((s) => (
+                <li key={s.factor}>
+                  <div className="flex justify-between text-sm">
+                    <span>{FACTOR_LABELS[s.factor] ?? s.factor}</span>
+                    <span className="num">{fmtNum(Number(s.score), 0)}/100</span>
+                  </div>
+                  <div className="mt-1 h-1.5 rounded bg-muted">
+                    <div
+                      className="h-1.5 rounded bg-primary"
+                      style={{ width: `${Math.min(100, Number(s.score))}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title="Histórico de sinais">
+          {(data?.signals.length ?? 0) === 0 ? (
+            <EmptyState text="Sem sinais registrados para este ativo." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="label-caps border-b border-border text-left">
+                    <th className="pb-2">Data</th>
+                    <th className="pb-2">Direção</th>
+                    <th className="pb-2">Score</th>
+                    <th className="pb-2">Gate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data?.signals.map((s) => (
+                    <tr key={s.id} className="border-b border-border/60 last:border-0">
+                      <td className="py-2 text-xs text-muted-foreground">{fmtDateTime(s.generated_at)}</td>
+                      <td className="py-2 uppercase">{s.direction}</td>
+                      <td className={`num py-2 ${scoreTone(Number(s.score))}`}>{fmtNum(Number(s.score), 0)}</td>
+                      <td className="py-2"><GateTag value={s.risk_gate_decision} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+      </div>
+    </AppShell>
+  );
+}
