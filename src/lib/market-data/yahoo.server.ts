@@ -87,6 +87,8 @@ export const yahooProvider: MarketDataProvider = {
     if (!q || stamps.length === 0) return [];
 
     const candles: RawCandle[] = [];
+    const stepMs = TIMEFRAME_MINUTES[timeframe] * 60_000;
+    const nowMs = Date.now();
     for (let i = 0; i < stamps.length; i++) {
       const open = q.open?.[i];
       const high = q.high?.[i];
