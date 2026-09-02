@@ -226,6 +226,56 @@ function AtivoPage() {
           )}
         </Panel>
       </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Panel title="Contexto do ativo">
+          {(data?.relations.length ?? 0) === 0 ? (
+            <EmptyState text="Nenhuma relação cadastrada. Aqui ficam os fatores que influenciam este ativo (Ibovespa, dólar, Brent, minério, curva de juros, setor)." />
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {data?.relations.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3">
+                  <span className="num">{r.related?.symbol ?? r.external_series?.code ?? "—"}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {r.external_series?.name ?? r.relation_type}
+                  </span>
+                  <span className="num text-xs">peso {fmtNum(Number(r.weight), 1)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title="Oportunidades recusadas neste ativo">
+          {(data?.rejected.length ?? 0) === 0 ? (
+            <EmptyState text="Nenhuma oportunidade recusada registrada. Recusas também são acompanhadas para medir a qualidade do filtro." />
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {data?.rejected.map((r) => (
+                <li key={r.id} className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-xs text-muted-foreground">{fmtDateTime(r.generated_at)}</div>
+                    <div className="text-xs">
+                      {REJECTION_STAGE_LABELS[r.rejected_stage] ?? r.rejected_stage}
+                      {(r.rejection_reasons ?? []).length > 0 &&
+                        ` · ${(r.rejection_reasons ?? []).join(" · ")}`}
+                    </div>
+                  </div>
+                  <span className="num text-xs">
+                    {fmtNum(Number(r.opportunity_score), 0)}
+                    {r.hypothetical_result_r !== null && (
+                      <span className="ml-2 text-muted-foreground">
+                        {fmtNum(Number(r.hypothetical_result_r), 2)}R
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
     </AppShell>
   );
 }
