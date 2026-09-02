@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 const NAV = [
   { to: "/painel", label: "Painel" },
   { to: "/ativos", label: "Ativos" },
+  { to: "/dados", label: "Dados" },
   { to: "/filtro", label: "Filtro" },
   { to: "/validacao", label: "Validação" },
   { to: "/performance", label: "Performance" },

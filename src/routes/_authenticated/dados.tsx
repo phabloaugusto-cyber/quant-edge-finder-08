@@ -108,14 +108,15 @@ function Dados() {
       <PageHeader
         title="Dados de mercado"
         subtitle="Candles reais da B3. Nenhum dado é simulado: quando a fonte falha, o sistema informa em vez de preencher."
-        actions={
-          isAdmin ? (
-            <Button size="sm" onClick={handleRun} disabled={running}>
-              {running ? "Buscando..." : "Buscar dados agora"}
-            </Button>
-          ) : null
-        }
       />
+
+      {isAdmin && (
+        <div className="mb-4">
+          <Button size="sm" onClick={handleRun} disabled={running}>
+            {running ? "Buscando..." : "Buscar dados agora"}
+          </Button>
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Séries monitoradas" value={String(rows.length)} hint="Ativo × timeframe" />
