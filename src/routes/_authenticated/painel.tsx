@@ -2,6 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
+import { OpportunityFunnel } from "@/components/opportunity-funnel";
+import { confidenceTone, protectionTone } from "@/lib/decision";
+
 import {
   DEFAULT_BANDS,
   REGIME_LABELS,
