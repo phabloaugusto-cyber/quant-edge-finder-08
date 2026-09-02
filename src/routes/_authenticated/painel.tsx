@@ -102,7 +102,13 @@ async function loadDashboard() {
     bands,
     signals: signals.data ?? [],
     trades: trades.data ?? [],
-    regime: regimes.data?.[0] ?? null,
+    // Referência de mercado: prioriza o índice (BOVA11, diário). Uma única série
+    // de um ativo isolado nunca representa "o mercado".
+    regime:
+      (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11" && r.timeframe === "1d") ??
+      (regimes.data ?? []).find((r) => r.assets?.symbol === "BOVA11") ??
+      regimes.data?.[0] ??
+      null,
     registeredAssets: assets.count ?? 0,
     assetsWithData: new Set(status.map((s) => s.asset_id)).size,
     seriesCount: status.length,
