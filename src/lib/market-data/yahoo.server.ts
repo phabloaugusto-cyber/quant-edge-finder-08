@@ -108,6 +108,22 @@ export const yahooProvider: MarketDataProvider = {
       ) {
         continue;
       }
+      // O provedor ocasionalmente devolve OHLC zerado (barra placeholder do dia
+      // corrente). Preços não positivos ou inconsistentes distorcem o True Range
+      // e nunca podem entrar no banco.
+      if (
+        open <= 0 ||
+        high <= 0 ||
+        low <= 0 ||
+        close <= 0 ||
+        high < low ||
+        close > high ||
+        close < low ||
+        open > high ||
+        open < low
+      ) {
+        continue;
+      }
       // O provedor devolve também o candle em formação (parcial), com
       // timestamp "vivo" fora da grade do timeframe. Ele nunca entra no banco:
       // exigimos timestamp alinhado à grade E período já encerrado.

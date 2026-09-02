@@ -542,6 +542,26 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
             reasons: riskReasons,
             details: { protection: protection.adverse, notes: protection.notes } as unknown as Json,
           });
+
+          // Paper trade automático: todo candidato aprovado pelo Risk Gate abre
+          // uma simulação com as MESMAS condições registradas na decisão
+          // (preço/stop/alvo do candle que gerou o sinal). Nenhuma informação
+          // posterior à decisão é utilizada. Não altera regra alguma do Engine.
+          if (gateDecision === "approved") {
+            await supabaseAdmin.from("paper_trades").insert({
+              signal_id: signal.id,
+              asset_id: asset.id,
+              direction,
+              status: "open",
+              opened_at: generatedAt,
+              entry_price: snap.close,
+              stop_price: stopPrice,
+              target_price: targetPrice,
+              quantity: 1,
+              risk_amount: stopDistance,
+              notes: `Aberto automaticamente pelo Engine ${ENGINE_VERSION} (${timeframe}).`,
+            });
+          }
         }
       }
 
