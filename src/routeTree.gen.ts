@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAtivosRouteImport } from './routes/_authenticated/ativos'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
+import { Route as AuthenticatedSaudeRouteImport } from './routes/_authenticated/saude'
 import { Route as AuthenticatedAtivosSymbolRouteImport } from './routes/_authenticated/ativos_.$symbol'
 
 const IndexRoute = IndexRouteImport.update({
@@ -47,6 +48,11 @@ const AuthenticatedPerformanceRoute =
     path: '/performance',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSaudeRoute = AuthenticatedSaudeRouteImport.update({
+  id: '/saude',
+  path: '/saude',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAtivosSymbolRoute =
   AuthenticatedAtivosSymbolRouteImport.update({
     id: '/ativos_/$symbol',
@@ -60,6 +66,7 @@ export interface FileRoutesByFullPath {
   '/ativos': typeof AuthenticatedAtivosRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
+  '/saude': typeof AuthenticatedSaudeRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRoutesByTo {
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/ativos': typeof AuthenticatedAtivosRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
+  '/saude': typeof AuthenticatedSaudeRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRoutesById {
@@ -78,14 +86,28 @@ export interface FileRoutesById {
   '/_authenticated/ativos': typeof AuthenticatedAtivosRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
+  '/_authenticated/saude': typeof AuthenticatedSaudeRoute
   '/_authenticated/ativos_/$symbol': typeof AuthenticatedAtivosSymbolRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/auth' | '/ativos' | '/painel' | '/performance' | '/ativos/$symbol'
+    | '/'
+    | '/auth'
+    | '/ativos'
+    | '/painel'
+    | '/performance'
+    | '/saude'
+    | '/ativos/$symbol'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/ativos' | '/painel' | '/performance' | '/ativos/$symbol'
+  to:
+    | '/'
+    | '/auth'
+    | '/ativos'
+    | '/painel'
+    | '/performance'
+    | '/saude'
+    | '/ativos/$symbol'
   id:
     | '__root__'
     | '/'
@@ -94,6 +116,7 @@ export interface FileRouteTypes {
     | '/_authenticated/ativos'
     | '/_authenticated/painel'
     | '/_authenticated/performance'
+    | '/_authenticated/saude'
     | '/_authenticated/ativos_/$symbol'
   fileRoutesById: FileRoutesById
 }
@@ -147,6 +170,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPerformanceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/saude': {
+      id: '/_authenticated/saude'
+      path: '/saude'
+      fullPath: '/saude'
+      preLoaderRoute: typeof AuthenticatedSaudeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/ativos_/$symbol': {
       id: '/_authenticated/ativos_/$symbol'
       path: '/ativos/$symbol'
@@ -161,6 +191,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAtivosRoute: typeof AuthenticatedAtivosRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
+  AuthenticatedSaudeRoute: typeof AuthenticatedSaudeRoute
   AuthenticatedAtivosSymbolRoute: typeof AuthenticatedAtivosSymbolRoute
 }
 
@@ -168,6 +199,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAtivosRoute: AuthenticatedAtivosRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
+  AuthenticatedSaudeRoute: AuthenticatedSaudeRoute,
   AuthenticatedAtivosSymbolRoute: AuthenticatedAtivosSymbolRoute,
 }
 
