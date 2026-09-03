@@ -5,6 +5,7 @@
 
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { computeDecisionFreshness } from "@/lib/analysis/freshness";
 import { TIMEFRAME_MINUTES, type IngestTimeframe } from "@/lib/market-data/types";
 import {
   INDICATOR_CALC_VERSION,
@@ -196,6 +197,15 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
   const candidates: AnalysisCandidateResult[] = [];
   const indicatorRows: Record<string, unknown>[] = [];
   const regimeRows: Record<string, unknown>[] = [];
+
+  // INSTRUMENTAÇÃO (não é filtro): estado de frescor das séries no monitor,
+  // lido uma vez por execução para ser gravado junto do snapshot da decisão.
+  const { data: statusRows } = await supabaseAdmin
+    .from("asset_data_status")
+    .select("asset_id, timeframe, is_stale, last_candle_ts, staleness_minutes");
+  const staleByKey = new Map<string, boolean>();
+  for (const r of statusRows ?? []) staleByKey.set(`${r.asset_id}|${r.timeframe}`, !!r.is_stale);
+  const decisionRunAt = new Date().toISOString();
 
   // Contexto do índice de referência (mercado geral).
   const benchmark = (assets ?? []).find((a) => a.symbol === BENCHMARK_SYMBOL);
@@ -431,6 +441,12 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
         setup_history: stats,
         protection_notes: protection.notes,
         missing_components: [...snap.missing, ...score.missing],
+        // Frescor do dado no instante EXATO da decisão. Instrumentação pura:
+        // nenhum score, gate ou filtro consulta este campo.
+        data_freshness: computeDecisionFreshness(timeframe, snap.ts, decisionRunAt, {
+          seriesMarkedStale: staleByKey.get(`${asset.id}|${timeframe}`) ?? null,
+          source: "live",
+        }),
       };
 
       const explanation = {

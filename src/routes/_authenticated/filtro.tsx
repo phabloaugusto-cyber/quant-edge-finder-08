@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { FreshnessToggle } from "@/components/validation-status";
+import { FRESHNESS_CRITERION } from "@/lib/analysis/freshness";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,8 +9,11 @@ import { CalibrationTable, CompareTable, pct, rr } from "@/components/validation
 import { fmtNum, REGIME_LABELS } from "@/lib/quant";
 import {
   DECISION_ORDER,
+  applyFreshnessFilter,
   bucketBy,
   computeGroupStats,
+  freshnessState,
+  type FreshnessFilter,
   groupByKey,
   isApproved,
   isForward,
@@ -45,7 +50,7 @@ async function load() {
   const { data } = await supabase
     .from("candidate_outcomes")
     .select(
-      "id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_size, engine_version, analysis_mode, generated_at, sample_cohort, episode_id, episode_role, episode_seq, signal_candle_at, decision_created_at, observation_started_at",
+      "details, id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_size, engine_version, analysis_mode, generated_at, sample_cohort, episode_id, episode_role, episode_seq, signal_candle_at, decision_created_at, observation_started_at",
     )
     .order("generated_at", { ascending: false })
     .limit(5000);
@@ -59,8 +64,14 @@ async function load() {
 function FilterEffectiveness() {
   const { data, isLoading } = useQuery({ queryKey: ["filter-effectiveness"], queryFn: load });
   const [cohort, setCohort] = useState<SampleCohort>("forward");
+  const [freshness, setFreshness] = useState<FreshnessFilter>("all");
   const all = data ?? [];
-  const rawRows = all.filter((r) => (cohort === "forward" ? isForward(r) : !isForward(r)));
+  const cohortRows = all.filter((r) => (cohort === "forward" ? isForward(r) : !isForward(r)));
+  // Qualidade do dado usado na decisão — filtro de amostra, não de decisão.
+  const rawRows = applyFreshnessFilter(cohortRows, freshness);
+  const freshCount = cohortRows.filter((r) => freshnessState(r) === "fresh").length;
+  const staleCount = cohortRows.filter((r) => freshnessState(r) === "stale").length;
+  const unknownCount = cohortRows.filter((r) => freshnessState(r) === "unknown").length;
   const shape = sampleShape(rawRows);
   // Amostra efetiva: apenas o sinal primário de cada episódio de oportunidade.
   // Reforços continuam registrados e auditáveis, mas não inflam N/expectancy/Protected R.
@@ -105,6 +116,16 @@ function FilterEffectiveness() {
           {cohort === "forward"
             ? "Somente decisões criadas após o início oficial da Forward Validation."
             : "Decisões criadas antes do início oficial da validação — nunca misturadas à amostra prospectiva."}
+        </span>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <FreshnessToggle value={freshness} onChange={setFreshness} />
+        <span className="text-xs text-muted-foreground">
+          Qualidade do dado na decisão: <span className="num text-success">{freshCount}</span>{" "}
+          fresco(s) · <span className="num text-warning">{staleCount}</span> atrasado(s) ·{" "}
+          <span className="num">{unknownCount}</span> desconhecido(s) (anterior à instrumentação).
+          Critério: {FRESHNESS_CRITERION}
         </span>
       </div>
 
