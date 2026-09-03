@@ -30,6 +30,7 @@ export interface OutcomeRunResult {
   episodesAssigned: number;
   episodesCreated: number;
   episodesClosed: number;
+  paperTradesClosed: number;
 }
 
 interface Bar {
@@ -552,6 +553,10 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
 
   const episodesClosed = await closeFinishedEpisodes();
 
+  // PONTE: copia para paper_trades o desfecho já gravado em candidate_outcomes.
+  const { syncPaperTradesFromOutcomes } = await import("./paper-sync.server");
+  const paperSync = await syncPaperTradesFromOutcomes();
+
   await supabaseAdmin.from("system_logs").insert({
     level: "info",
     source: "outcome_engine",
@@ -564,9 +569,19 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
       episodesAssigned,
       episodesCreated,
       episodesClosed,
+      paperTradesClosed: paperSync.closed,
     } as unknown as Json,
     duration_ms: Date.now() - startedAt,
   });
 
-  return { enrolled, evaluated, closed, stillTracking, episodesAssigned, episodesCreated, episodesClosed };
+  return {
+    enrolled,
+    evaluated,
+    closed,
+    stillTracking,
+    episodesAssigned,
+    episodesCreated,
+    episodesClosed,
+    paperTradesClosed: paperSync.closed,
+  };
 }
