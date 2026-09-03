@@ -1,3 +1,5 @@
+import { readStoredFreshness, type FreshnessState } from "@/lib/analysis/freshness";
+
 // Estatística de Forward Validation — apenas leitura/derivação sobre os
 // desfechos registrados pelo Outcome Engine. Nenhuma decisão é recalculada.
 
@@ -27,6 +29,21 @@ export interface OutcomeRow {
   /** "primary" = primeira decisão do episódio; "continuation" = reforço. */
   episode_role?: string | null;
   episode_seq?: number | null;
+  /** Snapshot do desfecho, contém data_freshness (instrumentação de frescor). */
+  details?: unknown;
+}
+
+/** Estado de frescor do dado usado na decisão (instrumentação, nunca filtro do Engine). */
+export function freshnessState(r: OutcomeRow): FreshnessState {
+  return readStoredFreshness(r.details)?.state ?? "unknown";
+}
+export function isFreshDecision(r: OutcomeRow) {
+  return freshnessState(r) === "fresh";
+}
+export type FreshnessFilter = "all" | "fresh_only";
+/** Aplica o filtro de amostra por qualidade do dado usado na decisão. */
+export function applyFreshnessFilter(rows: OutcomeRow[], filter: FreshnessFilter) {
+  return filter === "fresh_only" ? rows.filter(isFreshDecision) : rows;
 }
 
 /** Sinal que abre o episódio — única observação estatisticamente independente. */
