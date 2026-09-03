@@ -11,6 +11,11 @@
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { TIMEFRAME_MINUTES, type IngestTimeframe } from "@/lib/market-data/types";
+import {
+  computeDecisionFreshness,
+  readStoredFreshness,
+  type DecisionFreshness,
+} from "@/lib/analysis/freshness";
 
 export const OUTCOME_ENGINE_VERSION = "outcome-1.0";
 
@@ -98,14 +103,14 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
     supabaseAdmin
       .from("signals")
       .select(
-        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, verdict, risk_gate_decision, direction, generated_at, created_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, regime",
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, verdict, risk_gate_decision, direction, generated_at, created_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, regime, indicators_snapshot",
       )
       .order("generated_at", { ascending: false })
       .limit(3000),
     supabaseAdmin
       .from("rejected_candidates")
       .select(
-        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, rejected_stage, direction, generated_at, created_at, price, stop_price, target_price, opportunity_score, protection_score, confidence_grade, sample_size, regime",
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, rejected_stage, direction, generated_at, created_at, price, stop_price, target_price, opportunity_score, protection_score, confidence_grade, sample_size, regime, indicators_snapshot",
       )
       .order("generated_at", { ascending: false })
       .limit(3000),
@@ -145,6 +150,7 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
       sample_size: s.sample_size ?? 0,
       regime: s.regime,
       max_bars: cfg.max_bars[s.timeframe] ?? 24,
+      details: { data_freshness: freshnessOf(s) } as unknown as Json,
       ...temporalFields(s.generated_at, s.created_at, fvStart),
     });
   }
@@ -175,6 +181,7 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
       sample_size: r.sample_size ?? 0,
       regime: r.regime,
       max_bars: cfg.max_bars[r.timeframe] ?? 24,
+      details: { data_freshness: freshnessOf(r) } as unknown as Json,
       ...temporalFields(r.generated_at, r.created_at, fvStart),
     });
   }
@@ -196,6 +203,54 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
 // passa a ser marcada como "primary" (primeira do episódio) ou "continuation"
 // (reforço). O Engine 1.0 não é tocado.
 // ============================================================================
+
+/**
+ * Frescor do dado usado na decisão. Preferimos o valor capturado ao vivo no
+ * snapshot imutável; quando o registro é anterior à instrumentação, o valor é
+ * reconstruído a partir do candle usado + instante real da decisão. Se nem
+ * isso existir, fica explicitamente "unknown" — nunca é misturado com "fresh".
+ */
+function freshnessOf(row: {
+  timeframe: string;
+  generated_at: string;
+  created_at?: string | null;
+  indicators_snapshot?: unknown;
+}): DecisionFreshness {
+  const stored = readStoredFreshness(row.indicators_snapshot);
+  if (stored) return stored;
+  return computeDecisionFreshness(row.timeframe, row.generated_at, row.created_at ?? null, {
+    source: "reconstructed",
+  });
+}
+
+/**
+ * Preenche o frescor dos candidatos já gravados antes da instrumentação.
+ * Não altera nenhum outro campo do registro.
+ */
+async function backfillFreshness(): Promise<number> {
+  const { data: rows } = await supabaseAdmin
+    .from("candidate_outcomes")
+    .select("id, timeframe, generated_at, decision_created_at, signal_id, rejected_candidate_id, details")
+    .limit(5000);
+
+  let filled = 0;
+  for (const row of rows ?? []) {
+    if (readStoredFreshness(row.details)) continue;
+    const f = computeDecisionFreshness(
+      row.timeframe,
+      row.generated_at,
+      row.decision_created_at ?? null,
+      { source: "reconstructed" },
+    );
+    const details = { ...(typeof row.details === "object" && row.details ? row.details : {}), data_freshness: f };
+    const { error } = await supabaseAdmin
+      .from("candidate_outcomes")
+      .update({ details: details as unknown as Json })
+      .eq("id", row.id);
+    if (!error) filled += 1;
+  }
+  return filled;
+}
 
 export type EpisodeRole = "primary" | "continuation";
 
@@ -487,6 +542,8 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   const enrolled = await enrollCandidates(cfg);
   // Agrupa (e faz backfill de) sinais consecutivos em episódios de oportunidade.
   const { assigned: episodesAssigned, created: episodesCreated } = await assignEpisodes();
+  // Instrumentação: garante frescor registrado também nos candidatos antigos.
+  const freshnessFilled = await backfillFreshness();
 
   const { data: pending } = await supabaseAdmin
     .from("candidate_outcomes")
@@ -570,6 +627,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
       episodesCreated,
       episodesClosed,
       paperTradesClosed: paperSync.closed,
+      freshnessFilled,
     } as unknown as Json,
     duration_ms: Date.now() - startedAt,
   });
