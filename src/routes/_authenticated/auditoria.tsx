@@ -212,6 +212,9 @@ function Auditoria() {
     | { favorable?: { label: string; detail: string }[]; adverse?: { label: string; detail: string }[]; verdict_reason?: string; risk_engine?: { reasons: string[] }; risk_gate?: { reasons: string[] } }
     | null;
   const mtf = (snapshot?.["multi_timeframe"] ?? []) as { timeframe: string; bias: string; detail: string }[];
+  const protectionNotes = (snapshot?.["protection_notes"] ?? []) as string[];
+  const missingComponents = (snapshot?.["missing_components"] ?? []) as string[];
+
   const evidence = ((data?.regime?.details as { evidence?: { label: string; value: string; supports: string }[] } | null)?.evidence ?? []) as {
     label: string;
     value: string;
