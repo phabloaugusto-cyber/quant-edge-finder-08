@@ -9,8 +9,11 @@ import { CalibrationTable, CompareTable, pct, rr } from "@/components/validation
 import { fmtNum, REGIME_LABELS } from "@/lib/quant";
 import {
   DECISION_ORDER,
+  applyFreshnessFilter,
   bucketBy,
   computeGroupStats,
+  freshnessState,
+  type FreshnessFilter,
   groupByKey,
   isApproved,
   isForward,
