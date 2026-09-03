@@ -66,7 +66,7 @@ async function loadDashboard() {
     supabase
       .from("signals")
       .select(
-        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, created_at, price, risk_reward, timeframe, regime, risk_gate_decision, gate_reasons, assets(symbol, name)",
+        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, created_at, price, risk_reward, timeframe, regime, risk_gate_decision, gate_reasons, indicators_snapshot, assets(symbol, name)",
       )
       .order("generated_at", { ascending: false })
       .limit(40),
