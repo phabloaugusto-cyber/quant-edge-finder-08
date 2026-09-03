@@ -333,13 +333,45 @@ function Auditoria() {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Panel title="Fatores favoráveis">
-          <FactorList items={explanation?.favorable ?? []} empty="Nenhum fator favorável registrado." />
+        <Panel title={`Fatores favoráveis${latestIsSignal ? "" : " (não disponíveis nesta rejeição)"}`}>
+          <FactorList
+            items={latestIsSignal ? explanation?.favorable ?? [] : []}
+            empty="Este candidato foi rejeitado antes de gerar sinal: a lista de fatores favoráveis/contrários só é gravada em sinais registrados. Veja acima o motivo da rejeição."
+          />
         </Panel>
         <Panel title="Fatores contrários (Protection Engine)">
-          <FactorList items={explanation?.adverse ?? []} empty="Nenhum fator contrário registrado." />
+          <FactorList
+            items={latestIsSignal ? explanation?.adverse ?? [] : []}
+            empty="Sem lista de fatores contrários gravada para esta rejeição."
+          />
         </Panel>
       </div>
+
+      <div className="mt-4">
+        <Panel title="Dimensões não avaliadas nesta decisão">
+          {protectionNotes.length === 0 && missingComponents.length === 0 ? (
+            <EmptyState text="Todas as dimensões do Protection Engine e todos os subscores tinham dado disponível nesta decisão." />
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {protectionNotes.map((n, i) => (
+                <li key={`n${i}`} className="text-muted-foreground">
+                  {n}
+                </li>
+              ))}
+              {missingComponents.length > 0 && (
+                <li className="text-muted-foreground">
+                  Subscores sem dado suficiente (excluídos da média, não penalizados): {missingComponents.join(", ")}.
+                </li>
+              )}
+            </ul>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">
+            Uma dimensão não avaliada não gera penalidade — o Protection Score pode ficar mais alto por ausência de
+            avaliação, e não por ausência de risco.
+          </p>
+        </Panel>
+      </div>
+
 
       <div className="mt-4">
         <Panel title="Evidências do regime">
