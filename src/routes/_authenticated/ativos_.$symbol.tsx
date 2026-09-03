@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { EmptyState, GateTag } from "./painel";
+import { PartialScoreTag } from "@/components/partial-score-tag";
 import { FACTOR_LABELS, REGIME_LABELS, fmtDateTime, fmtNum, scoreTone } from "@/lib/quant";
 import { confidenceTone, protectionTone, verdictTone, REJECTION_STAGE_LABELS } from "@/lib/decision";
 
@@ -126,6 +127,9 @@ function AtivoPage() {
                 value={last.protection_score === null ? "—" : `${fmtNum(Number(last.protection_score), 0)}/100`}
                 tone={protectionTone(last.protection_score === null ? null : Number(last.protection_score))}
               />
+              <div className="-mt-1">
+                <PartialScoreTag snapshot={last.indicators_snapshot} />
+              </div>
               <Row
                 label="Confidence"
                 value={`${last.confidence_grade ?? "—"} · N=${last.sample_size ?? 0}`}
