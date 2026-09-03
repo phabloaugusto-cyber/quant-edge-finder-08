@@ -519,6 +519,15 @@ function Painel() {
                     </span>
                   </div>
 
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    <FreshnessTag
+                      timeframe={s.timeframe}
+                      snapshot={s.indicators_snapshot}
+                      generatedAt={s.generated_at}
+                      createdAt={s.created_at}
+                    />
+                  </p>
+
                   <p className={`mt-1 text-xs font-medium ${verdictTone(s.verdict)}`}>
                     {s.verdict ?? classify(Number(s.score), bands)}
                   </p>
