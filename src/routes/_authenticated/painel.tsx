@@ -1,6 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  FRESHNESS_LABEL,
+  FRESHNESS_TONE,
+  computeDecisionFreshness,
+  freshnessDetail,
+  readStoredFreshness,
+} from "@/lib/analysis/freshness";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { OpportunityFunnel } from "@/components/opportunity-funnel";
 import { ValidationStatusCard } from "@/components/validation-status";
@@ -440,8 +447,14 @@ function Painel() {
                       <td className="py-2 text-[11px] text-muted-foreground">
                         <span className="num">{s.timeframe}</span> · {fmtDateTime(s.generated_at)}
                         <span className="block">
-                          Idade: {formatAge(s.generated_at)} · Freshness: sem regra de expiração
-                          definida (pendente de aprovação)
+                          Idade: {formatAge(s.generated_at)} · Validade: regra de expiração ainda
+                          não definida
+                          <FreshnessTag
+                            timeframe={s.timeframe}
+                            snapshot={s.indicators_snapshot}
+                            generatedAt={s.generated_at}
+                            createdAt={s.created_at}
+                          />
                         </span>
                       </td>
                       <td className={`num py-2 font-semibold ${scoreTone(Number(s.score), bands)}`}>
@@ -651,6 +664,29 @@ export function GateTag({ value }: { value: string }) {
   return (
     <span className={`rounded border px-2 py-0.5 text-[11px] ${map[value] ?? ""}`}>
       {label[value] ?? value}
+    </span>
+  );
+}
+
+/** Selo de qualidade do dado usado na decisão (instrumentação; não é filtro do Engine). */
+export function FreshnessTag({
+  timeframe,
+  snapshot,
+  generatedAt,
+  createdAt,
+}: {
+  timeframe: string;
+  snapshot: unknown;
+  generatedAt: string;
+  createdAt?: string | null;
+}) {
+  const f =
+    readStoredFreshness(snapshot) ??
+    computeDecisionFreshness(timeframe, generatedAt, createdAt ?? null, { source: "reconstructed" });
+  return (
+    <span className={`block ${FRESHNESS_TONE[f.state]}`} title={freshnessDetail(f)}>
+      {FRESHNESS_LABEL[f.state]}
+      {f.lag_bars !== null ? ` · atraso ${f.lag_bars} barra(s)` : ""}
     </span>
   );
 }
