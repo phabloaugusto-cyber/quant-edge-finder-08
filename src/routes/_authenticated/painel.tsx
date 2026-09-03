@@ -12,6 +12,7 @@ import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { OpportunityFunnel } from "@/components/opportunity-funnel";
 import { ValidationStatusCard } from "@/components/validation-status";
 import { InfoHint } from "@/components/info-hint";
+import { PartialScoreTag } from "@/components/partial-score-tag";
 import { confidenceTone, protectionTone, verdictTone, DEFAULT_CONFIDENCE_RULES } from "@/lib/decision";
 import { isSeriesStale, expectedLastClosedCandle } from "@/lib/market-data/session";
 import { TIMEFRAME_MINUTES, type IngestTimeframe } from "@/lib/market-data/types";
@@ -466,6 +467,7 @@ function Painel() {
                         )}`}
                       >
                         {s.protection_score === null ? "—" : fmtNum(Number(s.protection_score), 0)}
+                        <PartialScoreTag snapshot={s.indicators_snapshot} />
                       </td>
                       <td className={`num py-2 text-xs ${confidenceTone(s.confidence_grade)}`}>
                         <span className="inline-flex items-center gap-1">
@@ -547,6 +549,7 @@ function Painel() {
                         )}`}
                       >
                         {s.protection_score === null ? "—" : fmtNum(Number(s.protection_score), 0)}
+                        <PartialScoreTag snapshot={s.indicators_snapshot} />
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
