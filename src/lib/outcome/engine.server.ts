@@ -548,7 +548,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   const { data: pending } = await supabaseAdmin
     .from("candidate_outcomes")
     .select(
-      "id, asset_id, timeframe, direction, generated_at, observation_started_at, decision_created_at, entry_price, stop_price, target_price, risk_per_unit, max_bars",
+      "id, asset_id, timeframe, direction, generated_at, observation_started_at, decision_created_at, entry_price, stop_price, target_price, risk_per_unit, max_bars, details",
     )
     .eq("status", "tracking")
     .order("generated_at", { ascending: true })
@@ -595,7 +595,10 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
         bars_to_outcome: ev.bars_to_outcome,
         minutes_to_outcome: ev.minutes_to_outcome,
         evaluated_at: new Date().toISOString(),
+        // PRESERVA a instrumentação já gravada (frescor, anotação de qualidade
+        // de dado). O Outcome Engine só ACRESCENTA o que ele mesmo apurou.
         details: {
+          ...(typeof row.details === "object" && row.details ? row.details : {}),
           outcome_engine_version: OUTCOME_ENGINE_VERSION,
           bars_available: bars.length,
           same_bar_rule: "stop primeiro",
