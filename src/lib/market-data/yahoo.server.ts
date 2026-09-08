@@ -124,6 +124,21 @@ export const yahooProvider: MarketDataProvider = {
       ) {
         continue;
       }
+      // PREENCHIMENTO DO PROVEDOR: quando a barra intradiária não é entregue,
+      // o Yahoo devolve uma barra "achatada" (OHLC idênticos) com volume 0,
+      // repetindo o último preço. Isso não é negócio real — é dado AUSENTE.
+      // Entrar no banco contaminaria True Range, ATR, retornos e volume
+      // relativo. Tratamos como candle não entregue (vira gap na série).
+      const vol = Number(q.volume?.[i] ?? 0);
+      if (
+        timeframe !== "1d" &&
+        (!Number.isFinite(vol) || vol <= 0) &&
+        open === high &&
+        high === low &&
+        low === close
+      ) {
+        continue;
+      }
       // O provedor devolve também o candle em formação (parcial), com
       // timestamp "vivo" fora da grade do timeframe. Ele nunca entra no banco:
       // exigimos timestamp alinhado à grade E período já encerrado.
@@ -135,7 +150,7 @@ export const yahooProvider: MarketDataProvider = {
         high,
         low,
         close,
-        volume: Number(q.volume?.[i] ?? 0),
+        volume: vol,
       });
     }
 
