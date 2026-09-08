@@ -39,6 +39,8 @@ export interface DecisionFreshness {
   /** "live" = capturado na decisão; "reconstructed" = derivado depois; "unknown". */
   source: "live" | "reconstructed" | "unknown";
   criterion: string;
+  /** Por que o estado acima foi atribuído (atraso de barras ou monitor). */
+  reason?: "within_tolerance" | "lag_above_tolerance" | "series_marked_stale" | "unknown";
 }
 
 /** Tolerância em barras por timeframe (critério aprovado). */
@@ -130,12 +132,26 @@ export function computeDecisionFreshness(
     lagBars = Math.max(0, Math.round(lagMinutes / step));
   }
 
+  // A tolerância de 1 barra nunca pode mascarar um problema real de qualidade:
+  // se o monitor de ingestão marcou a série como atrasada (gap, falha ou
+  // candle não entregue), a decisão é registrada como ATRASADA mesmo que o
+  // atraso medido caiba na tolerância.
+  const withinTolerance = lagBars <= tol;
+  const markedStale = opts.seriesMarkedStale === true;
+  const state: FreshnessState = markedStale || !withinTolerance ? "stale" : "fresh";
+  const reason = markedStale
+    ? ("series_marked_stale" as const)
+    : withinTolerance
+      ? ("within_tolerance" as const)
+      : ("lag_above_tolerance" as const);
+
   return {
     ...base,
     expected_candle_ts: expected,
     lag_minutes: lagMinutes,
     lag_bars: lagBars,
-    state: lagBars <= tol ? "fresh" : "stale",
+    state,
+    reason,
     source: opts.source ?? "reconstructed",
   };
 }
