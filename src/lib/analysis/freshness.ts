@@ -188,5 +188,9 @@ export function freshnessDetail(f: DecisionFreshness | null): string {
   const src = f.source === "live" ? "capturado na decisão" : "reconstruído a posteriori";
   const marked =
     f.series_marked_stale === null ? "" : ` · série marcada como ${f.series_marked_stale ? "atrasada" : "em dia"} no monitor`;
-  return `${FRESHNESS_LABEL[f.state]}: ${lag}, tolerância ${f.tolerance_bars} barra(s) · ${src}${marked}. Candle usado: ${f.candle_used_ts ?? "—"} · esperado: ${f.expected_candle_ts ?? "—"}.`;
+  const why =
+    f.reason === "series_marked_stale"
+      ? " Motivo: o monitor de ingestão apontou problema na série, o que prevalece sobre a tolerância de barras."
+      : "";
+  return `${FRESHNESS_LABEL[f.state]}: ${lag}, tolerância ${f.tolerance_bars} barra(s) · ${src}${marked}.${why} Candle usado: ${f.candle_used_ts ?? "—"} · esperado: ${f.expected_candle_ts ?? "—"}.`;
 }
