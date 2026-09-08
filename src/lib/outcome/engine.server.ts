@@ -548,7 +548,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   const { data: pending } = await supabaseAdmin
     .from("candidate_outcomes")
     .select(
-      "id, asset_id, timeframe, direction, generated_at, observation_started_at, decision_created_at, entry_price, stop_price, target_price, risk_per_unit, max_bars",
+      "id, asset_id, timeframe, direction, generated_at, observation_started_at, decision_created_at, entry_price, stop_price, target_price, risk_per_unit, max_bars, details",
     )
     .eq("status", "tracking")
     .order("generated_at", { ascending: true })
