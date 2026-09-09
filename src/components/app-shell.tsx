@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 
 const NAV = [
+  { to: "/agora", label: "Agora" },
   { to: "/painel", label: "Painel" },
   { to: "/ativos", label: "Ativos" },
   { to: "/dados", label: "Dados" },
