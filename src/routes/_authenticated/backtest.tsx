@@ -10,6 +10,7 @@ import {
   bucketBy,
   groupByKey,
   isApproved,
+  isRejected,
   primaryOnly,
   type OutcomeRow,
 } from "@/lib/validation";
@@ -169,7 +170,7 @@ function BacktestPage() {
     const all = (rows ?? []) as Row[];
     const primaries = primaryOnly(all) as Row[];
     const approved = primaries.filter(isApproved);
-    const rejected = primaries.filter((r) => !isApproved(r));
+    const rejected = primaries.filter(isRejected);
     const ap = computeGroupStats(approved);
     const rj = computeGroupStats(rejected);
     const diff = ap.expectancy !== null && rj.expectancy !== null ? ap.expectancy - rj.expectancy : null;
@@ -405,7 +406,7 @@ function BacktestPage() {
                   <tbody className="num">
                     {block.groups.map((g) => {
                       const a = computeGroupStats(g.rows.filter(isApproved));
-                      const b = computeGroupStats(g.rows.filter((r) => !isApproved(r)));
+                      const b = computeGroupStats(g.rows.filter(isRejected));
                       if (a.n === 0 && b.n === 0) return null;
                       return (
                         <tr key={g.key} className="border-t border-border">
