@@ -180,7 +180,7 @@ function Agora() {
                       <p className="text-xs text-muted-foreground">Proteção</p>
                       <p className="num flex items-center gap-1 font-medium">
                         {s.protection_score != null ? fmtNum(s.protection_score) : "—"}
-                        <PartialScoreTag />
+                        <PartialScoreTag snapshot={s.indicators_snapshot} />
                       </p>
                     </div>
                   </div>
