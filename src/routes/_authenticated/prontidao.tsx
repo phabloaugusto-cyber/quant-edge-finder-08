@@ -38,6 +38,7 @@ async function load(): Promise<ReadinessInput[]> {
     .select(
       "decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, direction, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_cohort, episode_role, details, assets(symbol), setups(code, name)",
     )
+    .is("backtest_run_id", null)
     .order("generated_at", { ascending: false })
     .limit(5000);
 
