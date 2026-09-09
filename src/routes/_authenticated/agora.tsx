@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { TrendingUp, TrendingDown, CircleSlash, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -59,6 +59,7 @@ async function loadNow(): Promise<SignalRow[]> {
 }
 
 function Agora() {
+  const queryClient = useQueryClient();
   const { data, dataUpdatedAt } = useQuery({
     queryKey: ["agora"],
     queryFn: loadNow,
@@ -70,15 +71,13 @@ function Agora() {
     const channel = supabase
       .channel("agora-signals")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "signals" }, () => {
-        // força recarga leve
-        void supabase.from("signals").select("id", { count: "exact", head: true }).limit(1);
-        window.dispatchEvent(new Event("focus"));
+        void queryClient.invalidateQueries({ queryKey: ["agora"] });
       })
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [queryClient]);
 
   // Uma entrada por ativo+timeframe+direção (a mais recente), só com dados frescos.
   const seen = new Set<string>();
