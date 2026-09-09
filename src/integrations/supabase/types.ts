@@ -367,6 +367,75 @@ export type Database = {
           },
         ]
       }
+      backtest_runs: {
+        Row: {
+          cells_done: number
+          cells_total: number
+          created_at: string
+          created_by: string | null
+          engine_version: string
+          error: string | null
+          id: string
+          label: string
+          limitations: Json
+          oos_start: string | null
+          period_end: string
+          period_start: string
+          progress: Json
+          quality_mode: string
+          stage: string
+          status: string
+          symbols: string[]
+          timeframes: string[]
+          totals: Json
+          updated_at: string
+        }
+        Insert: {
+          cells_done?: number
+          cells_total?: number
+          created_at?: string
+          created_by?: string | null
+          engine_version: string
+          error?: string | null
+          id?: string
+          label: string
+          limitations?: Json
+          oos_start?: string | null
+          period_end: string
+          period_start: string
+          progress?: Json
+          quality_mode?: string
+          stage?: string
+          status?: string
+          symbols?: string[]
+          timeframes?: string[]
+          totals?: Json
+          updated_at?: string
+        }
+        Update: {
+          cells_done?: number
+          cells_total?: number
+          created_at?: string
+          created_by?: string | null
+          engine_version?: string
+          error?: string | null
+          id?: string
+          label?: string
+          limitations?: Json
+          oos_start?: string | null
+          period_end?: string
+          period_start?: string
+          progress?: Json
+          quality_mode?: string
+          stage?: string
+          status?: string
+          symbols?: string[]
+          timeframes?: string[]
+          totals?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       backtests: {
         Row: {
           created_at: string
@@ -418,6 +487,7 @@ export type Database = {
         Row: {
           analysis_mode: string
           asset_id: string
+          backtest_run_id: string | null
           bars_to_outcome: number | null
           bars_tracked: number
           confidence_grade: string | null
@@ -469,6 +539,7 @@ export type Database = {
         Insert: {
           analysis_mode?: string
           asset_id: string
+          backtest_run_id?: string | null
           bars_to_outcome?: number | null
           bars_tracked?: number
           confidence_grade?: string | null
@@ -520,6 +591,7 @@ export type Database = {
         Update: {
           analysis_mode?: string
           asset_id?: string
+          backtest_run_id?: string | null
           bars_to_outcome?: number | null
           bars_tracked?: number
           confidence_grade?: string | null
@@ -574,6 +646,13 @@ export type Database = {
             columns: ["asset_id"]
             isOneToOne: false
             referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_outcomes_backtest_run_id_fkey"
+            columns: ["backtest_run_id"]
+            isOneToOne: false
+            referencedRelation: "backtest_runs"
             referencedColumns: ["id"]
           },
           {

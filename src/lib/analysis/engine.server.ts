@@ -17,9 +17,10 @@ import {
 } from "./indicators";
 import { REGIME_CALC_VERSION, classifyRegime, timeframeBias, type RegimeResult, type TimeframeBias } from "./regime";
 import { SETUP_CALC_VERSION, SETUPS, detectSetups, evaluateSetupsHistory, type Direction, type SetupStats } from "./setups";
-import { ENGINE_VERSION, SCORE_CALC_VERSION, computeOpportunityScore, computeProtectionScore } from "./scoring";
-import { gradeConfidence, type ConfidenceGrade, type ConfidenceRules } from "@/lib/decision";
+import { ENGINE_VERSION, SCORE_CALC_VERSION } from "./scoring";
+import { type ConfidenceGrade, type ConfidenceRules } from "@/lib/decision";
 import { freezeEngineVersion } from "@/lib/engine-registry.server";
+import { decideCandidate, type CandidateStatus as CoreCandidateStatus } from "./decision-core";
 
 const DEFAULT_TIMEFRAMES: IngestTimeframe[] = ["15m", "1h", "1d"];
 const BARS_PER_YEAR: Record<string, number> = { "5m": 252 * 80, "15m": 252 * 27, "1h": 252 * 7, "1d": 252 };
@@ -27,7 +28,7 @@ const HISTORY_LIMIT = 900;
 const INDICATOR_PERSIST_BARS = 120;
 const BENCHMARK_SYMBOL = "BOVA11";
 
-export type CandidateStatus = "APROVADO" | "APROVADO COM RESSALVAS" | "OBSERVAR" | "REJEITADO" | "DADOS INSUFICIENTES";
+export type CandidateStatus = CoreCandidateStatus;
 
 export interface AnalysisCandidateResult {
   symbol: string;
@@ -290,148 +291,43 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
         maxEntryIndex: ctx.candles.length - horizon - 1,
       });
 
-      // Melhor candidato do timeframe: maior score.
-      let best: {
-        match: (typeof matches)[number];
-        stats: SetupStats | null;
-        score: ReturnType<typeof computeOpportunityScore>;
-      } | null = null;
-
-      for (const match of matches) {
-        const stats = history.find((h) => h.setupCode === match.code && h.direction === match.direction) ?? null;
-        const mtf = timeframes
-          .filter((t) => t !== timeframe)
-          .map((t) => ({ timeframe: t, ...series.get(t)!.bias }));
-        const score = computeOpportunityScore({
-          snap,
-          direction: match.direction,
-          regime: ctx.regime!,
-          setupStats: stats,
-          multiTimeframe: mtf,
-          marketBias,
-          weights,
-        });
-        if (!best || score.score > best.score.score) best = { match, stats, score };
-      }
-      if (!best) continue;
-      funnel.valid_setups += 1;
-
-      const { match, stats, score } = best;
-      const direction = match.direction;
-      const setupRow = setupsByCode.get(match.code) ?? null;
-      const reasons: string[] = [];
-      let stage: string | null = null;
-
-      // --- Camada estatística ---
-      const hasEdge = stats !== null && stats.trades >= 10 && (stats.expectancyR ?? -1) > 0;
-      if (hasEdge) funnel.statistical_edge += 1;
-      else {
-        stage = stats && stats.trades > 0 ? "statistical" : "data";
-        reasons.push(stats ? `Histórico do setup neste ativo: N=${stats.trades}, expectancy ${stats.expectancyR?.toFixed(2) ?? "—"}R.` : "Sem ocorrências históricas comparáveis deste setup neste ativo/timeframe.");
-      }
-
-      // --- Compatibilidade de regime ---
-      const allowed = (setupRow?.allowed_regimes ?? []) as string[];
-      const regimeOk = ctx.regime !== null && !ctx.regime.insufficientData && (allowed.length === 0 || allowed.includes(ctx.regime.regime));
-      if (stage === null) {
-        if (regimeOk) funnel.regime_compatible += 1;
-        else {
-          stage = "regime";
-          reasons.push(`Regime atual (${ctx.regime?.regime ?? "indefinido"}) fora dos regimes permitidos para o setup ${match.code}.`);
-        }
-      }
-
-      // --- Protection Engine ---
-      const protection = computeProtectionScore({
+      // Decisão do Engine 1.0 (núcleo compartilhado com o replay histórico).
+      const decision = decideCandidate({
         snap,
-        direction,
+        prev: ctx.prev,
         regime: ctx.regime!,
-        divergence: score.divergence,
+        activeSetupCodes: (setupRows ?? []).filter((s) => s.is_active).map((s) => s.code),
+        allowedRegimes: (code) => ((setupsByCode.get(code)?.allowed_regimes ?? []) as string[]),
+        setupStats: (code, dir) => history.find((h) => h.setupCode === code && h.direction === dir) ?? null,
+        multiTimeframe: timeframes.filter((t) => t !== timeframe).map((t) => ({ timeframe: t, ...series.get(t)!.bias })),
         marketBias,
-        setupStats: stats,
-        weights: protectionWeights,
         upcomingEvents: eventRows ?? [],
         hasEventCalendar,
+        config: {
+          weights,
+          protectionWeights,
+          protectionThresholds,
+          riskLimits,
+          bands,
+          engineCfg,
+          tradeDefaults,
+          confidenceRules,
+        },
       });
+      if (!decision) continue;
 
-      // --- Risk Engine ---
-      const atrValue = snap.atr14 ?? 0;
-      const stopDistance = atrValue * Number(tradeDefaults.stop_atr_mult ?? 1.5);
-      const targetDistance = atrValue * Number(tradeDefaults.target_atr_mult ?? 3);
-      const stopPrice = direction === "long" ? snap.close - stopDistance : snap.close + stopDistance;
-      const targetPrice = direction === "long" ? snap.close + targetDistance : snap.close - targetDistance;
-      const riskReward = stopDistance > 0 ? targetDistance / stopDistance : null;
-      const liquidityScore = snap.volume_avg20 !== null ? Math.min(100, Math.log10(Math.max(1, snap.volume_avg20 * snap.close)) * 12) : null;
+      funnel.technical_signals += decision.funnel.technical_signals;
+      funnel.valid_setups += decision.funnel.valid_setups;
+      funnel.statistical_edge += decision.funnel.statistical_edge;
+      funnel.regime_compatible += decision.funnel.regime_compatible;
+      funnel.risk_accepted += decision.funnel.risk_accepted;
+      funnel.high_confidence += decision.funnel.high_confidence;
+      funnel.approved += decision.funnel.approved;
 
-      const riskReasons: string[] = [];
-      if (riskReward === null || riskReward < Number(riskLimits.min_risk_reward ?? 1.8)) riskReasons.push(`Relação risco/retorno de ${riskReward?.toFixed(2) ?? "—"} abaixo do mínimo (${riskLimits.min_risk_reward}).`);
-      if (snap.atr_pct !== null && snap.atr_pct > Number(riskLimits.max_atr_pct ?? 6)) riskReasons.push(`Volatilidade (ATR ${snap.atr_pct.toFixed(2)}%) acima do limite de ${riskLimits.max_atr_pct}%.`);
-      if (liquidityScore !== null && liquidityScore < Number(riskLimits.min_liquidity_score ?? 40)) riskReasons.push(`Liquidez estimada (${liquidityScore.toFixed(0)}) abaixo do mínimo.`);
-      if (liquidityScore === null) riskReasons.push("Liquidez não avaliada: média de volume indisponível.");
-      const riskDecision: "approved" | "blocked" | "review" = riskReasons.length === 0 ? "approved" : "blocked";
-      if (stage === null) {
-        if (riskDecision === "approved") funnel.risk_accepted += 1;
-        else {
-          stage = "risk_engine";
-          reasons.push(...riskReasons);
-        }
-      }
-
-      // --- Confiança ---
-      const conf = gradeConfidence({
-        sampleSize: stats?.trades ?? 0,
-        modelDivergence: score.divergence,
-        oosRatio: null,
-        ...(confidenceRules ? { rules: confidenceRules } : {}),
-      });
-      const confidenceValue = { "A+": 95, A: 88, "B+": 78, B: 68, C: 52, D: 35 }[conf.grade];
-      if (stage === null) {
-        if (confidenceValue >= Number(riskLimits.min_confidence ?? 50)) funnel.high_confidence += 1;
-        else {
-          stage = "confidence";
-          reasons.push(...conf.reasons);
-        }
-      }
-
-      // --- Risk Gate (barreira final) ---
-      const gateReasons: string[] = [];
-      if (score.score < Number(engineCfg.min_score_to_signal ?? 55)) gateReasons.push(`Opportunity Score ${score.score.toFixed(0)} abaixo do mínimo (${engineCfg.min_score_to_signal}).`);
-      if (protection.score < Number(protectionThresholds.min_protection_score ?? 55)) gateReasons.push(`Protection Score ${protection.score.toFixed(0)} abaixo do mínimo (${protectionThresholds.min_protection_score}).`);
-      if (protection.adverse.length > Number(protectionThresholds.max_adverse_factors ?? 3)) gateReasons.push(`${protection.adverse.length} fatores contrários identificados.`);
-      if (score.missing.length > 0) gateReasons.push(`Componentes sem dados: ${score.missing.join(", ")}.`);
-
-      let verdict: CandidateStatus;
-      let gateDecision: "approved" | "blocked" | "review";
-      if (stage !== null) {
-        verdict = stage === "data" ? "DADOS INSUFICIENTES" : "REJEITADO";
-        gateDecision = "blocked";
-      } else if (gateReasons.length > 0) {
-        const onlySoft = gateReasons.every((r) => r.startsWith("Protection Score") || r.startsWith("Componentes"));
-        verdict = onlySoft ? "OBSERVAR" : "REJEITADO";
-        gateDecision = onlySoft ? "review" : "blocked";
-        stage = "risk_gate";
-        reasons.push(...gateReasons);
-      } else if (score.score >= Number(bands.strong ?? 75) && protection.score >= Number(protectionThresholds.warn_protection_score ?? 65)) {
-        verdict = "APROVADO";
-        gateDecision = "approved";
-        funnel.approved += 1;
-      } else {
-        verdict = "APROVADO COM RESSALVAS";
-        gateDecision = "approved";
-        funnel.approved += 1;
-        reasons.push(...protection.adverse.map((a) => `${a.label}: ${a.detail}`));
-      }
-
-      const classification =
-        score.score >= Number(bands.exceptional ?? 85)
-          ? "OPORTUNIDADE EXCEPCIONAL"
-          : score.score >= Number(bands.strong ?? 75)
-            ? "OPORTUNIDADE FORTE"
-            : score.score >= Number(bands.moderate ?? 65)
-              ? "OPORTUNIDADE MODERADA / OBSERVAR"
-              : score.score >= Number(bands.undefined ?? 55)
-                ? "INDEFINIDO"
-                : "NÃO OPERAR";
+      const { match, stats, score, protection, verdict, gateDecision, riskDecision, riskReasons, gateReasons, reasons, stage, classification, stopPrice, targetPrice, stopDistance, targetDistance, riskReward, liquidityScore, direction } = decision;
+      const conf = { grade: decision.confidence.grade, reasons: decision.confidence.reasons };
+      const confidenceValue = decision.confidence.value;
+      const setupRow = setupsByCode.get(match.code) ?? null;
 
       const indicatorsSnapshot = {
         ...snap,
@@ -449,12 +345,11 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
         }),
       };
 
+
+
       const explanation = {
         setup: { code: match.code, name: match.name, reason: match.reason },
-        favorable: [
-          ...score.subScores.filter((s) => (s.score ?? 0) >= 65).map((s) => ({ label: s.factor, detail: s.detail })),
-          ...protection.favorable,
-        ],
+        favorable: decision.explanationFavorable,
         adverse: protection.adverse.map((a) => ({ label: a.label, detail: a.detail })),
         confidence_reasons: conf.reasons,
         risk_engine: { decision: riskDecision, reasons: riskReasons },

@@ -1,0 +1,490 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
+import { Button } from "@/components/ui/button";
+import {
+  computeGroupStats,
+  bucketBy,
+  groupByKey,
+  isApproved,
+  primaryOnly,
+  type OutcomeRow,
+} from "@/lib/validation";
+import { createBacktestRunFn, estimateBacktestFn, stepBacktestFn } from "@/lib/backtest.functions";
+
+export const Route = createFileRoute("/_authenticated/backtest")({
+  head: () => ({
+    meta: [
+      { title: "Teste Histórico — Quant Terminal" },
+      {
+        name: "description",
+        content:
+          "Replay do Engine 1.0 congelado sobre o passado, sem look-ahead: aprovados versus rejeitados, expectancy, regimes e amostra.",
+      },
+      { property: "og:title", content: "Teste Histórico — Quant Terminal" },
+      {
+        property: "og:description",
+        content: "Descubra se o Engine 1.0 teria filtrado bem no passado — inclusive se a resposta for não.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: BacktestPage,
+});
+
+const TIMEFRAMES = ["15m", "1h", "1d"];
+const PRESETS = [
+  { key: "3m", label: "Últimos 3 meses", months: 3 },
+  { key: "6m", label: "Últimos 6 meses", months: 6 },
+  { key: "12m", label: "Últimos 12 meses", months: 12 },
+  { key: "all", label: "Todo histórico disponível", months: 0 },
+] as const;
+
+const fmt = (v: number | null | undefined, d = 2, suffix = "") =>
+  v === null || v === undefined || !Number.isFinite(v) ? "—" : `${v.toFixed(d)}${suffix}`;
+
+function monthsAgo(m: number) {
+  const d = new Date();
+  d.setMonth(d.getMonth() - m);
+  return d.toISOString();
+}
+
+interface Row extends OutcomeRow {
+  id: string;
+  generated_at: string;
+  direction: string;
+  entry_price: number | string | null;
+  stop_price: number | string | null;
+  target_price: number | string | null;
+  exit_price: number | string | null;
+  exit_ts: string | null;
+  assets?: { symbol?: string } | null;
+  setups?: { code?: string; name?: string } | null;
+}
+
+function BacktestPage() {
+  const qc = useQueryClient();
+  const estimate = useServerFn(estimateBacktestFn);
+  const createRun = useServerFn(createBacktestRunFn);
+  const step = useServerFn(stepBacktestFn);
+
+  const [preset, setPreset] = useState<string>("12m");
+  const [symbols, setSymbols] = useState<string[]>([]);
+  const [timeframes, setTimeframes] = useState<string[]>(["1d"]);
+  const [qualityMode, setQualityMode] = useState<"all" | "good_only">("all");
+  const [reserveOos, setReserveOos] = useState(true);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<string>("");
+  const [selectedRun, setSelectedRun] = useState<string | null>(null);
+  const [auditId, setAuditId] = useState<string | null>(null);
+
+  const { data: assets } = useQuery({
+    queryKey: ["bt-assets"],
+    queryFn: async () => {
+      const { data } = await supabase.from("assets").select("symbol").eq("is_active", true).order("symbol");
+      return (data ?? []).map((a) => a.symbol);
+    },
+  });
+
+  const chosenSymbols = symbols.length ? symbols : (assets ?? []);
+  const periodStart = preset === "all" ? new Date(0).toISOString() : monthsAgo(PRESETS.find((p) => p.key === preset)?.months ?? 12);
+  const periodEnd = new Date().toISOString();
+
+  const { data: plan } = useQuery({
+    queryKey: ["bt-estimate", chosenSymbols.join(","), timeframes.join(","), preset],
+    enabled: chosenSymbols.length > 0 && timeframes.length > 0,
+    queryFn: () => estimate({ data: { symbols: chosenSymbols, timeframes, periodStart, periodEnd } }),
+  });
+
+  const { data: runs } = useQuery({
+    queryKey: ["bt-runs"],
+    refetchInterval: running ? 3000 : false,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("backtest_runs")
+        .select("id, label, status, stage, cells_done, cells_total, period_start, period_end, oos_start, quality_mode, totals, error, created_at")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      return data ?? [];
+    },
+  });
+
+  const activeRunId = selectedRun ?? runs?.[0]?.id ?? null;
+  const activeRun = runs?.find((r) => r.id === activeRunId) ?? null;
+
+  const { data: rows } = useQuery({
+    queryKey: ["bt-rows", activeRunId],
+    enabled: !!activeRunId && activeRun?.status === "done",
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("candidate_outcomes")
+        .select(
+          "id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, direction, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_size, sample_cohort, episode_role, episode_seq, generated_at, entry_price, stop_price, target_price, exit_price, exit_ts, details, assets(symbol), setups(code, name)",
+        )
+        .eq("backtest_run_id", activeRunId!)
+        .order("generated_at", { ascending: false })
+        .limit(20000);
+      return (data ?? []) as unknown as Row[];
+    },
+  });
+
+  const start = useMutation({
+    mutationFn: async () => {
+      setRunning(true);
+      setProgress("Carregando candles");
+      const label = `${PRESETS.find((p) => p.key === preset)?.label ?? preset} · ${timeframes.join("/")}`;
+      const { runId } = await createRun({
+        data: {
+          label,
+          symbols: chosenSymbols,
+          timeframes,
+          periodStart,
+          periodEnd,
+          qualityMode,
+          oosStart: reserveOos ? monthsAgo(3) : null,
+        },
+      });
+      setSelectedRun(runId);
+      for (let i = 0; i < 200; i++) {
+        const res = await step({ data: { runId } });
+        setProgress(res.stage);
+        await qc.invalidateQueries({ queryKey: ["bt-runs"] });
+        if (res.finished) break;
+      }
+      setRunning(false);
+      await qc.invalidateQueries({ queryKey: ["bt-runs"] });
+      await qc.invalidateQueries({ queryKey: ["bt-rows"] });
+    },
+    onError: (e) => {
+      setRunning(false);
+      setProgress(`Não foi possível concluir: ${e instanceof Error ? e.message : String(e)}`);
+    },
+  });
+
+  const report = useMemo(() => {
+    const all = (rows ?? []) as Row[];
+    const primaries = primaryOnly(all) as Row[];
+    const approved = primaries.filter(isApproved);
+    const rejected = primaries.filter((r) => !isApproved(r));
+    const ap = computeGroupStats(approved);
+    const rj = computeGroupStats(rejected);
+    const diff = ap.expectancy !== null && rj.expectancy !== null ? ap.expectancy - rj.expectancy : null;
+
+    let headline: { text: string; tone: string; detail: string };
+    if (ap.closed < 30) {
+      headline = {
+        text: "AMOSTRA INSUFICIENTE",
+        tone: "text-muted-foreground",
+        detail: `Apenas ${ap.closed} oportunidades independentes aprovadas concluíram no período. Abaixo de 30 nenhuma conclusão é confiável.`,
+      };
+    } else if ((ap.expectancy ?? 0) <= 0) {
+      headline = {
+        text: "NÃO — resultado médio das aprovadas foi negativo ou nulo",
+        tone: "text-destructive",
+        detail: `Expectancy de ${fmt(ap.expectancy)}R nas aprovadas com N=${ap.closed}.`,
+      };
+    } else if (diff === null || diff <= 0) {
+      headline = {
+        text: "NÃO — as aprovadas não superaram as rejeitadas",
+        tone: "text-destructive",
+        detail: `Aprovadas ${fmt(ap.expectancy)}R contra ${fmt(rj.expectancy)}R das rejeitadas (shadow trades).`,
+      };
+    } else if (diff < 0.3) {
+      headline = {
+        text: "INDEFINIDO — vantagem pequena",
+        tone: "text-warning",
+        detail: `Diferença de apenas ${fmt(diff)}R entre aprovadas e rejeitadas. Não é suficiente para afirmar vantagem.`,
+      };
+    } else {
+      headline = {
+        text: "SIM — no histórico testado as aprovadas foram melhores",
+        tone: "text-success",
+        detail: `Aprovadas ${fmt(ap.expectancy)}R contra ${fmt(rj.expectancy)}R das rejeitadas, diferença de ${fmt(diff)}R com N=${ap.closed}. Resultado bruto, sem custos, e não garante o futuro.`,
+      };
+    }
+
+    return { all, primaries, approved, rejected, ap, rj, diff, headline };
+  }, [rows]);
+
+  const auditRow = (rows ?? []).find((r) => r.id === auditId) ?? null;
+
+  return (
+    <AppShell>
+      <PageHeader
+        title="Teste Histórico (Backtest)"
+        subtitle="Replay do Engine 1.0 congelado sobre o passado. O motor decide vendo apenas o que existia naquele instante; o desfecho é medido só com os candles seguintes."
+      />
+
+      <Panel title="1. Escolher o teste">
+        <div className="space-y-4 text-sm">
+          <div>
+            <p className="mb-2 text-muted-foreground">Período</p>
+            <div className="flex flex-wrap gap-2">
+              {PRESETS.map((p) => (
+                <Button key={p.key} size="sm" variant={preset === p.key ? "default" : "outline"} onClick={() => setPreset(p.key)}>
+                  {p.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 text-muted-foreground">Timeframes</p>
+            <div className="flex flex-wrap gap-2">
+              {TIMEFRAMES.map((tf) => (
+                <Button
+                  key={tf}
+                  size="sm"
+                  variant={timeframes.includes(tf) ? "default" : "outline"}
+                  onClick={() => setTimeframes((v) => (v.includes(tf) ? v.filter((x) => x !== tf) : [...v, tf]))}
+                >
+                  {tf}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 text-muted-foreground">Ativos (nenhum selecionado = todos)</p>
+            <div className="flex flex-wrap gap-2">
+              {(assets ?? []).map((s) => (
+                <Button
+                  key={s}
+                  size="sm"
+                  variant={symbols.includes(s) ? "default" : "outline"}
+                  onClick={() => setSymbols((v) => (v.includes(s) ? v.filter((x) => x !== s) : [...v, s]))}
+                >
+                  {s}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant={qualityMode === "all" ? "default" : "outline"} onClick={() => setQualityMode("all")}>
+              Todos os dados históricos válidos
+            </Button>
+            <Button size="sm" variant={qualityMode === "good_only" ? "default" : "outline"} onClick={() => setQualityMode("good_only")}>
+              Somente dados de boa qualidade
+            </Button>
+            <Button size="sm" variant={reserveOos ? "default" : "outline"} onClick={() => setReserveOos((v) => !v)}>
+              {reserveOos ? "Reservando os últimos 3 meses como fora da amostra" : "Sem separação fora da amostra"}
+            </Button>
+          </div>
+
+          {plan && (
+            <p className="text-xs text-muted-foreground">
+              Serão processados aproximadamente <span className="num text-foreground">{plan.totalCandles}</span> candles em{" "}
+              <span className="num text-foreground">{plan.cells.length}</span> combinações de ativo e timeframe. Os candles
+              anteriores ao período servem apenas de aquecimento dos indicadores e não contam como oportunidades.
+            </p>
+          )}
+
+          <div className="flex items-center gap-3">
+            <Button disabled={running || !timeframes.length} onClick={() => start.mutate()}>
+              {running ? "Executando…" : "Executar Backtest"}
+            </Button>
+            {running && <span className="text-xs text-muted-foreground">{progress}</span>}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            O teste histórico é uma coorte separada: nada aqui entra na Validação prospectiva, no Placar de Prontidão nem no
+            Painel. Nenhuma regra, peso ou limiar do Engine 1.0 é alterado.
+          </p>
+        </div>
+      </Panel>
+
+      <Panel title="2. Execuções">
+        <div className="space-y-2 text-sm">
+          {(runs ?? []).length === 0 && <p className="text-muted-foreground">Nenhum teste histórico executado ainda.</p>}
+          {(runs ?? []).map((r) => (
+            <button
+              key={r.id}
+              onClick={() => setSelectedRun(r.id)}
+              className={`flex w-full flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-left ${
+                r.id === activeRunId ? "border-primary" : "border-border"
+              }`}
+            >
+              <span className="font-medium">{r.label}</span>
+              <span className="num text-xs text-muted-foreground">
+                {new Date(r.period_start).toLocaleDateString("pt-BR")} → {new Date(r.period_end).toLocaleDateString("pt-BR")}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {r.status === "done" ? "concluído" : r.status === "error" ? "erro" : `${r.stage} (${r.cells_done}/${r.cells_total})`}
+              </span>
+              {r.quality_mode === "good_only" && <span className="text-xs text-warning">somente dados de boa qualidade</span>}
+              {r.error && <span className="text-xs text-destructive">{r.error}</span>}
+            </button>
+          ))}
+        </div>
+      </Panel>
+
+      {activeRun?.status === "done" && (
+        <>
+          <Panel title="3. O Engine 1.0 apresentou vantagem histórica?">
+            <p className={`text-lg font-semibold ${report.headline.tone}`}>{report.headline.text}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{report.headline.detail}</p>
+            <p className="mt-3 text-xs text-warning">RESULTADO BRUTO — SEM CUSTOS DE EXECUÇÃO (corretagem, spread e slippage não incluídos).</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Componentes não avaliados no replay: calendário econômico histórico (dado inexistente na base). Nada foi
+              aproximado no lugar dele.
+            </p>
+          </Panel>
+
+          <Panel title="Aprovadas versus rejeitadas (oportunidades independentes)">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-2">Métrica</th>
+                    <th>Aprovadas</th>
+                    <th>Rejeitadas (shadow)</th>
+                  </tr>
+                </thead>
+                <tbody className="num">
+                  {[
+                    ["Oportunidades independentes", report.ap.n, report.rj.n],
+                    ["Concluídas", report.ap.closed, report.rj.closed],
+                    ["Win rate", fmt(report.ap.winRate, 1, "%"), fmt(report.rj.winRate, 1, "%")],
+                    ["Expectancy (R)", fmt(report.ap.expectancy), fmt(report.rj.expectancy)],
+                    ["Profit factor", fmt(report.ap.profitFactor), fmt(report.rj.profitFactor)],
+                    ["Resultado médio (R)", fmt(report.ap.avgR), fmt(report.rj.avgR)],
+                    ["MFE médio (R)", fmt(report.ap.avgMFE), fmt(report.rj.avgMFE)],
+                    ["MAE médio (R)", fmt(report.ap.avgMAE), fmt(report.rj.avgMAE)],
+                    ["Drawdown máximo (R)", fmt(report.ap.maxDrawdown), fmt(report.rj.maxDrawdown)],
+                  ].map(([k, a, b]) => (
+                    <tr key={String(k)} className="border-t border-border">
+                      <td className="py-1.5 pr-4 font-sans text-muted-foreground">{k}</td>
+                      <td>{String(a)}</td>
+                      <td>{String(b)}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t border-border">
+                    <td className="py-1.5 pr-4 font-sans text-muted-foreground">Protected R (aprovadas − rejeitadas)</td>
+                    <td colSpan={2}>{fmt(report.diff)}R</td>
+                  </tr>
+                  <tr className="border-t border-border">
+                    <td className="py-1.5 pr-4 font-sans text-muted-foreground">Sinais brutos (com reforços)</td>
+                    <td colSpan={2}>{report.all.length}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {[
+              { title: "Por ativo", groups: groupByKey(report.primaries, (r) => (r as Row).assets?.symbol ?? "—") },
+              { title: "Por timeframe", groups: groupByKey(report.primaries, (r) => r.timeframe) },
+              { title: "Por setup", groups: groupByKey(report.primaries, (r) => (r as Row).setups?.code ?? "—") },
+              { title: "Por direção", groups: groupByKey(report.primaries, (r) => (r as Row).direction) },
+              { title: "Por regime", groups: groupByKey(report.primaries, (r) => r.regime) },
+              { title: "Por Confidence Grade", groups: groupByKey(report.primaries, (r) => r.confidence_grade) },
+              { title: "Por Opportunity Score", groups: bucketBy(report.primaries, (r) => r.opportunity_score) },
+              { title: "Por Protection Score", groups: bucketBy(report.primaries, (r) => r.protection_score) },
+              {
+                title: "Dentro versus fora da amostra",
+                groups: groupByKey(report.primaries, (r) =>
+                  (r.details as { out_of_sample?: boolean } | null)?.out_of_sample ? "FORA DA AMOSTRA" : "DESENVOLVIMENTO",
+                ),
+              },
+            ].map((block) => (
+              <Panel key={block.title} title={block.title}>
+                <table className="w-full text-sm">
+                  <thead className="text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th className="py-1">Grupo</th>
+                      <th>N apr.</th>
+                      <th>Exp. apr.</th>
+                      <th>Exp. rej.</th>
+                    </tr>
+                  </thead>
+                  <tbody className="num">
+                    {block.groups.map((g) => {
+                      const a = computeGroupStats(g.rows.filter(isApproved));
+                      const b = computeGroupStats(g.rows.filter((r) => !isApproved(r)));
+                      if (a.n === 0 && b.n === 0) return null;
+                      return (
+                        <tr key={g.key} className="border-t border-border">
+                          <td className="py-1 pr-2 font-sans">{g.key}</td>
+                          <td>{a.closed}</td>
+                          <td className={a.expectancy !== null && a.expectancy > 0 ? "text-success" : "text-destructive"}>
+                            {fmt(a.expectancy)}
+                          </td>
+                          <td className="text-muted-foreground">{fmt(b.expectancy)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </Panel>
+            ))}
+          </div>
+
+          <Panel title="Auditoria das decisões históricas">
+            <p className="mb-3 text-xs text-muted-foreground">
+              Clique numa oportunidade para ver o que o Engine enxergava naquele instante — e conferir que ele não viu o futuro.
+            </p>
+            <div className="max-h-80 overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-background text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-1">Data</th>
+                    <th>Ativo</th>
+                    <th>TF</th>
+                    <th>Decisão</th>
+                    <th>Score</th>
+                    <th>R</th>
+                  </tr>
+                </thead>
+                <tbody className="num">
+                  {report.primaries.slice(0, 200).map((r) => (
+                    <tr
+                      key={(r as Row).id}
+                      onClick={() => setAuditId((r as Row).id)}
+                      className="cursor-pointer border-t border-border hover:bg-secondary/50"
+                    >
+                      <td className="py-1">{new Date((r as Row).generated_at).toLocaleString("pt-BR")}</td>
+                      <td>{(r as Row).assets?.symbol ?? "—"}</td>
+                      <td>{r.timeframe}</td>
+                      <td className={isApproved(r) ? "text-success" : "text-muted-foreground"}>{r.decision_status}</td>
+                      <td>{fmt(Number(r.opportunity_score), 0)}</td>
+                      <td>{fmt(Number(r.result_r))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {auditRow && (
+              <div className="mt-4 rounded-md border border-border p-3 text-xs">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="font-medium">
+                    {auditRow.assets?.symbol} {auditRow.timeframe} — {new Date(auditRow.generated_at).toLocaleString("pt-BR")}
+                  </span>
+                  <Button size="sm" variant="outline" onClick={() => setAuditId(null)}>
+                    Fechar
+                  </Button>
+                </div>
+                <div className="grid gap-2 md:grid-cols-3">
+                  <Stat label="Entrada" value={fmt(Number(auditRow.entry_price))} />
+                  <Stat label="Stop" value={fmt(Number(auditRow.stop_price))} />
+                  <Stat label="Alvo" value={fmt(Number(auditRow.target_price))} />
+                  <Stat label="Saída" value={fmt(Number(auditRow.exit_price))} />
+                  <Stat label="Primeiro toque" value={auditRow.first_hit ?? "—"} />
+                  <Stat label="Resultado" value={`${fmt(Number(auditRow.result_r))}R`} />
+                </div>
+                <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-all text-[11px] text-muted-foreground">
+                  {JSON.stringify(auditRow.details, null, 2)}
+                </pre>
+              </div>
+            )}
+          </Panel>
+        </>
+      )}
+    </AppShell>
+  );
+}
