@@ -388,9 +388,26 @@ function BacktestPage() {
               { title: "Por Protection Score", groups: bucketBy(report.primaries, (r) => r.protection_score) },
               {
                 title: "Dentro versus fora da amostra",
-                groups: groupByKey(report.primaries, (r) =>
-                  (r.details as { out_of_sample?: boolean } | null)?.out_of_sample ? "FORA DA AMOSTRA" : "DESENVOLVIMENTO",
-                ),
+                always: true,
+                note: activeRun?.oos_start
+                  ? `Corte em ${new Date(activeRun.oos_start).toLocaleDateString("pt-BR")}: antes disso é DESENVOLVIMENTO, depois é FORA DA AMOSTRA. Uma linha zerada significa que o período não produziu oportunidades concluídas daquele tipo — normalmente porque o timeframe só tem histórico recente, ou porque o motor ainda não tinha estatística suficiente para aprovar naquela época. Cobertura por timeframe: ${groupByKey(
+                      report.primaries,
+                      (r) => r.timeframe,
+                    )
+                      .map((g) => {
+                        const oos = g.rows.filter((r) => (r.details as { out_of_sample?: boolean } | null)?.out_of_sample).length;
+                        return `${g.key} ${g.rows.length - oos} desenv. / ${oos} fora`;
+                      })
+                      .join(" · ")}.`
+                  : "Esta execução não reservou período fora da amostra.",
+                groups: ["DESENVOLVIMENTO", "FORA DA AMOSTRA"].map((key) => ({
+                  key,
+                  rows: report.primaries.filter(
+                    (r) =>
+                      ((r.details as { out_of_sample?: boolean } | null)?.out_of_sample ? "FORA DA AMOSTRA" : "DESENVOLVIMENTO") ===
+                      key,
+                  ),
+                })),
               },
             ].map((block) => (
               <Panel key={block.title} title={block.title}>
@@ -407,7 +424,7 @@ function BacktestPage() {
                     {block.groups.map((g) => {
                       const a = computeGroupStats(g.rows.filter(isApproved));
                       const b = computeGroupStats(g.rows.filter(isRejected));
-                      if (a.n === 0 && b.n === 0) return null;
+                      if (a.n === 0 && b.n === 0 && !("always" in block && block.always)) return null;
                       return (
                         <tr key={g.key} className="border-t border-border">
                           <td className="py-1 pr-2 font-sans">{g.key}</td>
@@ -421,8 +438,10 @@ function BacktestPage() {
                     })}
                   </tbody>
                 </table>
+                {"note" in block && block.note && <p className="mt-2 text-xs text-muted-foreground">{block.note}</p>}
               </Panel>
             ))}
+
           </div>
 
           <Panel title="Auditoria das decisões históricas">
