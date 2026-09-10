@@ -16,6 +16,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAgoraRouteImport } from './routes/_authenticated/agora'
 import { Route as AuthenticatedAtivosRouteImport } from './routes/_authenticated/ativos'
 import { Route as AuthenticatedAuditoriaRouteImport } from './routes/_authenticated/auditoria'
+import { Route as AuthenticatedBacktestRouteImport } from './routes/_authenticated/backtest'
 import { Route as AuthenticatedDadosRouteImport } from './routes/_authenticated/dados'
 import { Route as AuthenticatedFiltroRouteImport } from './routes/_authenticated/filtro'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
@@ -61,6 +62,11 @@ const AuthenticatedAtivosRoute = AuthenticatedAtivosRouteImport.update({
 const AuthenticatedAuditoriaRoute = AuthenticatedAuditoriaRouteImport.update({
   id: '/auditoria',
   path: '/auditoria',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedBacktestRoute = AuthenticatedBacktestRouteImport.update({
+  id: '/backtest',
+  path: '/backtest',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedDadosRoute = AuthenticatedDadosRouteImport.update({
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/agora': typeof AuthenticatedAgoraRoute
   '/ativos': typeof AuthenticatedAtivosRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
+  '/backtest': typeof AuthenticatedBacktestRoute
   '/dados': typeof AuthenticatedDadosRoute
   '/filtro': typeof AuthenticatedFiltroRoute
   '/painel': typeof AuthenticatedPainelRoute
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/agora': typeof AuthenticatedAgoraRoute
   '/ativos': typeof AuthenticatedAtivosRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
+  '/backtest': typeof AuthenticatedBacktestRoute
   '/dados': typeof AuthenticatedDadosRoute
   '/filtro': typeof AuthenticatedFiltroRoute
   '/painel': typeof AuthenticatedPainelRoute
@@ -178,6 +186,7 @@ export interface FileRoutesById {
   '/_authenticated/agora': typeof AuthenticatedAgoraRoute
   '/_authenticated/ativos': typeof AuthenticatedAtivosRoute
   '/_authenticated/auditoria': typeof AuthenticatedAuditoriaRoute
+  '/_authenticated/backtest': typeof AuthenticatedBacktestRoute
   '/_authenticated/dados': typeof AuthenticatedDadosRoute
   '/_authenticated/filtro': typeof AuthenticatedFiltroRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
@@ -200,6 +209,7 @@ export interface FileRouteTypes {
     | '/agora'
     | '/ativos'
     | '/auditoria'
+    | '/backtest'
     | '/dados'
     | '/filtro'
     | '/painel'
@@ -220,6 +230,7 @@ export interface FileRouteTypes {
     | '/agora'
     | '/ativos'
     | '/auditoria'
+    | '/backtest'
     | '/dados'
     | '/filtro'
     | '/painel'
@@ -241,6 +252,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agora'
     | '/_authenticated/ativos'
     | '/_authenticated/auditoria'
+    | '/_authenticated/backtest'
     | '/_authenticated/dados'
     | '/_authenticated/filtro'
     | '/_authenticated/painel'
@@ -314,6 +326,13 @@ declare module '@tanstack/react-router' {
       path: '/auditoria'
       fullPath: '/auditoria'
       preLoaderRoute: typeof AuthenticatedAuditoriaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/backtest': {
+      id: '/_authenticated/backtest'
+      path: '/backtest'
+      fullPath: '/backtest'
+      preLoaderRoute: typeof AuthenticatedBacktestRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dados': {
@@ -408,6 +427,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgoraRoute: typeof AuthenticatedAgoraRoute
   AuthenticatedAtivosRoute: typeof AuthenticatedAtivosRoute
   AuthenticatedAuditoriaRoute: typeof AuthenticatedAuditoriaRoute
+  AuthenticatedBacktestRoute: typeof AuthenticatedBacktestRoute
   AuthenticatedDadosRoute: typeof AuthenticatedDadosRoute
   AuthenticatedFiltroRoute: typeof AuthenticatedFiltroRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
@@ -423,6 +443,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgoraRoute: AuthenticatedAgoraRoute,
   AuthenticatedAtivosRoute: AuthenticatedAtivosRoute,
   AuthenticatedAuditoriaRoute: AuthenticatedAuditoriaRoute,
+  AuthenticatedBacktestRoute: AuthenticatedBacktestRoute,
   AuthenticatedDadosRoute: AuthenticatedDadosRoute,
   AuthenticatedFiltroRoute: AuthenticatedFiltroRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,

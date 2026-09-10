@@ -25,6 +25,7 @@ async function load() {
     supabase
       .from("candidate_outcomes")
       .select("details, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_cohort, episode_id, episode_role, episode_seq")
+      .is("backtest_run_id", null)
       .limit(5000),
     supabase
       .from("engine_versions")

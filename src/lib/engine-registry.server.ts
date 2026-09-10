@@ -37,3 +37,17 @@ export async function freezeEngineVersion(
     notes: notes ?? "Configuração congelada para Forward Validation.",
   });
 }
+
+/**
+ * Configuração CONGELADA da versão informada. O backtest lê daqui (e nunca de
+ * `system_settings`) para testar o motor exatamente como ele foi congelado,
+ * mesmo que parâmetros atuais tenham sido alterados depois.
+ */
+export async function loadFrozenEngineConfig(version: string): Promise<Record<string, unknown> | null> {
+  const { data } = await supabaseAdmin
+    .from("engine_versions")
+    .select("config")
+    .eq("version", version)
+    .maybeSingle();
+  return (data?.config as Record<string, unknown> | undefined) ?? null;
+}

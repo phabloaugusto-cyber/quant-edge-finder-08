@@ -14,6 +14,7 @@ const NAV = [
   { to: "/auditoria", label: "Auditoria" },
   { to: "/filtro", label: "Filtro" },
   { to: "/validacao", label: "Validação" },
+  { to: "/backtest", label: "Teste Histórico" },
   { to: "/performance", label: "Performance" },
   { to: "/saude", label: "System Health" },
   { to: "/admin", label: "Administração" },

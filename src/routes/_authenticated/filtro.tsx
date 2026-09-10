@@ -52,6 +52,7 @@ async function load() {
     .select(
       "details, id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_size, engine_version, analysis_mode, generated_at, sample_cohort, episode_id, episode_role, episode_seq, signal_candle_at, decision_created_at, observation_started_at",
     )
+    .is("backtest_run_id", null)
     .order("generated_at", { ascending: false })
     .limit(5000);
   return (data ?? []) as unknown as (OutcomeRow & {

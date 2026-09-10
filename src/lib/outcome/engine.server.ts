@@ -231,6 +231,7 @@ async function backfillFreshness(): Promise<number> {
   const { data: rows } = await supabaseAdmin
     .from("candidate_outcomes")
     .select("id, timeframe, generated_at, decision_created_at, signal_id, rejected_candidate_id, details")
+    .is("backtest_run_id", null)
     .limit(5000);
 
   let filled = 0;
@@ -274,6 +275,7 @@ async function assignEpisodes(): Promise<{ assigned: number; created: number }> 
       "id, asset_id, timeframe, direction, setup_id, is_shadow, engine_version, generated_at, decision_created_at",
     )
     .is("episode_id", null)
+    .is("backtest_run_id", null)
     .limit(5000);
 
   if (!pendingRows?.length) return { assigned: 0, created: 0 };
@@ -551,6 +553,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
       "id, asset_id, timeframe, direction, generated_at, observation_started_at, decision_created_at, entry_price, stop_price, target_price, risk_per_unit, max_bars, details",
     )
     .eq("status", "tracking")
+    .is("backtest_run_id", null)
     .order("generated_at", { ascending: true })
     .limit(2000);
 
