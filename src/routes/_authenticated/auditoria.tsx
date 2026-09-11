@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
@@ -12,6 +13,14 @@ import { confidenceTone, protectionTone, verdictTone, REJECTION_STAGE_LABELS } f
 import { useAuth } from "@/hooks/useAuth";
 import { runAnalysisNow } from "@/lib/analysis.functions";
 import { runOutcomesNow } from "@/lib/validation.functions";
+import {
+  auditCandidates,
+  auditConclusion,
+  downloadAuditPdf,
+  frequentReasons,
+  insufficientCount,
+  type AuditRunReport,
+} from "@/lib/audit-report";
 
 export const Route = createFileRoute("/_authenticated/auditoria")({
   head: () => ({
@@ -106,6 +115,24 @@ function Auditoria() {
   const [runningOutcomes, setRunningOutcomes] = useState(false);
   const [symbol, setSymbol] = useState("PETR4");
   const [timeframe, setTimeframe] = useState<(typeof TIMEFRAMES)[number]>("1d");
+  const [reportRunId, setReportRunId] = useState<string | null>(null);
+  const [generatingPdf, setGeneratingPdf] = useState(false);
+
+  const { data: analysisRuns } = useQuery({
+    queryKey: ["audit-runs"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("analysis_runs")
+        .select("id, started_at, finished_at, engine_version, status, combinations_analyzed, technical_signals, valid_setups, statistical_edge, regime_compatible, risk_accepted, high_confidence, approved, details")
+        .order("started_at", { ascending: false })
+        .limit(20);
+      return (data ?? []) as AuditRunReport[];
+    },
+  });
+
+  const reportRun = analysisRuns?.find((run) => run.id === reportRunId) ?? analysisRuns?.[0] ?? null;
+  const reportCandidates = reportRun ? auditCandidates(reportRun) : [];
+  const reportReasons = useMemo(() => frequentReasons(reportCandidates), [reportCandidates]);
 
   const { data: assets } = useQuery({
     queryKey: ["audit-assets"],
@@ -173,6 +200,7 @@ function Auditoria() {
     setRunning(true);
     try {
       const r = await runAnalysis({ data: {} });
+      setReportRunId(r.runId);
       toast.success(`Análise ${r.engineVersion} concluída`, {
         description: `${r.indicatorsComputed} indicadores gravados · ${r.funnel['approved']} aprovado(s) de ${r.funnel['combinations_analyzed']} combinações`,
       });
@@ -181,6 +209,19 @@ function Auditoria() {
       toast.error(e instanceof Error ? e.message : "Falha ao executar a análise");
     } finally {
       setRunning(false);
+    }
+  }
+
+  async function handlePdf() {
+    if (!reportRun) return;
+    setGeneratingPdf(true);
+    try {
+      await downloadAuditPdf(reportRun);
+      toast.success("Relatório em PDF gerado");
+    } catch {
+      toast.error("Não foi possível gerar o PDF.");
+    } finally {
+      setGeneratingPdf(false);
     }
   }
 
@@ -227,6 +268,80 @@ function Auditoria() {
         title="Analytics Audit"
         subtitle="Auditoria manual do raciocínio do motor. Tudo abaixo vem dos candles reais armazenados — quando falta histórico, o campo mostra DADOS INSUFICIENTES em vez de um valor inventado."
       />
+
+      {reportRun && (
+        <Panel
+          title="Relatório simples da última análise"
+          action={
+            <Button size="sm" variant="outline" onClick={handlePdf} disabled={generatingPdf}>
+              <Download className="size-4" />
+              {generatingPdf ? "Gerando..." : "Gerar PDF"}
+            </Button>
+          }
+          className="mb-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+            <div>
+              <p className={`text-base font-semibold ${reportRun.approved > 0 ? "text-success" : "text-warning"}`}>
+                {auditConclusion(reportRun)}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {fmtDateTime(reportRun.finished_at ?? reportRun.started_at)} · Engine {reportRun.engine_version}
+              </p>
+            </div>
+            {(analysisRuns?.length ?? 0) > 1 && (
+              <select
+                value={reportRun.id}
+                onChange={(event) => setReportRunId(event.target.value)}
+                aria-label="Escolher análise anterior"
+                className="rounded-md border border-border bg-card px-3 py-1.5 text-xs"
+              >
+                {analysisRuns?.map((run) => (
+                  <option key={run.id} value={run.id}>
+                    {new Date(run.started_at).toLocaleString("pt-BR")}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <ReportMetric label="Combinações examinadas" value={reportRun.combinations_analyzed} />
+            <ReportMetric label="Sinais técnicos" value={reportRun.technical_signals} />
+            <ReportMetric label="Setups válidos" value={reportRun.valid_setups} />
+            <ReportMetric label="Aprovados" value={reportRun.approved} />
+          </div>
+
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+              <h3 className="text-sm font-medium">Em palavras simples</h3>
+              <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
+                <li>{reportRun.statistical_edge} passaram pelo teste de histórico estatístico.</li>
+                <li>{reportRun.regime_compatible} estavam em um cenário de mercado compatível.</li>
+                <li>{reportRun.risk_accepted} passaram pela análise de risco.</li>
+                <li>{insufficientCount(reportRun)} combinações não tinham dados suficientes.</li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-sm font-medium">Principais motivos de bloqueio ou ressalva</h3>
+              {reportReasons.length === 0 ? (
+                <p className="mt-2 text-sm text-muted-foreground">Nenhum motivo foi registrado nesta rodada.</p>
+              ) : (
+                <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
+                  {reportReasons.map((item) => (
+                    <li key={item.reason}>
+                      <span className="num text-foreground">{item.count}×</span> {item.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+          <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
+            Este relatório explica a decisão do motor nesta rodada. Não mede lucro futuro e não é recomendação de investimento.
+          </p>
+        </Panel>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <select
@@ -498,6 +613,15 @@ function KV({ k, v }: { k: string; v: string }) {
     <div className="flex justify-between gap-3">
       <span className="text-muted-foreground">{k}</span>
       <span className="num">{v}</span>
+    </div>
+  );
+}
+
+function ReportMetric({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="border-l-2 border-primary pl-3">
+      <div className="label-caps">{label}</div>
+      <div className="num mt-1 text-xl font-semibold">{value}</div>
     </div>
   );
 }
