@@ -170,9 +170,13 @@ function BacktestPage() {
           qualityMode,
           oosStart: reserveOos ? monthsAgo(3) : null,
       };
-      const runIds = comparison
-        ? Object.values(await createComparison({ data: input })).filter((value): value is string => typeof value === "string" && value !== "1.0" && value !== "1.1").slice(1)
-        : [(await createRun({ data: input })).runId];
+      let runIds: string[];
+      if (comparison) {
+        const pair = await createComparison({ data: input });
+        runIds = [pair.baselineRunId, pair.experimentalRunId];
+      } else {
+        runIds = [(await createRun({ data: input })).runId];
+      }
       setSelectedRun(runIds[0] ?? null);
       for (const [runIndex, runId] of runIds.entries()) {
         for (let i = 0; i < 200; i++) {
@@ -388,7 +392,7 @@ function BacktestPage() {
               <p className="mt-3 text-xs text-warning">Comparação exploratória, não otimizada. Resultado bruto e sem custos.</p>
             </Panel>
           )}
-          <Panel title="3. O Engine 1.0 apresentou vantagem histórica?">
+          <Panel title={`3. O Engine ${activeRun.engine_version} apresentou vantagem histórica?`}>
             <p className={`text-lg font-semibold ${report.headline.tone}`}>{report.headline.text}</p>
             <p className="mt-1 text-sm text-muted-foreground">{report.headline.detail}</p>
             <p className="mt-3 text-xs text-warning">RESULTADO BRUTO — SEM CUSTOS DE EXECUÇÃO (corretagem, spread e slippage não incluídos).</p>
