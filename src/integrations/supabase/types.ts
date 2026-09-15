@@ -371,6 +371,8 @@ export type Database = {
         Row: {
           cells_done: number
           cells_total: number
+          comparison_id: string | null
+          comparison_role: string | null
           created_at: string
           created_by: string | null
           engine_version: string
@@ -393,6 +395,8 @@ export type Database = {
         Insert: {
           cells_done?: number
           cells_total?: number
+          comparison_id?: string | null
+          comparison_role?: string | null
           created_at?: string
           created_by?: string | null
           engine_version: string
@@ -415,6 +419,8 @@ export type Database = {
         Update: {
           cells_done?: number
           cells_total?: number
+          comparison_id?: string | null
+          comparison_role?: string | null
           created_at?: string
           created_by?: string | null
           engine_version?: string

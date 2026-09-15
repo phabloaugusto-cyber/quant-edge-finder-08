@@ -26,6 +26,10 @@ import { classifyRegime, timeframeBias, type TimeframeBias } from "@/lib/analysi
 import { detectSetups, type Direction, type SetupStats } from "@/lib/analysis/setups";
 import { ENGINE_VERSION } from "@/lib/analysis/scoring";
 import { decideCandidate, type DecisionConfig } from "@/lib/analysis/decision-core";
+import {
+  decideCandidate as decideCandidate11,
+  type DecisionConfig as DecisionConfig11,
+} from "@/lib/analysis/engine-1.1/decision-core";
 import { evaluateOutcome } from "@/lib/outcome/engine.server";
 import { computeDecisionFreshness } from "@/lib/analysis/freshness";
 import { loadFrozenEngineConfig } from "@/lib/engine-registry.server";
@@ -356,7 +360,7 @@ async function summarize(runId: string) {
 
 async function replayCell(run: RunRow, symbol: string, timeframe: string): Promise<{ decisions: number; skippedQuality: number }> {
   const frozen = await loadFrozenEngineConfig(run.engine_version);
-  const cfg: DecisionConfig = {
+  const cfg: DecisionConfig | DecisionConfig11 = {
     weights: (frozen?.['score_weights'] as Record<string, number>) ?? {},
     protectionWeights: (frozen?.['protection_weights'] as Record<string, number>) ?? {},
     protectionThresholds: (frozen?.['protection_thresholds'] as DecisionConfig["protectionThresholds"]) ?? {
@@ -378,7 +382,7 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
 
   const { data: asset } = await supabaseAdmin.from("assets").select("id, symbol").eq("symbol", symbol).maybeSingle();
   if (!asset) throw new Error(`Ativo ${symbol} não encontrado.`);
-  const { data: setupRows } = await supabaseAdmin.from("setups").select("id, code, allowed_regimes, is_active");
+  const { data: setupRows } = await supabaseAdmin.from("setups").select("id, code, timeframes, allowed_regimes, is_active");
   const setupsByCode = new Map((setupRows ?? []).map((s) => [s.code, s]));
   const activeSetupCodes = (setupRows ?? []).filter((s) => s.is_active).map((s) => s.code);
 
@@ -460,13 +464,13 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
       continue;
     }
 
-    const decision = decideCandidate({
+    const commonDecisionInput = {
       snap,
       prev: snaps[i - 1] ?? null,
       regime,
       activeSetupCodes,
-      allowedRegimes: (code) => ((setupsByCode.get(code)?.allowed_regimes ?? []) as string[]),
-      setupStats: (code, dir) => {
+      allowedRegimes: (code: string) => ((setupsByCode.get(code)?.allowed_regimes ?? []) as string[]),
+      setupStats: (code: string, dir: Direction) => {
         const b = acc.get(`${code}|${dir}`);
         return b ? statsFrom(`${code}|${dir}`, b, histOpts) : null;
       },
@@ -480,7 +484,15 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
       upcomingEvents: [],
       hasEventCalendar: false,
       config: cfg,
-    });
+    };
+    const decision = run.engine_version === "1.1"
+      ? decideCandidate11({
+          ...commonDecisionInput,
+          timeframe,
+          allowedTimeframes: (code) => ((setupsByCode.get(code)?.timeframes ?? []) as string[]),
+          config: cfg as DecisionConfig11,
+        })
+      : decideCandidate({ ...commonDecisionInput, config: cfg as DecisionConfig });
     if (!decision) continue;
 
     const isShadow = decision.verdict === "REJEITADO" || decision.verdict === "DADOS INSUFICIENTES";
@@ -587,6 +599,7 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
         risk_reward: decision.riskReward,
         liquidity_score: decision.liquidityScore,
         setup_history: decision.stats,
+        methodology: "methodology" in decision ? decision.methodology : { engine: "1.0 frozen" },
         indicators_snapshot: {
           ...snap,
           regime: { regime: regime.regime, confidence: regime.confidence, evidence: regime.evidence },
