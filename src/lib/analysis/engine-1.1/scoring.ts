@@ -40,7 +40,11 @@ export function computeProtectionScore11(input: {
 }): { protection: ProtectionResult; barrierContext: BarrierContext } {
   const base = computeProtectionScore(input);
   const barrierFactor = base.adverse.find((factor) => factor.key === "proximity_resistance");
-  const adverse = base.adverse.filter((factor) => factor.key !== "proximity_resistance");
+  const adverse = base.adverse.filter(
+    (factor) =>
+      factor.key !== "proximity_resistance" &&
+      !(factor.key === "setup_history" && (input.setupStats?.trades ?? 0) < 10),
+  );
   const penaltyWithoutBarrier = adverse.reduce((total, factor) => total + factor.penalty, 0);
   const barrier = input.direction === "long" ? input.snap.high20 : input.snap.low20;
   const distanceAtr =
@@ -58,6 +62,9 @@ export function computeProtectionScore11(input: {
         barrierFactor
           ? "Barreira próxima registrada em contexto; penalização genérica não aplicada no Engine 1.1."
           : "Contexto de suporte/resistência preservado sem regra genérica adicional no Engine 1.1.",
+        input.setupStats && input.setupStats.trades < 10 && (input.setupStats.expectancyR ?? 0) < 0
+          ? "Histórico negativo com amostra insuficiente registrado, sem penalização de evidência negativa."
+          : "Histórico do setup avaliado pelo limiar congelado de 10 ocorrências.",
       ],
     },
     barrierContext: {
