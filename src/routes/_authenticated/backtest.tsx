@@ -14,7 +14,12 @@ import {
   primaryOnly,
   type OutcomeRow,
 } from "@/lib/validation";
-import { createBacktestRunFn, estimateBacktestFn, stepBacktestFn } from "@/lib/backtest.functions";
+import {
+  createBacktestRunFn,
+  createComparisonRunFn,
+  estimateBacktestFn,
+  stepBacktestFn,
+} from "@/lib/backtest.functions";
 
 export const Route = createFileRoute("/_authenticated/backtest")({
   head: () => ({
@@ -71,6 +76,7 @@ function BacktestPage() {
   const qc = useQueryClient();
   const estimate = useServerFn(estimateBacktestFn);
   const createRun = useServerFn(createBacktestRunFn);
+  const createComparison = useServerFn(createComparisonRunFn);
   const step = useServerFn(stepBacktestFn);
 
   const [preset, setPreset] = useState<string>("12m");
@@ -82,6 +88,7 @@ function BacktestPage() {
   const [progress, setProgress] = useState<string>("");
   const [selectedRun, setSelectedRun] = useState<string | null>(null);
   const [auditId, setAuditId] = useState<string | null>(null);
+  const [comparison, setComparison] = useState(false);
 
   const { data: assets } = useQuery({
     queryKey: ["bt-assets"],
@@ -107,7 +114,7 @@ function BacktestPage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("backtest_runs")
-        .select("id, label, status, stage, cells_done, cells_total, period_start, period_end, oos_start, quality_mode, totals, error, created_at")
+        .select("id, label, engine_version, comparison_id, comparison_role, status, stage, cells_done, cells_total, period_start, period_end, oos_start, quality_mode, totals, error, created_at")
         .order("created_at", { ascending: false })
         .limit(20);
       return data ?? [];
@@ -116,6 +123,9 @@ function BacktestPage() {
 
   const activeRunId = selectedRun ?? runs?.[0]?.id ?? null;
   const activeRun = runs?.find((r) => r.id === activeRunId) ?? null;
+  const comparisonPeer = activeRun?.comparison_id
+    ? runs?.find((r) => r.comparison_id === activeRun.comparison_id && r.id !== activeRun.id) ?? null
+    : null;
 
   const { data: rows } = useQuery({
     queryKey: ["bt-rows", activeRunId],
@@ -133,13 +143,25 @@ function BacktestPage() {
     },
   });
 
+  const { data: peerRows } = useQuery({
+    queryKey: ["bt-peer-rows", comparisonPeer?.id],
+    enabled: !!comparisonPeer?.id && comparisonPeer.status === "done",
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("candidate_outcomes")
+        .select("decision_status, is_shadow, status, result_r, mfe_r, mae_r, episode_role, timeframe, regime, confidence_grade, opportunity_score, protection_score, details")
+        .eq("backtest_run_id", comparisonPeer!.id)
+        .limit(20000);
+      return (data ?? []) as unknown as OutcomeRow[];
+    },
+  });
+
   const start = useMutation({
     mutationFn: async () => {
       setRunning(true);
       setProgress("Carregando candles");
       const label = `${PRESETS.find((p) => p.key === preset)?.label ?? preset} · ${timeframes.join("/")}`;
-      const { runId } = await createRun({
-        data: {
+      const input = {
           label,
           symbols: chosenSymbols,
           timeframes,
@@ -147,14 +169,18 @@ function BacktestPage() {
           periodEnd,
           qualityMode,
           oosStart: reserveOos ? monthsAgo(3) : null,
-        },
-      });
-      setSelectedRun(runId);
-      for (let i = 0; i < 200; i++) {
-        const res = await step({ data: { runId } });
-        setProgress(res.stage);
-        await qc.invalidateQueries({ queryKey: ["bt-runs"] });
-        if (res.finished) break;
+      };
+      const runIds = comparison
+        ? Object.values(await createComparison({ data: input })).filter((value): value is string => typeof value === "string" && value !== "1.0" && value !== "1.1").slice(1)
+        : [(await createRun({ data: input })).runId];
+      setSelectedRun(runIds[0] ?? null);
+      for (const [runIndex, runId] of runIds.entries()) {
+        for (let i = 0; i < 200; i++) {
+          const res = await step({ data: { runId } });
+          setProgress(comparison ? `Engine ${runIndex === 0 ? "1.0" : "1.1"}: ${res.stage}` : res.stage);
+          await qc.invalidateQueries({ queryKey: ["bt-runs"] });
+          if (res.finished) break;
+        }
       }
       setRunning(false);
       await qc.invalidateQueries({ queryKey: ["bt-runs"] });
@@ -212,12 +238,19 @@ function BacktestPage() {
   }, [rows]);
 
   const auditRow = (rows ?? []).find((r) => r.id === auditId) ?? null;
+  const peerReport = useMemo(() => {
+    const primaries = primaryOnly(peerRows ?? []);
+    return {
+      approved: computeGroupStats(primaries.filter(isApproved)),
+      rejected: computeGroupStats(primaries.filter(isRejected)),
+    };
+  }, [peerRows]);
 
   return (
     <AppShell>
       <PageHeader
         title="Teste Histórico (Backtest)"
-        subtitle="Replay do Engine 1.0 congelado sobre o passado. O motor decide vendo apenas o que existia naquele instante; o desfecho é medido só com os candles seguintes."
+        subtitle="Replay causal do Engine 1.0 congelado, com opção de comparação pareada ao Engine 1.1 experimental."
       />
 
       <Panel title="1. Escolher o teste">
@@ -275,6 +308,9 @@ function BacktestPage() {
             <Button size="sm" variant={reserveOos ? "default" : "outline"} onClick={() => setReserveOos((v) => !v)}>
               {reserveOos ? "Reservando os últimos 3 meses como fora da amostra" : "Sem separação fora da amostra"}
             </Button>
+            <Button size="sm" variant={comparison ? "default" : "outline"} onClick={() => setComparison((value) => !value)}>
+              {comparison ? "Comparar Engine 1.0 × 1.1" : "Somente Engine 1.0"}
+            </Button>
           </div>
 
           {plan && (
@@ -287,13 +323,14 @@ function BacktestPage() {
 
           <div className="flex items-center gap-3">
             <Button disabled={running || !timeframes.length} onClick={() => start.mutate()}>
-              {running ? "Executando…" : "Executar Backtest"}
+              {running ? "Executando…" : comparison ? "Executar comparação" : "Executar Backtest"}
             </Button>
             {running && <span className="text-xs text-muted-foreground">{progress}</span>}
           </div>
           <p className="text-xs text-muted-foreground">
             O teste histórico é uma coorte separada: nada aqui entra na Validação prospectiva, no Placar de Prontidão nem no
-            Painel. Nenhuma regra, peso ou limiar do Engine 1.0 é alterado.
+            Painel. Nenhuma regra, peso ou limiar do Engine 1.0 é alterado. O Engine 1.1 é experimental e não participa da
+            Validação prospectiva.
           </p>
         </div>
       </Panel>
@@ -310,6 +347,7 @@ function BacktestPage() {
               }`}
             >
               <span className="font-medium">{r.label}</span>
+              <span className="num text-xs text-muted-foreground">Engine {r.engine_version}</span>
               <span className="num text-xs text-muted-foreground">
                 {new Date(r.period_start).toLocaleDateString("pt-BR")} → {new Date(r.period_end).toLocaleDateString("pt-BR")}
               </span>
@@ -325,6 +363,31 @@ function BacktestPage() {
 
       {activeRun?.status === "done" && (
         <>
+          {comparisonPeer?.status === "done" && peerRows && (
+            <Panel title="Comparação pareada — mesma oportunidade e mesmo período">
+              <p className="mb-3 text-xs text-muted-foreground">
+                Engine {activeRun.engine_version} versus Engine {comparisonPeer.engine_version}. Ambos usam os mesmos candles,
+                aquecimento, resultados futuros e corte fora da amostra.
+              </p>
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr><th className="py-1">Métrica</th><th>Engine {activeRun.engine_version}</th><th>Engine {comparisonPeer.engine_version}</th></tr>
+                </thead>
+                <tbody className="num">
+                  {[
+                    ["Aprovadas concluídas", report.ap.closed, peerReport.approved.closed],
+                    ["Expectancy aprovadas (R)", fmt(report.ap.expectancy), fmt(peerReport.approved.expectancy)],
+                    ["Win rate aprovadas", fmt(report.ap.winRate, 1, "%"), fmt(peerReport.approved.winRate, 1, "%")],
+                    ["Rejeitadas concluídas", report.rj.closed, peerReport.rejected.closed],
+                    ["Expectancy rejeitadas (R)", fmt(report.rj.expectancy), fmt(peerReport.rejected.expectancy)],
+                  ].map(([label, current, peer]) => (
+                    <tr key={String(label)} className="border-t border-border"><td className="py-1.5 pr-4 font-sans text-muted-foreground">{label}</td><td>{String(current)}</td><td>{String(peer)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-3 text-xs text-warning">Comparação exploratória, não otimizada. Resultado bruto e sem custos.</p>
+            </Panel>
+          )}
           <Panel title="3. O Engine 1.0 apresentou vantagem histórica?">
             <p className={`text-lg font-semibold ${report.headline.tone}`}>{report.headline.text}</p>
             <p className="mt-1 text-sm text-muted-foreground">{report.headline.detail}</p>

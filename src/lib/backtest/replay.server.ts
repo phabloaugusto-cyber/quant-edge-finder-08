@@ -469,8 +469,8 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
       prev: snaps[i - 1] ?? null,
       regime,
       activeSetupCodes,
-      allowedRegimes: (code) => ((setupsByCode.get(code)?.allowed_regimes ?? []) as string[]),
-      setupStats: (code, dir) => {
+      allowedRegimes: (code: string) => ((setupsByCode.get(code)?.allowed_regimes ?? []) as string[]),
+      setupStats: (code: string, dir: Direction) => {
         const b = acc.get(`${code}|${dir}`);
         return b ? statsFrom(`${code}|${dir}`, b, histOpts) : null;
       },
