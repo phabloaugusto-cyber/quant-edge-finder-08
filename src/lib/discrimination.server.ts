@@ -245,6 +245,7 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
     .eq("id", RUN_ID)
     .single();
   if (runError || !run || !run.oos_start) throw new Error("A execução histórica auditada não está disponível.");
+  const oosStart = run.oos_start;
 
   const rawRows = await paged<SourceRow>((from, to) => supabaseAdmin
     .from("candidate_outcomes")
@@ -302,7 +303,7 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
       ...row,
       symbol: assetMap.get(row.asset_id) ?? "Sem vínculo",
       setup: row.setup_id ? setupMap.get(row.setup_id) ?? "Sem vínculo" : "Sem setup",
-      split: new Date(row.generated_at).getTime() >= new Date(run.oos_start).getTime() ? "oos" : "development",
+      split: new Date(row.generated_at).getTime() >= new Date(oosStart).getTime() ? "oos" : "development",
       opportunityReturn,
       assetReturn,
       incrementalAsset: opportunityReturn !== null && assetReturn !== null ? opportunityReturn - assetReturn : null,
@@ -419,7 +420,7 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
 
   return {
     generatedAt: new Date().toISOString(),
-    run: { id: run.id, label: run.label, engineVersion: run.engine_version, periodStart: run.period_start, periodEnd: run.period_end, oosStart: run.oos_start },
+    run: { id: run.id, label: run.label, engineVersion: run.engine_version, periodStart: run.period_start, periodEnd: run.period_end, oosStart },
     sample: {
       rawSignals: rawRows.length,
       independent: rawRows.filter((row) => row.episode_role === "primary").length,
