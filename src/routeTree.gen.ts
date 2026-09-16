@@ -18,6 +18,7 @@ import { Route as AuthenticatedAtivosRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedAuditoriaRouteImport } from './routes/_authenticated/auditoria'
 import { Route as AuthenticatedBacktestRouteImport } from './routes/_authenticated/backtest'
 import { Route as AuthenticatedDadosRouteImport } from './routes/_authenticated/dados'
+import { Route as AuthenticatedDiscriminacaoRouteImport } from './routes/_authenticated/discriminacao'
 import { Route as AuthenticatedFiltroRouteImport } from './routes/_authenticated/filtro'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
@@ -74,6 +75,12 @@ const AuthenticatedDadosRoute = AuthenticatedDadosRouteImport.update({
   path: '/dados',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedDiscriminacaoRoute =
+  AuthenticatedDiscriminacaoRouteImport.update({
+    id: '/discriminacao',
+    path: '/discriminacao',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedFiltroRoute = AuthenticatedFiltroRouteImport.update({
   id: '/filtro',
   path: '/filtro',
@@ -144,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/backtest': typeof AuthenticatedBacktestRoute
   '/dados': typeof AuthenticatedDadosRoute
+  '/discriminacao': typeof AuthenticatedDiscriminacaoRoute
   '/filtro': typeof AuthenticatedFiltroRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
@@ -165,6 +173,7 @@ export interface FileRoutesByTo {
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/backtest': typeof AuthenticatedBacktestRoute
   '/dados': typeof AuthenticatedDadosRoute
+  '/discriminacao': typeof AuthenticatedDiscriminacaoRoute
   '/filtro': typeof AuthenticatedFiltroRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/performance': typeof AuthenticatedPerformanceRoute
@@ -188,6 +197,7 @@ export interface FileRoutesById {
   '/_authenticated/auditoria': typeof AuthenticatedAuditoriaRoute
   '/_authenticated/backtest': typeof AuthenticatedBacktestRoute
   '/_authenticated/dados': typeof AuthenticatedDadosRoute
+  '/_authenticated/discriminacao': typeof AuthenticatedDiscriminacaoRoute
   '/_authenticated/filtro': typeof AuthenticatedFiltroRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
@@ -211,6 +221,7 @@ export interface FileRouteTypes {
     | '/auditoria'
     | '/backtest'
     | '/dados'
+    | '/discriminacao'
     | '/filtro'
     | '/painel'
     | '/performance'
@@ -232,6 +243,7 @@ export interface FileRouteTypes {
     | '/auditoria'
     | '/backtest'
     | '/dados'
+    | '/discriminacao'
     | '/filtro'
     | '/painel'
     | '/performance'
@@ -254,6 +266,7 @@ export interface FileRouteTypes {
     | '/_authenticated/auditoria'
     | '/_authenticated/backtest'
     | '/_authenticated/dados'
+    | '/_authenticated/discriminacao'
     | '/_authenticated/filtro'
     | '/_authenticated/painel'
     | '/_authenticated/performance'
@@ -340,6 +353,13 @@ declare module '@tanstack/react-router' {
       path: '/dados'
       fullPath: '/dados'
       preLoaderRoute: typeof AuthenticatedDadosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/discriminacao': {
+      id: '/_authenticated/discriminacao'
+      path: '/discriminacao'
+      fullPath: '/discriminacao'
+      preLoaderRoute: typeof AuthenticatedDiscriminacaoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/filtro': {
@@ -429,6 +449,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAuditoriaRoute: typeof AuthenticatedAuditoriaRoute
   AuthenticatedBacktestRoute: typeof AuthenticatedBacktestRoute
   AuthenticatedDadosRoute: typeof AuthenticatedDadosRoute
+  AuthenticatedDiscriminacaoRoute: typeof AuthenticatedDiscriminacaoRoute
   AuthenticatedFiltroRoute: typeof AuthenticatedFiltroRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
@@ -445,6 +466,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAuditoriaRoute: AuthenticatedAuditoriaRoute,
   AuthenticatedBacktestRoute: AuthenticatedBacktestRoute,
   AuthenticatedDadosRoute: AuthenticatedDadosRoute,
+  AuthenticatedDiscriminacaoRoute: AuthenticatedDiscriminacaoRoute,
   AuthenticatedFiltroRoute: AuthenticatedFiltroRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
