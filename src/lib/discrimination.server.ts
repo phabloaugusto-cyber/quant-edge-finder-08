@@ -207,16 +207,23 @@ async function paged<T>(queryFactory: (from: number, to: number) => PromiseLike<
   return output;
 }
 
-async function candleSeries(assetId: string, timeframe: string, start: string, end: string) {
-  return paged<CandlePoint>((from, to) => supabaseAdmin
+async function candleSeries(assetId: string, timeframe: string, timestamps: string[]) {
+  const unique = [...new Set(timestamps)];
+  const chunks: string[][] = [];
+  for (let index = 0; index < unique.length; index += 200) chunks.push(unique.slice(index, index + 200));
+  const responses = await Promise.all(chunks.map((chunk) => supabaseAdmin
     .from("candles")
     .select("ts, close")
     .eq("asset_id", assetId)
     .eq("timeframe", timeframe as "15m" | "1h" | "1d")
-    .gte("ts", start)
-    .lte("ts", end)
-    .order("ts", { ascending: true })
-    .range(from, to));
+    .in("ts", chunk)
+    .order("ts", { ascending: true })));
+  const points: CandlePoint[] = [];
+  for (const response of responses) {
+    if (response.error) throw new Error(response.error.message);
+    points.push(...(response.data ?? []));
+  }
+  return points.sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime());
 }
 
 function closeAt(points: CandlePoint[], iso: string | null) {
@@ -265,19 +272,25 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
   const setupMap = new Map((setups ?? []).map((setup) => [setup.id, setup.code]));
   const bova = (assets ?? []).find((asset) => asset.symbol === "BOVA11") ?? null;
   const ibov = (assets ?? []).find((asset) => asset.symbol === "IBOV") ?? null;
-  const firstSignal = primaryClosed[0]?.generated_at ?? run.period_start;
-  const lastExit = primaryClosed.reduce((latest, row) => row.exit_ts && row.exit_ts > latest ? row.exit_ts : latest, run.period_end);
   const series = new Map<string, CandlePoint[]>();
   const combinations = [...new Set(primaryClosed.map((row) => `${row.asset_id}|${row.timeframe}`))];
   await Promise.all(combinations.map(async (key) => {
     const [assetId, timeframe] = key.split("|");
     if (!assetId || !timeframe) return;
-    series.set(key, await candleSeries(assetId, timeframe, firstSignal, lastExit));
+    const relevant = primaryClosed
+      .filter((row) => row.asset_id === assetId && row.timeframe === timeframe)
+      .flatMap((row) => row.exit_ts ? [row.generated_at, row.exit_ts] : [row.generated_at]);
+    series.set(key, await candleSeries(assetId, timeframe, relevant));
   }));
   if (bova) {
     await Promise.all([...new Set(primaryClosed.map((row) => row.timeframe))].map(async (timeframe) => {
       const key = `${bova.id}|${timeframe}`;
-      if (!series.has(key)) series.set(key, await candleSeries(bova.id, timeframe, firstSignal, lastExit));
+      if (!series.has(key)) {
+        const relevant = primaryClosed
+          .filter((row) => row.timeframe === timeframe)
+          .flatMap((row) => row.exit_ts ? [row.generated_at, row.exit_ts] : [row.generated_at]);
+        series.set(key, await candleSeries(bova.id, timeframe, relevant));
+      }
     }));
   }
   let ibovAvailable = false;
