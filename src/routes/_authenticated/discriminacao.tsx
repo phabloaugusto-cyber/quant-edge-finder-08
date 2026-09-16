@@ -119,12 +119,20 @@ function DiscriminationPage() {
 
       <Panel title="9. Desenvolvimento × OOS" className="mb-4">
         <p className="text-sm text-muted-foreground">Desenvolvimento contém {report.sample.development} oportunidades anteriores a {new Date(report.run.oosStart).toLocaleDateString("pt-BR")}. OOS contém {report.sample.oos}. As duas colunas nunca são combinadas para classificar um padrão.</p>
+        <ul className="mt-3 space-y-2 text-sm text-muted-foreground">{report.criteria.map((item) => <li key={item}>{item}</li>)}</ul>
       </Panel>
 
-      <Panel title="10. Critérios objetivos" className="mb-4"><ul className="space-y-2 text-sm text-muted-foreground">{report.criteria.map((item) => <li key={item}>{item}</li>)}</ul></Panel>
-      <Panel title="11. Limitações" className="mb-4"><ul className="space-y-2 text-sm text-muted-foreground">{report.limitations.map((item) => <li key={item}>{item}</li>)}</ul></Panel>
+      <Panel title="10. Valor incremental vs próprio ativo" className="mb-4">
+        <p className="text-sm text-muted-foreground">A coluna “Inc. ativo” em cada tabela mostra retorno da oportunidade menos exposição passiva no mesmo ativo, direção, timeframe e janela. O intervalo de 95% mostra a incerteza da média.</p>
+      </Panel>
 
-      <Panel title="12. Conclusão metodológica">
+      <Panel title="11. Valor incremental vs BOVA11" className="mb-4">
+        <p className="text-sm text-muted-foreground">A coluna “Inc. BOVA11” usa o BOVA11 no mesmo timeframe e nos mesmos instantes. Há cobertura para {report.sample.bovaCoverage} de {report.sample.completed} oportunidades; casos sem candle correspondente permanecem indisponíveis.</p>
+      </Panel>
+
+      <Panel title="12. Limitações" className="mb-4"><ul className="space-y-2 text-sm text-muted-foreground">{report.limitations.map((item) => <li key={item}>{item}</li>)}</ul></Panel>
+
+      <Panel title="13. Conclusão metodológica">
         <div className="space-y-2 text-sm text-muted-foreground">
           <p>Associação com resultado bruto, isoladamente, não é evidência de seleção. O relatório exige comparação contra o próprio ativo e confirmação fora da amostra.</p>
           <p>{promising.length ? `Apresentaram evidência incremental replicada pelos critérios definidos: ${promising.map((item) => item.title).join(", ")}.` : "Nenhum fator ou interação apresentou evidência incremental robusta e replicada pelos critérios definidos."}</p>
