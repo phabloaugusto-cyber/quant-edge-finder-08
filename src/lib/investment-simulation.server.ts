@@ -100,12 +100,23 @@ export async function loadInvestmentSimulation(runId?: string) {
     .in("id", assetIds);
   if (assetsError) throw new Error(assetsError.message);
   const assetMap = new Map((assets ?? []).map((asset) => [asset.id, asset.symbol]));
-  const bova = (assets ?? []).find((asset) => asset.symbol === "BOVA11") ?? null;
+  const { data: bova, error: bovaError } = await supabaseAdmin
+    .from("assets")
+    .select("id, symbol")
+    .eq("symbol", "BOVA11")
+    .maybeSingle();
+  if (bovaError) throw new Error(bovaError.message);
 
   const timeframes = [...new Set(outcomes.map((row) => row.timeframe))];
   const earliest = outcomes[0]?.generated_at ?? selected.period_start;
   const latest = outcomes.reduce((value, row) => row.exit_ts && row.exit_ts > value ? row.exit_ts : value, selected.period_end);
   const bovaSeries = new Map<string, CandlePoint[]>();
+  const ownSeries = new Map<string, CandlePoint[]>();
+  const combinations = [...new Set(outcomes.map((row) => `${row.asset_id}|${row.timeframe}`))];
+  await Promise.all(combinations.map(async (key) => {
+    const [assetId, timeframe] = key.split("|");
+    if (assetId && timeframe) ownSeries.set(key, await candleHistory(assetId, timeframe, earliest, latest));
+  }));
   if (bova) {
     await Promise.all(timeframes.map(async (timeframe) => {
       bovaSeries.set(timeframe, await candleHistory(bova.id, timeframe, earliest, latest));
@@ -118,7 +129,7 @@ export async function loadInvestmentSimulation(runId?: string) {
     const exitPrice = numberOrNull(row.exit_price);
     if (entryPrice === null || exitPrice === null || entryPrice <= 0) return [];
     const rawReturnPct = ((row.direction === "short" ? entryPrice - exitPrice : exitPrice - entryPrice) / entryPrice) * 100;
-    const ownAssetReturnPct = ((exitPrice - entryPrice) / entryPrice) * 100;
+    const ownAssetReturnPct = passiveReturn(ownSeries.get(`${row.asset_id}|${row.timeframe}`) ?? [], row.generated_at, row.exit_ts);
     return [{
       id: row.id,
       symbol: assetMap.get(row.asset_id) ?? "—",
@@ -130,7 +141,7 @@ export async function loadInvestmentSimulation(runId?: string) {
       entryPrice,
       exitPrice,
       rawReturnPct,
-      ownAssetReturnPct,
+      ownAssetReturnPct: ownAssetReturnPct ?? ((exitPrice - entryPrice) / entryPrice) * 100,
       bovaReturnPct: bova ? passiveReturn(bovaSeries.get(row.timeframe) ?? [], row.generated_at, row.exit_ts) : null,
       split: oosAt !== null && new Date(row.generated_at).getTime() >= oosAt ? "oos" as const : "development" as const,
     }];

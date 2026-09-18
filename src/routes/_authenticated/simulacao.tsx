@@ -39,6 +39,21 @@ interface Operation {
   split: "development" | "oos";
 }
 
+interface SimulationSummary {
+  n: number;
+  invested: number;
+  grossProfit: number;
+  totalCosts: number;
+  netProfit: number;
+  finalValue: number;
+  netReturn: number;
+  wins: number;
+  losses: number;
+  ownProfit: number;
+  bovaProfit: number;
+  bovaN: number;
+}
+
 const APPROVED = ["APROVADO", "APROVADO COM RESSALVAS"];
 const REJECTED = ["REJEITADO", "DADOS INSUFICIENTES"];
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -68,7 +83,7 @@ function InvestmentSimulationPage() {
 
   const { data, isPending, error } = useQuery({
     queryKey: ["investment-simulation", runId ?? "latest"],
-    queryFn: () => getSimulation({ data: { runId } }),
+    queryFn: () => getSimulation({ data: runId ? { runId } : {} }),
   });
 
   const costs = useMemo(() => ({
@@ -220,11 +235,7 @@ function ComparisonRow({ label, n, profit, base }: { label: string; n: number; p
   return <tr className="border-b border-border/60"><td className="py-2">{label}</td><td className="num text-right">{n}</td><td className={`num text-right ${profit >= 0 ? "text-success" : "text-destructive"}`}>{money(profit)}</td><td className="num text-right">{money(base + profit)}</td></tr>;
 }
 
-function ComparisonCard({ label, summary }: { label: string; summary: ReturnType<typeof summarizePlaceholder> }) {
+function ComparisonCard({ label, summary }: { label: string; summary: SimulationSummary }) {
   const positive = summary.netProfit >= 0;
   return <div className="rounded-md border border-border p-4"><p className="label-caps">{label}</p><p className={`num mt-2 text-2xl font-semibold ${positive ? "text-success" : "text-destructive"}`}>{money(summary.netProfit)}</p><p className="mt-1 text-xs text-muted-foreground">{summary.n} operações · {money(summary.invested)} destinados · {pct(summary.netReturn)} após custos</p></div>;
-}
-
-function summarizePlaceholder() {
-  return { n: 0, invested: 0, grossProfit: 0, totalCosts: 0, netProfit: 0, finalValue: 0, netReturn: 0, wins: 0, losses: 0, ownProfit: 0, bovaProfit: 0, bovaN: 0 };
 }
