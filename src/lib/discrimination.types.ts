@@ -58,6 +58,48 @@ export interface ScoreRelationship {
   oosCorrelationIncrementalBova: number | null;
 }
 
+export type IntradayPatternStatus = "CANDIDATO PARA ACOMPANHAMENTO FUTURO" | "DESCRITIVO" | "SEM EVIDÊNCIA";
+
+export interface IntradayPatternMetrics {
+  n: number;
+  wins: number;
+  losses: number;
+  winRate: number | null;
+  avgR: number | null;
+  grossProfit: number;
+  estimatedCosts: number;
+  netProfit: number;
+  ownAssetProfit: number | null;
+  bovaProfit: number | null;
+  incrementalOwnAsset: number | null;
+  incrementalBova: number | null;
+  dominantAsset: string | null;
+  dominantAssetShare: number | null;
+  smallSample: boolean;
+  status: IntradayPatternStatus;
+}
+
+export interface IntradayPatternGroup {
+  key: string;
+  metrics: IntradayPatternMetrics;
+}
+
+export interface IntradayPatternSection {
+  key: string;
+  title: string;
+  description: string;
+  groups: IntradayPatternGroup[];
+}
+
+export interface IntradayTimeframeStudy {
+  timeframe: "1h" | "15m";
+  developmentN: number;
+  oosN: number;
+  winners: number;
+  losses: number;
+  sections: IntradayPatternSection[];
+}
+
 export interface DiscriminationReport {
   generatedAt: string;
   run: {
@@ -99,6 +141,12 @@ export interface DiscriminationReport {
     summary: string;
     relativeStrengthCoverage: number;
     hypotheses: DiagnosticSection[];
+  };
+  winningPatterns: {
+    costPct: number;
+    capitalPerOccurrence: number;
+    summary: string;
+    studies: IntradayTimeframeStudy[];
   };
   approvals: DiagnosticSection;
   scores: ScoreRelationship[];

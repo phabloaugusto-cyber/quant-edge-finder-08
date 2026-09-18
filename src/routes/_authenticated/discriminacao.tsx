@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight } from "lucide-r
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { getDiscriminationReport } from "@/lib/discrimination.functions";
-import type { DiagnosticMetrics, DiagnosticSection, EvidenceLabel } from "@/lib/discrimination.types";
+import type { DiagnosticMetrics, DiagnosticSection, EvidenceLabel, IntradayPatternMetrics, IntradayPatternSection, IntradayPatternStatus } from "@/lib/discrimination.types";
 
 export const Route = createFileRoute("/_authenticated/discriminacao")({
   head: () => ({
@@ -32,6 +32,12 @@ const tone: Record<EvidenceLabel, string> = {
   "EVIDÊNCIA EM SENTIDO OPOSTO": "text-destructive",
   "DADOS INSUFICIENTES": "text-muted-foreground",
 };
+const patternTone: Record<IntradayPatternStatus, string> = {
+  "CANDIDATO PARA ACOMPANHAMENTO FUTURO": "text-success",
+  "DESCRITIVO": "text-warning",
+  "SEM EVIDÊNCIA": "text-muted-foreground",
+};
+const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format;
 
 function DiscriminationPage() {
   const getReport = useServerFn(getDiscriminationReport);
@@ -119,6 +125,27 @@ function DiscriminationPage() {
         <div className="space-y-2">{report.factors.map((section, index) => <SectionBlock key={section.key} section={section} defaultOpen={index === 0} />)}</div>
       </Panel>
 
+      <Panel title="Padrões vencedores — 1h e 15m" className="mb-4">
+        <div className="space-y-4">
+          <div className="border-l-2 border-warning pl-3">
+            <p className="text-sm font-medium text-foreground">Pesquisa intradiária ainda não confirmada</p>
+            <p className="mt-1 text-xs text-muted-foreground">{report.winningPatterns.summary}</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SummaryPoint label="Conta financeira" text={`${money(report.winningPatterns.capitalPerOccurrence)} por ocorrência, com ${plain(report.winningPatterns.costPct, 2)}% de custos estimados.`} />
+            <SummaryPoint label="Leitura correta" text="O lucro passado identifica o que estudar; somente dados anteriores à entrada definem os grupos mostrados." />
+          </div>
+          {report.winningPatterns.studies.map((study) => <div key={study.timeframe} className="space-y-2">
+            <div className="flex flex-wrap items-end justify-between gap-2 border-b border-border pb-2">
+              <div><p className="text-lg font-semibold">Gráfico de {study.timeframe}</p><p className="text-xs text-muted-foreground">{study.winners} vencedoras · {study.losses} perdedoras · Desenvolvimento: {study.developmentN} · OOS: {study.oosN}</p></div>
+              <span className="text-xs font-medium text-warning">Somente descoberta</span>
+            </div>
+            {study.sections.map((section, index) => <IntradayPatternBlock key={`${study.timeframe}-${section.key}`} section={section} defaultOpen={index === 0} />)}
+          </div>)}
+          <p className="text-xs text-muted-foreground">MFE, MAE, preço de saída e resultado futuro não foram usados para formar os grupos. Nenhum Engine, score, regra ou decisão histórica foi alterado.</p>
+        </div>
+      </Panel>
+
       <Panel title="6. Interações pré-especificadas" className="mb-4">
         <p className="mb-3 text-sm text-muted-foreground">Somente as oito interações justificadas na metodologia foram testadas. Não houve busca automática de combinações.</p>
         <div className="space-y-2">{report.interactions.map((section) => <SectionBlock key={section.key} section={section} />)}</div>
@@ -188,4 +215,23 @@ function MetricTable({ section }: { section: DiagnosticSection }) {
 
 function MetricRow({ group, period, metric }: { group: string; period: string; metric: DiagnosticMetrics }) {
   return <tr className="border-b border-border/60"><td className="max-w-64 py-2 pr-3">{group}</td><td className="py-2 text-muted-foreground">{period}</td><td className={`num text-right ${metric.smallSample ? "text-warning" : ""}`}>{metric.n}{metric.smallSample ? "*" : ""}</td><td className="num text-right">{fmt(metric.expectancy, 3, "R")}</td><td className="num text-right">{fmt(metric.winRate, 1, "%")}</td><td className="num text-right">{fmt(metric.opportunityReturn, 3, "%")}</td><td className="num text-right">{fmt(metric.assetReturn, 3, "%")}</td><td className="num text-right">{fmt(metric.incrementalAsset, 3, " p.p.")}</td><td className="num text-right">{metric.incrementalAssetCiLow === null ? "—" : `${fmt(metric.incrementalAssetCiLow, 2)} a ${fmt(metric.incrementalAssetCiHigh, 2)}`}</td><td className="num text-right">{fmt(metric.bovaReturn, 3, "%")}</td><td className="num text-right">{fmt(metric.incrementalBova, 3, " p.p.")}</td><td className="num text-right">{metric.incrementalBovaCiLow === null ? "—" : `${fmt(metric.incrementalBovaCiLow, 2)} a ${fmt(metric.incrementalBovaCiHigh, 2)}`}</td><td className="num text-right">{fmt(metric.mae, 2, "R")}</td><td className="num text-right">{fmt(metric.mfe, 2, "R")}</td></tr>;
+}
+
+function IntradayPatternBlock({ section, defaultOpen = false }: { section: IntradayPatternSection; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return <section className="rounded-md border border-border">
+    <Button variant="ghost" onClick={() => setOpen((value) => !value)} className="h-auto w-full justify-start rounded-md px-3 py-3 text-left">
+      {open ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0" />}
+      <span className="min-w-0 flex-1"><span className="block font-medium">{section.title}</span><span className="block whitespace-normal text-xs font-normal text-muted-foreground">{section.description}</span></span>
+    </Button>
+    {open ? <div className="border-t border-border p-3"><IntradayPatternTable section={section} /></div> : null}
+  </section>;
+}
+
+function IntradayPatternTable({ section }: { section: IntradayPatternSection }) {
+  return <div className="overflow-x-auto"><table className="w-full min-w-[1220px] text-xs"><thead><tr className="label-caps border-b border-border text-left"><th className="pb-2">Grupo observado antes da entrada</th><th className="pb-2 text-right">N</th><th className="pb-2 text-right">Vencedoras</th><th className="pb-2 text-right">Perdedoras</th><th className="pb-2 text-right">Acerto</th><th className="pb-2 text-right">Média R</th><th className="pb-2 text-right">Bruto</th><th className="pb-2 text-right">Custos</th><th className="pb-2 text-right">Líquido</th><th className="pb-2 text-right">Próprio ativo</th><th className="pb-2 text-right">Dif. ativo</th><th className="pb-2 text-right">BOVA11</th><th className="pb-2 text-right">Dif. BOVA11</th><th className="pb-2">Concentração</th><th className="pb-2">Leitura</th></tr></thead><tbody>{section.groups.map((group) => <IntradayPatternRow key={group.key} group={group.key} metric={group.metrics} />)}</tbody></table></div>;
+}
+
+function IntradayPatternRow({ group, metric }: { group: string; metric: IntradayPatternMetrics }) {
+  return <tr className="border-b border-border/60"><td className="max-w-64 py-2 pr-3">{group}</td><td className={`num text-right ${metric.smallSample ? "text-warning" : ""}`}>{metric.n}{metric.smallSample ? "*" : ""}</td><td className="num text-right">{metric.wins}</td><td className="num text-right">{metric.losses}</td><td className="num text-right">{fmt(metric.winRate, 1, "%")}</td><td className="num text-right">{fmt(metric.avgR, 3, "R")}</td><td className="num text-right">{money(metric.grossProfit)}</td><td className="num text-right">{money(metric.estimatedCosts)}</td><td className={`num text-right ${metric.netProfit >= 0 ? "text-success" : "text-destructive"}`}>{money(metric.netProfit)}</td><td className="num text-right">{metric.ownAssetProfit === null ? "—" : money(metric.ownAssetProfit)}</td><td className="num text-right">{metric.incrementalOwnAsset === null ? "—" : money(metric.incrementalOwnAsset)}</td><td className="num text-right">{metric.bovaProfit === null ? "—" : money(metric.bovaProfit)}</td><td className="num text-right">{metric.incrementalBova === null ? "—" : money(metric.incrementalBova)}</td><td>{metric.dominantAsset ? `${metric.dominantAsset} · ${plain(metric.dominantAssetShare, 1)}%` : "—"}</td><td className={patternTone[metric.status]}>{metric.status}</td></tr>;
 }
