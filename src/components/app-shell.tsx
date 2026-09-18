@@ -1,9 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/useAuth";
 
 const NAV = [
   { to: "/agora", label: "Agora" },
@@ -24,7 +21,6 @@ const NAV = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useRouterState({ select: (s) => s.location });
-  const { user } = useAuth();
   const [open, setOpen] = useState(false);
 
   return (
@@ -51,15 +47,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <span className="hidden text-xs text-muted-foreground sm:inline">{user?.email}</span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => supabase.auth.signOut()}
-              className="hidden sm:inline-flex"
-            >
-              Sair
-            </Button>
             <button
               className="md:hidden"
               aria-label="Menu"
@@ -81,9 +68,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {item.label}
               </Link>
             ))}
-            <Button variant="outline" size="sm" className="mt-2" onClick={() => supabase.auth.signOut()}>
-              Sair
-            </Button>
           </nav>
         )}
       </header>
