@@ -5,6 +5,9 @@ import type {
   DiagnosticSection,
   DiscriminationReport,
   EvidenceLabel,
+  IntradayPatternMetrics,
+  IntradayPatternSection,
+  IntradayTimeframeStudy,
   ReplicationLabel,
   ScoreRelationship,
 } from "@/lib/discrimination.types";
@@ -13,6 +16,8 @@ const RUN_ID = "4623b899-01e0-477e-9d52-f0c0898c19ae";
 const MIN_INTERPRETABLE_N = 30;
 const RESEARCH_LOOKBACK_BARS = 20;
 const RESEARCH_REGISTERED_AT = "2026-09-18T01:31:00.000Z";
+const INTRADAY_COST_PCT = 0.26;
+const CAPITAL_PER_OCCURRENCE = 100;
 
 type JsonObject = Record<string, unknown>;
 type Split = "development" | "oos";
@@ -245,6 +250,67 @@ function extractDivergence(details: unknown) {
     return match ? Number(match[1]?.replace(",", ".")) : null;
   }
   return 20;
+}
+
+function intradayPatternMetrics(rows: Observation[]): IntradayPatternMetrics {
+  const results = rows.map((row) => num(row.result_r)).filter((value): value is number => value !== null);
+  const returns = rows.map((row) => row.opportunityReturn).filter((value): value is number => value !== null);
+  const ownReturns = rows.map((row) => row.assetReturn).filter((value): value is number => value !== null);
+  const bovaReturns = rows.map((row) => row.bovaReturn).filter((value): value is number => value !== null);
+  const grossProfit = returns.reduce((sum, value) => sum + CAPITAL_PER_OCCURRENCE * value / 100, 0);
+  const estimatedCosts = rows.length * CAPITAL_PER_OCCURRENCE * INTRADAY_COST_PCT / 100;
+  const netProfit = grossProfit - estimatedCosts;
+  const ownAssetProfit = ownReturns.length === rows.length
+    ? ownReturns.reduce((sum, value) => sum + CAPITAL_PER_OCCURRENCE * value / 100, 0)
+    : null;
+  const bovaProfit = bovaReturns.length === rows.length
+    ? bovaReturns.reduce((sum, value) => sum + CAPITAL_PER_OCCURRENCE * value / 100, 0)
+    : null;
+  const assets = new Map<string, number>();
+  for (const row of rows) assets.set(row.symbol, (assets.get(row.symbol) ?? 0) + 1);
+  const dominant = [...assets.entries()].sort((a, b) => b[1] - a[1])[0] ?? null;
+  const hasMinimum = rows.length >= MIN_INTERPRETABLE_N;
+  const beatsOwn = ownAssetProfit !== null && netProfit > ownAssetProfit;
+  const beatsBova = bovaProfit !== null && netProfit > bovaProfit;
+  return {
+    n: rows.length,
+    wins: results.filter((value) => value > 0).length,
+    losses: results.filter((value) => value <= 0).length,
+    winRate: results.length ? results.filter((value) => value > 0).length / results.length * 100 : null,
+    avgR: mean(results),
+    grossProfit,
+    estimatedCosts,
+    netProfit,
+    ownAssetProfit,
+    bovaProfit,
+    incrementalOwnAsset: ownAssetProfit === null ? null : netProfit - ownAssetProfit,
+    incrementalBova: bovaProfit === null ? null : netProfit - bovaProfit,
+    dominantAsset: dominant?.[0] ?? null,
+    dominantAssetShare: dominant && rows.length ? dominant[1] / rows.length * 100 : null,
+    smallSample: !hasMinimum,
+    status: hasMinimum && netProfit > 0 && beatsOwn && beatsBova
+      ? "CANDIDATO PARA ACOMPANHAMENTO FUTURO"
+      : hasMinimum && netProfit <= 0 ? "SEM EVIDÊNCIA" : "DESCRITIVO",
+  };
+}
+
+function intradayPatternSection(
+  key: string,
+  title: string,
+  description: string,
+  rows: Observation[],
+  pick: (row: Observation) => string | null,
+): IntradayPatternSection {
+  const keys = [...new Set(rows.map(pick).filter((value): value is string => Boolean(value)))].sort();
+  return {
+    key,
+    title,
+    description,
+    groups: keys.map((groupKey) => ({
+      key: groupKey,
+      metrics: intradayPatternMetrics(rows.filter((row) => pick(row) === groupKey)),
+    })).sort((a, b) => b.metrics.n - a.metrics.n),
+  };
 }
 
 async function paged<T>(queryFactory: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
@@ -497,6 +563,36 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
     return "Rejeitadas";
   });
 
+  const buildIntradayStudy = (timeframe: "1h" | "15m"): IntradayTimeframeStudy => {
+    const all = observations.filter((row) => row.timeframe === timeframe);
+    const rows = all.filter((row) => row.split === "oos");
+    const sections: IntradayPatternSection[] = [
+      intradayPatternSection("direction", "Direção", "Compra e venda, definidas antes da entrada.", rows, (row) => row.direction === "long" ? "Compra" : "Venda"),
+      intradayPatternSection("asset", "Ativo", "Todos os ativos são mostrados; nenhum símbolo foi escolhido pelo resultado.", rows, (row) => row.symbol),
+      intradayPatternSection("regime", "Regime", "Regime registrado no instante da decisão.", rows, (row) => row.regime ?? "Indisponível"),
+      intradayPatternSection("setup", "Setup", "Setup identificado antes da entrada.", rows, (row) => row.setup),
+      intradayPatternSection("adx", "Força da tendência", "Faixas fixas de ADX: abaixo de 20, entre 20 e 24,99 e 25 ou mais.", rows, (row) => bucket(row.snapshot["adx14"], [[20, "ADX < 20"], [25, "ADX 20–24,99"]], "ADX ≥ 25")),
+      intradayPatternSection("relative-strength", "Força relativa contra BOVA11", "Desempenho nos 20 candles anteriores, sem usar o resultado futuro.", rows, (row) => row.relativeStrength20 === null ? "Indisponível" : row.relativeStrength20 > 0 ? "Mais forte que BOVA11" : "Igual ou mais fraco que BOVA11"),
+      intradayPatternSection("relative-volume", "Volume relativo", "Volume do candle da decisão contra a média causal de 20 candles.", rows, (row) => bucket(row.snapshot["relative_volume"], [[1, "< 1x"], [2, "1–1,99x"]], "≥ 2x")),
+      intradayPatternSection("momentum", "Momentum de 10 candles", "Sinal do momentum já registrado no instante da decisão.", rows, (row) => (num(row.snapshot["momentum10_pct"]) ?? 0) >= 0 ? "Momentum positivo" : "Momentum negativo"),
+      intradayPatternSection("structure", "Estrutura de preço", "Estrutura ascendente, descendente ou mista antes da entrada.", rows, (row) => row.snapshot["higher_highs"] && row.snapshot["higher_lows"] ? "Ascendente" : row.snapshot["lower_highs"] && row.snapshot["lower_lows"] ? "Descendente" : "Mista"),
+      intradayPatternSection("direction-adx", "Direção + força da tendência", "Interação única pré-especificada entre direção e ADX.", rows, (row) => `${row.direction === "long" ? "Compra" : "Venda"} · ${bucket(row.snapshot["adx14"], [[20, "ADX < 20"], [25, "ADX 20–24,99"]], "ADX ≥ 25")}`),
+      intradayPatternSection("strength-volume", "Força relativa + volume", "Interação pré-especificada: força contra BOVA11 e volume relativo de pelo menos 2 vezes.", rows, (row) => {
+        const volume = num(row.snapshot["relative_volume"]);
+        if (row.relativeStrength20 === null || volume === null) return "Indisponível";
+        return row.relativeStrength20 > 0 && volume >= 2 ? "Condição conjunta presente" : "Condição conjunta ausente";
+      }),
+    ];
+    return {
+      timeframe,
+      developmentN: all.filter((row) => row.split === "development").length,
+      oosN: rows.length,
+      winners: rows.filter((row) => (num(row.result_r) ?? 0) > 0).length,
+      losses: rows.filter((row) => (num(row.result_r) ?? 0) <= 0).length,
+      sections,
+    };
+  };
+
   const scoreRelationship = (label: string, pick: (row: Observation) => number | null): ScoreRelationship => {
     const dev = observations.filter((row) => row.split === "development");
     const oos = observations.filter((row) => row.split === "oos");
@@ -568,6 +664,12 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
       summary: researchSummary,
       relativeStrengthCoverage: observations.filter((row) => row.relativeStrength20 !== null).length,
       hypotheses: signalHypotheses,
+    },
+    winningPatterns: {
+      costPct: INTRADAY_COST_PCT,
+      capitalPerOccurrence: CAPITAL_PER_OCCURRENCE,
+      summary: "O histórico intradiário atual existe apenas no OOS. Estes resultados servem para descobrir hipóteses; qualquer candidato precisa repetir o desempenho em novos sinais futuros antes de ser considerado confirmado.",
+      studies: [buildIntradayStudy("1h"), buildIntradayStudy("15m")],
     },
     approvals,
     scores: [

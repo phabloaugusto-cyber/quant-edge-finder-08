@@ -16,7 +16,7 @@
 - [x] Tela Analytics Audit: candles → indicadores → regime → setup → score → decisão, para inspeção manual.
 
 ## Próximas etapas
-- [ ] Estudo de padrões vencedores em 1h e 15m: comparação causal entre vencedoras e perdedoras, com custos e validação futura.
+- [x] Estudo de padrões vencedores em 1h e 15m: comparação causal entre vencedoras e perdedoras, com custos e validação futura.
 - [ ] Etapa 9 — Paper trading automático e acompanhamento (MFE/MAE).
 
 - [ ] Etapa 10 — Backtesting com métricas por ativo, horário, regime e faixa de score.
