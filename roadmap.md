@@ -35,3 +35,4 @@
 - [x] Ciclo automático: cron de análise dispara o Outcome Engine; execução manual no Analytics Audit
 - [x] Relatório simples de cada execução da Auditoria, visível na tela e disponível em PDF
 - [x] Diagnóstico de Discriminação somente leitura: fatores e interações contra benchmarks do ativo e BOVA11, separados entre Desenvolvimento e OOS
+- [ ] Remover a exigência de login e liberar o uso completo da interface pelo endereço público.
