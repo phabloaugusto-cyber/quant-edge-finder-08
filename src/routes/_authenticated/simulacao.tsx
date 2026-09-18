@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { AlertTriangle, Calculator, CircleDollarSign } from "lucide-react";
+import { AlertTriangle, CircleDollarSign } from "lucide-react";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -129,6 +129,8 @@ function InvestmentSimulationPage() {
   const summary = summarize(selected);
   const approvedSummary = summarize(operations.filter((operation) => groupOf(operation) === "approved" && (split === "all" || operation.split === split)));
   const rejectedSummary = summarize(operations.filter((operation) => groupOf(operation) === "rejected" && (split === "all" || operation.split === split)));
+  const developmentSummary = summarize(selected.filter((operation) => operation.split === "development"));
+  const oosSummary = summarize(selected.filter((operation) => operation.split === "oos"));
   const breakdown = useMemo(() => {
     const map = new Map<string, Operation[]>();
     for (const operation of selected) {
@@ -216,11 +218,19 @@ function InvestmentSimulationPage() {
         </div>
       </Panel>
 
-      <Panel title="6. Por ativo e período gráfico" className="mb-4">
+      <Panel title="6. Desenvolvimento versus OOS" className="mb-4">
+        <div className="grid gap-3 md:grid-cols-2">
+          <ComparisonCard label="Desenvolvimento" summary={developmentSummary} />
+          <ComparisonCard label="OOS — dados posteriores reservados" summary={oosSummary} />
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">Os períodos são exibidos separadamente. O OOS é a verificação mais importante porque não foi usado para formular as hipóteses.</p>
+      </Panel>
+
+      <Panel title="7. Por ativo e período gráfico" className="mb-4">
         <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-sm"><thead><tr className="label-caps border-b border-border text-left"><th className="pb-2">Grupo</th><th className="pb-2 text-right">N</th><th className="pb-2 text-right">Resultado bruto</th><th className="pb-2 text-right">Custos</th><th className="pb-2 text-right">Resultado final</th><th className="pb-2 text-right">Retorno</th></tr></thead><tbody>{breakdown.map((row) => <tr key={row.key} className="border-b border-border/60"><td className="py-2">{row.key}</td><td className="num text-right">{row.n}</td><td className="num text-right">{money(row.grossProfit)}</td><td className="num text-right">{money(row.totalCosts)}</td><td className={`num text-right ${row.netProfit >= 0 ? "text-success" : "text-destructive"}`}>{money(row.netProfit)}</td><td className="num text-right">{pct(row.netReturn)}</td></tr>)}</tbody></table></div>
       </Panel>
 
-      <Panel title="7. O que esta conta não inclui">
+      <Panel title="8. O que esta conta não inclui">
         <div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" /><div className="space-y-2 text-sm text-muted-foreground"><p>Impostos e dividendos não estão incluídos. O imposto depende das suas outras operações, prejuízos acumulados, tipo de operação e regras vigentes.</p><p>Spread e diferença de execução são estimativas. Quantidades fracionárias foram usadas para que cada oportunidade receba exatamente R$ 100.</p><p>Esta é uma leitura histórica dos resultados já registrados, não uma promessa de retorno nem recomendação de investimento.</p><p className="font-medium text-foreground">Nenhum Engine, regra ou decisão histórica foi alterado.</p></div></div>
       </Panel>
     </AppShell>

@@ -37,4 +37,4 @@
 - [x] Relatório simples de cada execução da Auditoria, visível na tela e disponível em PDF
 - [x] Diagnóstico de Discriminação somente leitura: fatores e interações contra benchmarks do ativo e BOVA11, separados entre Desenvolvimento e OOS
 - [x] Pesquisa inicial de sinais no Diagnóstico: força relativa causal contra BOVA11, volume anormal e interação pré-registrada, sem alterar os Engines.
-- [ ] Simulação financeira: R$ 100 por oportunidade, custos ajustáveis e comparação com ativo/BOVA11, sem alterar os Engines.
+- [x] Simulação financeira: R$ 100 por oportunidade, custos ajustáveis e comparação com ativo/BOVA11, sem alterar os Engines.
