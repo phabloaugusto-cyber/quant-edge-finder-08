@@ -27,6 +27,8 @@ export interface DiagnosticMetrics {
   bovaN: number;
   incrementalAssetCiLow: number | null;
   incrementalAssetCiHigh: number | null;
+  incrementalBovaCiLow: number | null;
+  incrementalBovaCiHigh: number | null;
   smallSample: boolean;
 }
 
@@ -91,6 +93,13 @@ export interface DiscriminationReport {
   factors: DiagnosticSection[];
   interactions: DiagnosticSection[];
   priorityGroups: DiagnosticSection[];
+  signalResearch: {
+    registeredAt: string;
+    lookbackBars: number;
+    summary: string;
+    relativeStrengthCoverage: number;
+    hypotheses: DiagnosticSection[];
+  };
   approvals: DiagnosticSection;
   scores: ScoreRelationship[];
   unavailableFactors: string[];
