@@ -101,6 +101,20 @@ function DiscriminationPage() {
         <div className="space-y-3">{report.priorityGroups.map((section) => <SectionBlock key={section.key} section={section} defaultOpen />)}</div>
       </Panel>
 
+      <Panel title="Pesquisa de sinais — 3 hipóteses registradas" className="mb-4">
+        <div className="space-y-3">
+          <div className="border-l-2 border-primary pl-3">
+            <p className="text-sm font-medium text-foreground">{report.signalResearch.summary}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Regras fixadas em {new Date(report.signalResearch.registeredAt).toLocaleString("pt-BR")}. Foram testadas somente estas três hipóteses; o OOS não foi usado para escolher cortes.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SummaryPoint label="Cobertura da força relativa" text={`${report.signalResearch.relativeStrengthCoverage}/${report.sample.completed} oportunidades com 20 candles anteriores do ativo e do BOVA11.`} />
+            <SummaryPoint label="Leitura correta" text="Evidência promissora autoriza apenas acompanhamento futuro. Não é recomendação de compra nem altera os motores." />
+          </div>
+          <div className="space-y-2">{report.signalResearch.hypotheses.map((section) => <SectionBlock key={section.key} section={section} defaultOpen />)}</div>
+        </div>
+      </Panel>
+
       <Panel title="5. Fatores individuais" className="mb-4">
         <div className="space-y-2">{report.factors.map((section, index) => <SectionBlock key={section.key} section={section} defaultOpen={index === 0} />)}</div>
       </Panel>
@@ -169,9 +183,9 @@ function SectionBlock({ section, defaultOpen = false }: { section: DiagnosticSec
 }
 
 function MetricTable({ section }: { section: DiagnosticSection }) {
-  return <div className="overflow-x-auto"><table className="w-full min-w-[1380px] text-xs"><thead><tr className="label-caps border-b border-border text-left"><th className="pb-2">Grupo</th><th className="pb-2">Período</th><th className="pb-2 text-right">N</th><th className="pb-2 text-right">Exp. R</th><th className="pb-2 text-right">Win rate</th><th className="pb-2 text-right">Operação %</th><th className="pb-2 text-right">Ativo %</th><th className="pb-2 text-right">Inc. ativo</th><th className="pb-2 text-right">IC95% inc.</th><th className="pb-2 text-right">BOVA11 %</th><th className="pb-2 text-right">Inc. BOVA11</th><th className="pb-2 text-right">MAE R</th><th className="pb-2 text-right">MFE R</th></tr></thead><tbody>{section.groups.flatMap((group) => [["Desenvolvimento", group.development] as const, ["OOS", group.oos] as const].map(([period, metric]) => <MetricRow key={`${group.key}-${period}`} group={group.key} period={period} metric={metric} />))}</tbody></table></div>;
+  return <div className="overflow-x-auto"><table className="w-full min-w-[1480px] text-xs"><thead><tr className="label-caps border-b border-border text-left"><th className="pb-2">Grupo</th><th className="pb-2">Período</th><th className="pb-2 text-right">N</th><th className="pb-2 text-right">Exp. R</th><th className="pb-2 text-right">Win rate</th><th className="pb-2 text-right">Operação %</th><th className="pb-2 text-right">Ativo %</th><th className="pb-2 text-right">Inc. ativo</th><th className="pb-2 text-right">IC95% inc. ativo</th><th className="pb-2 text-right">BOVA11 %</th><th className="pb-2 text-right">Inc. BOVA11</th><th className="pb-2 text-right">IC95% inc. BOVA11</th><th className="pb-2 text-right">MAE R</th><th className="pb-2 text-right">MFE R</th></tr></thead><tbody>{section.groups.flatMap((group) => [["Desenvolvimento", group.development] as const, ["OOS", group.oos] as const].map(([period, metric]) => <MetricRow key={`${group.key}-${period}`} group={group.key} period={period} metric={metric} />))}</tbody></table></div>;
 }
 
 function MetricRow({ group, period, metric }: { group: string; period: string; metric: DiagnosticMetrics }) {
-  return <tr className="border-b border-border/60"><td className="max-w-64 py-2 pr-3">{group}</td><td className="py-2 text-muted-foreground">{period}</td><td className={`num text-right ${metric.smallSample ? "text-warning" : ""}`}>{metric.n}{metric.smallSample ? "*" : ""}</td><td className="num text-right">{fmt(metric.expectancy, 3, "R")}</td><td className="num text-right">{fmt(metric.winRate, 1, "%")}</td><td className="num text-right">{fmt(metric.opportunityReturn, 3, "%")}</td><td className="num text-right">{fmt(metric.assetReturn, 3, "%")}</td><td className="num text-right">{fmt(metric.incrementalAsset, 3, " p.p.")}</td><td className="num text-right">{metric.incrementalAssetCiLow === null ? "—" : `${fmt(metric.incrementalAssetCiLow, 2)} a ${fmt(metric.incrementalAssetCiHigh, 2)}`}</td><td className="num text-right">{fmt(metric.bovaReturn, 3, "%")}</td><td className="num text-right">{fmt(metric.incrementalBova, 3, " p.p.")}</td><td className="num text-right">{fmt(metric.mae, 2, "R")}</td><td className="num text-right">{fmt(metric.mfe, 2, "R")}</td></tr>;
+  return <tr className="border-b border-border/60"><td className="max-w-64 py-2 pr-3">{group}</td><td className="py-2 text-muted-foreground">{period}</td><td className={`num text-right ${metric.smallSample ? "text-warning" : ""}`}>{metric.n}{metric.smallSample ? "*" : ""}</td><td className="num text-right">{fmt(metric.expectancy, 3, "R")}</td><td className="num text-right">{fmt(metric.winRate, 1, "%")}</td><td className="num text-right">{fmt(metric.opportunityReturn, 3, "%")}</td><td className="num text-right">{fmt(metric.assetReturn, 3, "%")}</td><td className="num text-right">{fmt(metric.incrementalAsset, 3, " p.p.")}</td><td className="num text-right">{metric.incrementalAssetCiLow === null ? "—" : `${fmt(metric.incrementalAssetCiLow, 2)} a ${fmt(metric.incrementalAssetCiHigh, 2)}`}</td><td className="num text-right">{fmt(metric.bovaReturn, 3, "%")}</td><td className="num text-right">{fmt(metric.incrementalBova, 3, " p.p.")}</td><td className="num text-right">{metric.incrementalBovaCiLow === null ? "—" : `${fmt(metric.incrementalBovaCiLow, 2)} a ${fmt(metric.incrementalBovaCiHigh, 2)}`}</td><td className="num text-right">{fmt(metric.mae, 2, "R")}</td><td className="num text-right">{fmt(metric.mfe, 2, "R")}</td></tr>;
 }

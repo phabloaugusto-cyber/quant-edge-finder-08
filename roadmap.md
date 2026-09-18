@@ -36,3 +36,4 @@
 - [x] Ciclo automático: cron de análise dispara o Outcome Engine; execução manual no Analytics Audit
 - [x] Relatório simples de cada execução da Auditoria, visível na tela e disponível em PDF
 - [x] Diagnóstico de Discriminação somente leitura: fatores e interações contra benchmarks do ativo e BOVA11, separados entre Desenvolvimento e OOS
+- [x] Pesquisa inicial de sinais no Diagnóstico: força relativa causal contra BOVA11, volume anormal e interação pré-registrada, sem alterar os Engines.

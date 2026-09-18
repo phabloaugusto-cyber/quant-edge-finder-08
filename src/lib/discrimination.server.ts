@@ -11,6 +11,8 @@ import type {
 
 const RUN_ID = "4623b899-01e0-477e-9d52-f0c0898c19ae";
 const MIN_INTERPRETABLE_N = 30;
+const RESEARCH_LOOKBACK_BARS = 20;
+const RESEARCH_REGISTERED_AT = "2026-09-18T01:31:00.000Z";
 
 type JsonObject = Record<string, unknown>;
 type Split = "development" | "oos";
@@ -52,6 +54,7 @@ interface Observation extends SourceRow {
   incrementalBova: number | null;
   snapshot: JsonObject;
   divergence: number | null;
+  relativeStrength20: number | null;
 }
 
 interface CandlePoint { ts: string; close: number | string }
@@ -89,6 +92,26 @@ function confidenceInterval(values: number[]) {
   return { low: avg - margin, high: avg + margin };
 }
 
+function causalReturn(points: CandlePoint[], iso: string, lookbackBars: number) {
+  const target = new Date(iso).getTime();
+  let low = 0;
+  let high = points.length - 1;
+  let index = -1;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const point = points[mid];
+    if (!point) break;
+    if (new Date(point.ts).getTime() <= target) {
+      index = mid;
+      low = mid + 1;
+    } else high = mid - 1;
+  }
+  if (index < lookbackBars) return null;
+  const current = num(points[index]?.close);
+  const prior = num(points[index - lookbackBars]?.close);
+  return current !== null && prior !== null && prior > 0 ? ((current - prior) / prior) * 100 : null;
+}
+
 function metrics(rows: Observation[]): DiagnosticMetrics {
   const rs = rows.map((row) => num(row.result_r)).filter((value): value is number => value !== null);
   const opportunity = rows.map((row) => row.opportunityReturn).filter((value): value is number => value !== null);
@@ -97,6 +120,7 @@ function metrics(rows: Observation[]): DiagnosticMetrics {
   const bova = rows.map((row) => row.bovaReturn).filter((value): value is number => value !== null);
   const incrementalBova = rows.map((row) => row.incrementalBova).filter((value): value is number => value !== null);
   const ci = confidenceInterval(incrementalAsset);
+  const bovaCi = confidenceInterval(incrementalBova);
   return {
     n: rows.length,
     avgR: mean(rs),
@@ -113,6 +137,8 @@ function metrics(rows: Observation[]): DiagnosticMetrics {
     bovaN: incrementalBova.length,
     incrementalAssetCiLow: ci.low,
     incrementalAssetCiHigh: ci.high,
+    incrementalBovaCiLow: bovaCi.low,
+    incrementalBovaCiHigh: bovaCi.high,
     smallSample: rows.length < MIN_INTERPRETABLE_N,
   };
 }
@@ -156,6 +182,31 @@ function section(
   }));
   const groups = allGroups.filter((group) => group.development.n + group.oos.n >= minimumCombined);
   return { key, title, description, ...classify(groups), groups, omittedSmallGroups: allGroups.length - groups.length };
+}
+
+function hypothesisSection(
+  key: string,
+  title: string,
+  description: string,
+  rows: Observation[],
+  condition: (row: Observation) => boolean | null,
+): DiagnosticSection {
+  const groups: DiagnosticGroup[] = [
+    {
+      key: "Condição presente",
+      development: metrics(rows.filter((row) => row.split === "development" && condition(row) === true)),
+      oos: metrics(rows.filter((row) => row.split === "oos" && condition(row) === true)),
+    },
+    {
+      key: "Condição ausente",
+      development: metrics(rows.filter((row) => row.split === "development" && condition(row) === false)),
+      oos: metrics(rows.filter((row) => row.split === "oos" && condition(row) === false)),
+    },
+  ];
+  const present = groups[0];
+  if (!present) return { key, title, description, classification: "DADOS INSUFICIENTES", replication: "insuficiente no OOS", groups };
+  const verdict = classify([present]);
+  return { key, title, description, ...verdict, groups };
 }
 
 function jsonObject(value: unknown): JsonObject {
@@ -226,6 +277,17 @@ async function candleSeries(assetId: string, timeframe: string, timestamps: stri
   return points.sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime());
 }
 
+async function completeCandleSeries(assetId: string, timeframe: string, through: string) {
+  return paged<CandlePoint>((from, to) => supabaseAdmin
+    .from("candles")
+    .select("ts, close")
+    .eq("asset_id", assetId)
+    .eq("timeframe", timeframe as "15m" | "1h" | "1d")
+    .lte("ts", through)
+    .order("ts", { ascending: true })
+    .range(from, to) as unknown as PromiseLike<{ data: CandlePoint[] | null; error: { message: string } | null }>);
+}
+
 function closeAt(points: CandlePoint[], iso: string | null) {
   if (!iso) return null;
   const target = new Date(iso).getTime();
@@ -273,6 +335,7 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
   const bova = (assets ?? []).find((asset) => asset.symbol === "BOVA11") ?? null;
   const ibov = (assets ?? []).find((asset) => asset.symbol === "IBOV") ?? null;
   const series = new Map<string, CandlePoint[]>();
+  const historySeries = new Map<string, CandlePoint[]>();
   const combinations = [...new Set(primaryClosed.map((row) => `${row.asset_id}|${row.timeframe}`))];
   await Promise.all(combinations.map(async (key) => {
     const [assetId, timeframe] = key.split("|");
@@ -281,6 +344,7 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
       .filter((row) => row.asset_id === assetId && row.timeframe === timeframe)
       .flatMap((row) => row.exit_ts ? [row.generated_at, row.exit_ts] : [row.generated_at]);
     series.set(key, await candleSeries(assetId, timeframe, relevant));
+    historySeries.set(key, await completeCandleSeries(assetId, timeframe, run.period_end));
   }));
   if (bova) {
     await Promise.all([...new Set(primaryClosed.map((row) => row.timeframe))].map(async (timeframe) => {
@@ -291,6 +355,7 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
           .flatMap((row) => row.exit_ts ? [row.generated_at, row.exit_ts] : [row.generated_at]);
         series.set(key, await candleSeries(bova.id, timeframe, relevant));
       }
+      if (!historySeries.has(key)) historySeries.set(key, await completeCandleSeries(bova.id, timeframe, run.period_end));
     }));
   }
   let ibovAvailable = false;
@@ -312,6 +377,10 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
     const bovaEnd = closeAt(bench, row.exit_ts);
     const bovaReturn = bovaStart !== null && bovaEnd !== null ? signedReturn(row.direction, bovaStart, bovaEnd) : null;
     const details = jsonObject(row.details);
+    const ownMomentum = causalReturn(historySeries.get(`${row.asset_id}|${row.timeframe}`) ?? [], row.generated_at, RESEARCH_LOOKBACK_BARS);
+    const bovaMomentum = bova ? causalReturn(historySeries.get(`${bova.id}|${row.timeframe}`) ?? [], row.generated_at, RESEARCH_LOOKBACK_BARS) : null;
+    const directionalOwnMomentum = ownMomentum === null ? null : row.direction === "short" ? -ownMomentum : ownMomentum;
+    const directionalBovaMomentum = bovaMomentum === null ? null : row.direction === "short" ? -bovaMomentum : bovaMomentum;
     return {
       ...row,
       symbol: assetMap.get(row.asset_id) ?? "Sem vínculo",
@@ -324,6 +393,7 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
       incrementalBova: opportunityReturn !== null && bovaReturn !== null ? opportunityReturn - bovaReturn : null,
       snapshot: snapshotOf(row),
       divergence: extractDivergence(details),
+      relativeStrength20: directionalOwnMomentum !== null && directionalBovaMomentum !== null ? directionalOwnMomentum - directionalBovaMomentum : null,
     };
   });
 
@@ -380,6 +450,46 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
     section("priority-adx", "ADX ≥ 25 + Compra", "Grupo destacado antes desta análise.", observations.filter((row) => row.direction === "long" && (num(row.snapshot["adx14"]) ?? -Infinity) >= 25), () => "Grupo completo"),
     section("priority-setup", "SETUP01 + Compra", "Grupo destacado antes desta análise.", observations.filter((row) => row.direction === "long" && row.setup === "SETUP01"), () => "Grupo completo"),
   ];
+  const hasRelativeStrength = (row: Observation) => row.relativeStrength20 === null ? null : row.relativeStrength20 > 0;
+  const hasAbnormalVolume = (row: Observation) => {
+    const value = num(row.snapshot["relative_volume"]);
+    return value === null ? null : value >= 2;
+  };
+  const hasCombinedSignal = (row: Observation) => {
+    const strength = hasRelativeStrength(row);
+    const volume = hasAbnormalVolume(row);
+    return strength === null || volume === null ? null : strength && volume;
+  };
+  const signalHypotheses = [
+    hypothesisSection(
+      "research-relative-strength",
+      "Força relativa contra o BOVA11",
+      "Nos 20 candles anteriores à decisão, o ativo avançava mais que o BOVA11 na direção da operação. Janela e corte foram fixados antes da leitura do OOS.",
+      observations,
+      hasRelativeStrength,
+    ),
+    hypothesisSection(
+      "research-abnormal-volume",
+      "Volume anormal",
+      "Volume no candle da decisão igual ou superior a 2 vezes a média causal dos 20 candles anteriores.",
+      observations,
+      hasAbnormalVolume,
+    ),
+    hypothesisSection(
+      "research-strength-volume",
+      "Força relativa + volume anormal",
+      "Interação conservadora: as duas condições anteriores precisam estar presentes ao mesmo tempo; nenhum outro corte foi procurado.",
+      observations,
+      hasCombinedSignal,
+    ),
+  ];
+  const replicated = signalHypotheses.filter((item) => item.classification === "EVIDÊNCIA PROMISSORA");
+  const enough = signalHypotheses.filter((item) => item.classification !== "DADOS INSUFICIENTES");
+  const researchSummary = replicated.length
+    ? `${replicated.map((item) => item.title).join(" e ")} apresentou valor incremental positivo e preciso no Desenvolvimento e no OOS. Isso justifica validação prospectiva, não uso financeiro automático.`
+    : enough.length
+      ? "Nenhuma das três hipóteses apresentou valor incremental positivo e preciso nos dois períodos. Elas não justificam uma nova versão do motor neste momento."
+      : "As três hipóteses ainda têm amostra insuficiente para uma conclusão confiável.";
   const approvals = section("approval", "Aprovadas × Rejeitadas", "Categorias registradas pelo Engine 1.0, sem recálculo.", observations, (row) => {
     if (row.decision_status === "APROVADO") return "Aprovadas";
     if (row.decision_status === "APROVADO COM RESSALVAS") return "Aprovadas com ressalvas";
@@ -452,6 +562,13 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
     factors,
     interactions,
     priorityGroups,
+    signalResearch: {
+      registeredAt: RESEARCH_REGISTERED_AT,
+      lookbackBars: RESEARCH_LOOKBACK_BARS,
+      summary: researchSummary,
+      relativeStrengthCoverage: observations.filter((row) => row.relativeStrength20 !== null).length,
+      hypotheses: signalHypotheses,
+    },
     approvals,
     scores: [
       scoreRelationship("Opportunity Score", (row) => num(row.opportunity_score)),
@@ -462,6 +579,7 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
       "Subscores numéricos de tendência, momentum, volume, volatilidade, estrutura e contexto não foram persistidos integralmente no replay 1.0; os indicadores-base disponíveis são apresentados sem reconstrução retroativa.",
       "Divergência exata só foi persistida quando superou 20; abaixo disso, o relatório mostra apenas ‘≤ 20’.",
       "IBOV: cadastrado, mas sem candles armazenados para esta amostra; não foi substituído pelo BOVA11.",
+      "Liquidez financeira não foi persistida de forma comparável no replay; volume relativo foi testado sozinho, sem usar uma aproximação silenciosa de liquidez.",
     ],
     criteria: [
       "As faixas foram definidas antes da leitura do resultado e não são otimizadas.",
