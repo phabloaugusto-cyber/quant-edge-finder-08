@@ -64,6 +64,17 @@ interface ResearchHypothesis {
   condition: (operation: Operation, costPct: number) => boolean | null;
 }
 
+interface ResearchResult extends ResearchHypothesis {
+  known: number;
+  present: Operation[];
+  absent: Operation[];
+  dev: SimulationSummary;
+  oos: SimulationSummary;
+  absentDev: SimulationSummary;
+  absentOos: SimulationSummary;
+  verdict: string;
+}
+
 const APPROVED = ["APROVADO", "APROVADO COM RESSALVAS"];
 const REJECTED = ["REJEITADO", "DADOS INSUFICIENTES"];
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -182,12 +193,14 @@ function InvestmentSimulationPage() {
     const absent = known.filter((operation) => hypothesis.condition(operation, totalCostPct) === false);
     const dev = summarize(present.filter((operation) => operation.split === "development"));
     const oos = summarize(present.filter((operation) => operation.split === "oos"));
+    const absentDev = summarize(absent.filter((operation) => operation.split === "development"));
+    const absentOos = summarize(absent.filter((operation) => operation.split === "oos"));
     const verdict = dev.n < MIN_RESEARCH_N || oos.n < MIN_RESEARCH_N
       ? "Amostra insuficiente"
       : dev.netProfit > 0 && oos.netProfit > 0 && dev.netProfit > dev.ownProfit && oos.netProfit > oos.ownProfit && dev.netProfit > dev.bovaProfit && oos.netProfit > oos.bovaProfit
         ? "Replicou no OOS"
         : dev.netProfit > 0 && oos.netProfit <= 0 ? "Não replicou no OOS" : "Sem vantagem confirmada";
-    return { ...hypothesis, known: known.length, present, absent, dev, oos, verdict };
+    return { ...hypothesis, known: known.length, present, absent, dev, oos, absentDev, absentOos, verdict };
   });
 
   if (isPending) return <AppShell><PageHeader title="Investimentos Simulados" subtitle="Convertendo os resultados históricos em valores financeiros…" /><Panel><p className="text-sm text-muted-foreground">Carregando oportunidades concluídas e comparações de mercado.</p></Panel></AppShell>;
@@ -312,20 +325,22 @@ function ComparisonCard({ label, summary }: { label: string; summary: Simulation
   return <div className="rounded-md border border-border p-4"><p className="label-caps">{label}</p><p className={`num mt-2 text-2xl font-semibold ${positive ? "text-success" : "text-destructive"}`}>{money(summary.netProfit)}</p><p className="mt-1 text-xs text-muted-foreground">{summary.n} operações · {money(summary.invested)} destinados · {pct(summary.netReturn)} após custos</p></div>;
 }
 
-function ResearchBlock({ item, universeN }: { item: ReturnType<typeof RESEARCH_HYPOTHESES[number]["condition"]> extends never ? never : { title: string; description: string; known: number; present: Operation[]; absent: Operation[]; dev: SimulationSummary; oos: SimulationSummary; verdict: string }; universeN: number }) {
+function ResearchBlock({ item, universeN }: { item: ResearchResult; universeN: number }) {
   const reduction = universeN ? (1 - item.present.length / universeN) * 100 : 0;
   return <section className="rounded-md border border-border p-3">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">{item.description}</p></div><span className={`text-xs font-medium ${item.verdict === "Replicou no OOS" ? "text-success" : item.verdict === "Não replicou no OOS" ? "text-destructive" : "text-warning"}`}>{item.verdict}</span></div>
     <p className="mt-2 text-xs text-muted-foreground">Condição presente em {item.present.length} de {item.known} casos comparáveis · redução de frequência de {reduction.toFixed(1)}% · condição ausente em {item.absent.length}.</p>
-    <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[920px] text-xs"><thead><tr className="label-caps border-b border-border text-left"><th className="pb-2">Período</th><th className="pb-2 text-right">N</th><th className="pb-2 text-right">Bruto</th><th className="pb-2 text-right">Custos</th><th className="pb-2 text-right">Líquido</th><th className="pb-2 text-right">Média/op.</th><th className="pb-2 text-right">Vitórias</th><th className="pb-2 text-right">Próprio ativo</th><th className="pb-2 text-right">Dif. ativo</th><th className="pb-2 text-right">BOVA11</th><th className="pb-2 text-right">Dif. BOVA11</th><th className="pb-2 text-right">Custo máximo</th></tr></thead><tbody>
-      <ResearchRow label="Desenvolvimento" summary={item.dev} />
-      <ResearchRow label="OOS" summary={item.oos} />
+    <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[1040px] text-xs"><thead><tr className="label-caps border-b border-border text-left"><th className="pb-2">Grupo</th><th className="pb-2">Período</th><th className="pb-2 text-right">N</th><th className="pb-2 text-right">Bruto</th><th className="pb-2 text-right">Custos</th><th className="pb-2 text-right">Líquido</th><th className="pb-2 text-right">Média/op.</th><th className="pb-2 text-right">Vitórias</th><th className="pb-2 text-right">Próprio ativo</th><th className="pb-2 text-right">Dif. ativo</th><th className="pb-2 text-right">BOVA11</th><th className="pb-2 text-right">Dif. BOVA11</th><th className="pb-2 text-right">Custo máximo</th></tr></thead><tbody>
+      <ResearchRow group="Presente" label="Desenvolvimento" summary={item.dev} />
+      <ResearchRow group="Presente" label="OOS" summary={item.oos} />
+      <ResearchRow group="Ausente" label="Desenvolvimento" summary={item.absentDev} />
+      <ResearchRow group="Ausente" label="OOS" summary={item.absentOos} />
     </tbody></table></div>
   </section>;
 }
 
-function ResearchRow({ label, summary }: { label: string; summary: SimulationSummary }) {
+function ResearchRow({ group, label, summary }: { group: string; label: string; summary: SimulationSummary }) {
   const average = summary.n ? summary.netProfit / summary.n : 0;
   const maxCost = summary.n ? summary.grossProfit / summary.n : 0;
-  return <tr className="border-b border-border/60"><td className="py-2">{label}</td><td className={`num text-right ${summary.n < MIN_RESEARCH_N ? "text-warning" : ""}`}>{summary.n}{summary.n < MIN_RESEARCH_N ? "*" : ""}</td><td className="num text-right">{money(summary.grossProfit)}</td><td className="num text-right">{money(summary.totalCosts)}</td><td className={`num text-right ${summary.netProfit >= 0 ? "text-success" : "text-destructive"}`}>{money(summary.netProfit)}</td><td className="num text-right">{money(average)}</td><td className="num text-right">{summary.wins}/{summary.n}</td><td className="num text-right">{money(summary.ownProfit)}</td><td className="num text-right">{money(summary.netProfit - summary.ownProfit)}</td><td className="num text-right">{summary.bovaN ? money(summary.bovaProfit) : "—"}</td><td className="num text-right">{summary.bovaN ? money(summary.netProfit - summary.bovaProfit) : "—"}</td><td className="num text-right">{pct(maxCost)}</td></tr>;
+  return <tr className="border-b border-border/60"><td className="py-2">{group}</td><td>{label}</td><td className={`num text-right ${summary.n < MIN_RESEARCH_N ? "text-warning" : ""}`}>{summary.n}{summary.n < MIN_RESEARCH_N ? "*" : ""}</td><td className="num text-right">{money(summary.grossProfit)}</td><td className="num text-right">{money(summary.totalCosts)}</td><td className={`num text-right ${summary.netProfit >= 0 ? "text-success" : "text-destructive"}`}>{money(summary.netProfit)}</td><td className="num text-right">{money(average)}</td><td className="num text-right">{summary.wins}/{summary.n}</td><td className="num text-right">{money(summary.ownProfit)}</td><td className="num text-right">{money(summary.netProfit - summary.ownProfit)}</td><td className="num text-right">{summary.bovaN ? money(summary.bovaProfit) : "—"}</td><td className="num text-right">{summary.bovaN ? money(summary.netProfit - summary.bovaProfit) : "—"}</td><td className="num text-right">{pct(maxCost)}</td></tr>;
 }
