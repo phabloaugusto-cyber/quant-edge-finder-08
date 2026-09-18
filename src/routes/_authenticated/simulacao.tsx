@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { AlertTriangle, CircleDollarSign } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, CircleDollarSign, FlaskConical } from "lucide-react";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,9 @@ interface Operation {
   timeframe: string;
   generatedAt: string;
   rawReturnPct: number;
+  targetMovePct: number | null;
+  relativeStrength20: number | null;
+  relativeVolume: number | null;
   ownAssetReturnPct: number;
   bovaReturnPct: number | null;
   split: "development" | "oos";
@@ -54,11 +57,50 @@ interface SimulationSummary {
   bovaN: number;
 }
 
+interface ResearchHypothesis {
+  key: string;
+  title: string;
+  description: string;
+  condition: (operation: Operation, costPct: number) => boolean | null;
+}
+
+interface ResearchResult extends ResearchHypothesis {
+  known: number;
+  present: Operation[];
+  absent: Operation[];
+  dev: SimulationSummary;
+  oos: SimulationSummary;
+  absentDev: SimulationSummary;
+  absentOos: SimulationSummary;
+  verdict: string;
+}
+
 const APPROVED = ["APROVADO", "APROVADO COM RESSALVAS"];
 const REJECTED = ["REJEITADO", "DADOS INSUFICIENTES"];
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const money = (value: number) => brl.format(value);
 const pct = (value: number | null) => value === null || !Number.isFinite(value) ? "—" : `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
+const MIN_RESEARCH_N = 30;
+const RESEARCH_HYPOTHESES: ResearchHypothesis[] = [
+  {
+    key: "viable-move",
+    title: "Movimento economicamente viável",
+    description: "O alvo planejado na decisão era pelo menos 3 vezes maior que o custo total configurado.",
+    condition: (operation, costPct) => operation.targetMovePct === null ? null : operation.targetMovePct >= costPct * 3,
+  },
+  {
+    key: "viable-strength",
+    title: "Viabilidade + força relativa",
+    description: "Além do alvo viável, o ativo superava o BOVA11 nos 20 candles anteriores, na direção da operação.",
+    condition: (operation, costPct) => operation.targetMovePct === null || operation.relativeStrength20 === null ? null : operation.targetMovePct >= costPct * 3 && operation.relativeStrength20 > 0,
+  },
+  {
+    key: "viable-strength-volume",
+    title: "Viabilidade + força relativa + volume",
+    description: "Reúne alvo viável, força relativa positiva e volume relativo de pelo menos 2 vezes a média.",
+    condition: (operation, costPct) => operation.targetMovePct === null || operation.relativeStrength20 === null || operation.relativeVolume === null ? null : operation.targetMovePct >= costPct * 3 && operation.relativeStrength20 > 0 && operation.relativeVolume >= 2,
+  },
+];
 
 function numberInput(value: string, fallback = 0) {
   const parsed = Number(value.replace(",", "."));
@@ -80,6 +122,7 @@ function InvestmentSimulationPage() {
   const [exchangeFee, setExchangeFee] = useState("0,03");
   const [spread, setSpread] = useState("0,10");
   const [slippage, setSlippage] = useState("0,10");
+  const [researchOpen, setResearchOpen] = useState(true);
 
   const { data, isPending, error } = useQuery({
     queryKey: ["investment-simulation", runId ?? "latest"],
@@ -92,12 +135,17 @@ function InvestmentSimulationPage() {
     spread: numberInput(spread),
     slippage: numberInput(slippage),
   }), [brokerage, exchangeFee, spread, slippage]);
+  const totalCostPct = costs.exchangeFee * 2 + costs.spread + costs.slippage + costs.brokerage * 2;
 
   const operations = (data?.operations ?? []) as Operation[];
   const selected = operations.filter((operation) => {
     const operationGroup = groupOf(operation);
     const groupMatches = group === "both" ? operationGroup === "approved" || operationGroup === "rejected" : operationGroup === group;
     return groupMatches && (split === "all" || operation.split === split);
+  });
+  const researchUniverse = operations.filter((operation) => {
+    const operationGroup = groupOf(operation);
+    return group === "both" ? operationGroup === "approved" || operationGroup === "rejected" : operationGroup === group;
   });
 
   const summarize = (rows: Operation[]) => {
@@ -139,6 +187,21 @@ function InvestmentSimulationPage() {
     }
     return [...map.entries()].map(([key, rows]) => ({ key, ...summarize(rows) })).sort((a, b) => b.n - a.n);
   }, [selected, costs]);
+  const research = RESEARCH_HYPOTHESES.map((hypothesis) => {
+    const known = researchUniverse.filter((operation) => hypothesis.condition(operation, totalCostPct) !== null);
+    const present = known.filter((operation) => hypothesis.condition(operation, totalCostPct) === true);
+    const absent = known.filter((operation) => hypothesis.condition(operation, totalCostPct) === false);
+    const dev = summarize(present.filter((operation) => operation.split === "development"));
+    const oos = summarize(present.filter((operation) => operation.split === "oos"));
+    const absentDev = summarize(absent.filter((operation) => operation.split === "development"));
+    const absentOos = summarize(absent.filter((operation) => operation.split === "oos"));
+    const verdict = dev.n < MIN_RESEARCH_N || oos.n < MIN_RESEARCH_N
+      ? "Amostra insuficiente"
+      : dev.netProfit > 0 && oos.netProfit > 0 && dev.netProfit > dev.ownProfit && oos.netProfit > oos.ownProfit && dev.netProfit > dev.bovaProfit && oos.netProfit > oos.bovaProfit
+        ? "Replicou no OOS"
+        : dev.netProfit > 0 && oos.netProfit <= 0 ? "Não replicou no OOS" : "Sem vantagem confirmada";
+    return { ...hypothesis, known: known.length, present, absent, dev, oos, absentDev, absentOos, verdict };
+  });
 
   if (isPending) return <AppShell><PageHeader title="Investimentos Simulados" subtitle="Convertendo os resultados históricos em valores financeiros…" /><Panel><p className="text-sm text-muted-foreground">Carregando oportunidades concluídas e comparações de mercado.</p></Panel></AppShell>;
   if (error || !data?.selectedRun) return <AppShell><PageHeader title="Investimentos Simulados" /><Panel><p role="alert" className="text-sm text-destructive">Não foi possível montar a simulação: {error instanceof Error ? error.message : "nenhum teste histórico concluído"}.</p></Panel></AppShell>;
@@ -230,7 +293,19 @@ function InvestmentSimulationPage() {
         <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-sm"><thead><tr className="label-caps border-b border-border text-left"><th className="pb-2">Grupo</th><th className="pb-2 text-right">N</th><th className="pb-2 text-right">Resultado bruto</th><th className="pb-2 text-right">Custos</th><th className="pb-2 text-right">Resultado final</th><th className="pb-2 text-right">Retorno</th></tr></thead><tbody>{breakdown.map((row) => <tr key={row.key} className="border-b border-border/60"><td className="py-2">{row.key}</td><td className="num text-right">{row.n}</td><td className="num text-right">{money(row.grossProfit)}</td><td className="num text-right">{money(row.totalCosts)}</td><td className={`num text-right ${row.netProfit >= 0 ? "text-success" : "text-destructive"}`}>{money(row.netProfit)}</td><td className="num text-right">{pct(row.netReturn)}</td></tr>)}</tbody></table></div>
       </Panel>
 
-      <Panel title="8. O que esta conta não inclui">
+      <Panel title="8. Pesquisa para lucro" className="mb-4">
+        <Button variant="ghost" onClick={() => setResearchOpen((value) => !value)} className="h-auto w-full justify-start px-0 py-1 text-left">
+          {researchOpen ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0" />}
+          <span className="min-w-0 flex-1"><span className="block font-medium">Três testes fixos de seletividade após custos</span><span className="block whitespace-normal text-xs font-normal text-muted-foreground">Procura menos operações com espaço financeiro maior, sem alterar os Engines.</span></span>
+        </Button>
+        {researchOpen ? <div className="mt-4 space-y-4 border-t border-border pt-4">
+          <div className="flex items-start gap-3"><FlaskConical className="mt-0.5 size-5 shrink-0 text-primary" /><p className="text-sm text-muted-foreground">O custo total atual equivale a {pct(totalCostPct)} por operação de R$ 100. O grupo selecionado acima é analisado, mas Desenvolvimento e OOS permanecem separados.</p></div>
+          {research.map((item) => <ResearchBlock key={item.key} item={item} universeN={researchUniverse.length} />)}
+          <p className="text-xs text-muted-foreground">Os cortes foram registrados antes desta leitura: alvo ≥ 3× custos, força relativa positiva em 20 candles e volume ≥ 2×. Resultado positivo apenas indica candidato para acompanhamento futuro.</p>
+        </div> : null}
+      </Panel>
+
+      <Panel title="9. O que esta conta não inclui">
         <div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" /><div className="space-y-2 text-sm text-muted-foreground"><p>Impostos e dividendos não estão incluídos. O imposto depende das suas outras operações, prejuízos acumulados, tipo de operação e regras vigentes.</p><p>Spread e diferença de execução são estimativas. Quantidades fracionárias foram usadas para que cada oportunidade receba exatamente R$ 100.</p><p>Esta é uma leitura histórica dos resultados já registrados, não uma promessa de retorno nem recomendação de investimento.</p><p className="font-medium text-foreground">Nenhum Engine, regra ou decisão histórica foi alterado.</p></div></div>
       </Panel>
     </AppShell>
@@ -248,4 +323,24 @@ function ComparisonRow({ label, n, profit, base }: { label: string; n: number; p
 function ComparisonCard({ label, summary }: { label: string; summary: SimulationSummary }) {
   const positive = summary.netProfit >= 0;
   return <div className="rounded-md border border-border p-4"><p className="label-caps">{label}</p><p className={`num mt-2 text-2xl font-semibold ${positive ? "text-success" : "text-destructive"}`}>{money(summary.netProfit)}</p><p className="mt-1 text-xs text-muted-foreground">{summary.n} operações · {money(summary.invested)} destinados · {pct(summary.netReturn)} após custos</p></div>;
+}
+
+function ResearchBlock({ item, universeN }: { item: ResearchResult; universeN: number }) {
+  const reduction = universeN ? (1 - item.present.length / universeN) * 100 : 0;
+  return <section className="rounded-md border border-border p-3">
+    <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">{item.description}</p></div><span className={`text-xs font-medium ${item.verdict === "Replicou no OOS" ? "text-success" : item.verdict === "Não replicou no OOS" ? "text-destructive" : "text-warning"}`}>{item.verdict}</span></div>
+    <p className="mt-2 text-xs text-muted-foreground">Condição presente em {item.present.length} de {item.known} casos comparáveis · redução de frequência de {reduction.toFixed(1)}% · condição ausente em {item.absent.length}.</p>
+    <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[1040px] text-xs"><thead><tr className="label-caps border-b border-border text-left"><th className="pb-2">Grupo</th><th className="pb-2">Período</th><th className="pb-2 text-right">N</th><th className="pb-2 text-right">Bruto</th><th className="pb-2 text-right">Custos</th><th className="pb-2 text-right">Líquido</th><th className="pb-2 text-right">Média/op.</th><th className="pb-2 text-right">Vitórias</th><th className="pb-2 text-right">Próprio ativo</th><th className="pb-2 text-right">Dif. ativo</th><th className="pb-2 text-right">BOVA11</th><th className="pb-2 text-right">Dif. BOVA11</th><th className="pb-2 text-right">Custo máximo</th></tr></thead><tbody>
+      <ResearchRow group="Presente" label="Desenvolvimento" summary={item.dev} />
+      <ResearchRow group="Presente" label="OOS" summary={item.oos} />
+      <ResearchRow group="Ausente" label="Desenvolvimento" summary={item.absentDev} />
+      <ResearchRow group="Ausente" label="OOS" summary={item.absentOos} />
+    </tbody></table></div>
+  </section>;
+}
+
+function ResearchRow({ group, label, summary }: { group: string; label: string; summary: SimulationSummary }) {
+  const average = summary.n ? summary.netProfit / summary.n : 0;
+  const maxCost = summary.n ? summary.grossProfit / summary.n : 0;
+  return <tr className="border-b border-border/60"><td className="py-2">{group}</td><td>{label}</td><td className={`num text-right ${summary.n < MIN_RESEARCH_N ? "text-warning" : ""}`}>{summary.n}{summary.n < MIN_RESEARCH_N ? "*" : ""}</td><td className="num text-right">{money(summary.grossProfit)}</td><td className="num text-right">{money(summary.totalCosts)}</td><td className={`num text-right ${summary.netProfit >= 0 ? "text-success" : "text-destructive"}`}>{money(summary.netProfit)}</td><td className="num text-right">{money(average)}</td><td className="num text-right">{summary.wins}/{summary.n}</td><td className="num text-right">{money(summary.ownProfit)}</td><td className="num text-right">{money(summary.netProfit - summary.ownProfit)}</td><td className="num text-right">{summary.bovaN ? money(summary.bovaProfit) : "—"}</td><td className="num text-right">{summary.bovaN ? money(summary.netProfit - summary.bovaProfit) : "—"}</td><td className="num text-right">{pct(maxCost)}</td></tr>;
 }
