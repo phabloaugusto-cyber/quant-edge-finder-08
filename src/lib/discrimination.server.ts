@@ -471,7 +471,7 @@ export async function buildDiscriminationReport(): Promise<DiscriminationReport>
     hypothesisSection(
       "research-abnormal-volume",
       "Volume anormal",
-      "Volume no candle da decisão igual ou superior a 2 vezes a média causal dos 20 candles anteriores.",
+      "Volume no candle da decisão igual ou superior a 2 vezes a média móvel causal de 20 candles encerrada na decisão.",
       observations,
       hasAbnormalVolume,
     ),
