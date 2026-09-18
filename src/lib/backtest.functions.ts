@@ -2,7 +2,6 @@
 // Toda a execução acontece no servidor; o Engine 1.0 permanece congelado.
 
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export interface BacktestPlanInput {
   symbols: string[];
@@ -12,7 +11,6 @@ export interface BacktestPlanInput {
 }
 
 export const estimateBacktestFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: BacktestPlanInput) => d)
   .handler(async ({ data }) => {
     const { estimateBacktest } = await import("@/lib/backtest/replay.server");
@@ -20,11 +18,10 @@ export const estimateBacktestFn = createServerFn({ method: "POST" })
   });
 
 export const createBacktestRunFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator(
     (d: BacktestPlanInput & { label: string; qualityMode: "all" | "good_only"; oosStart: string | null }) => d,
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { ENGINE_VERSION } = await import("@/lib/analysis/scoring");
     const { data: row, error } = await supabaseAdmin
@@ -40,7 +37,7 @@ export const createBacktestRunFn = createServerFn({ method: "POST" })
         quality_mode: data.qualityMode,
         status: "pending",
         stage: "Carregando candles",
-        created_by: context.userId,
+        created_by: null,
       })
       .select("id")
       .single();
@@ -49,11 +46,10 @@ export const createBacktestRunFn = createServerFn({ method: "POST" })
   });
 
 export const createComparisonRunFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator(
     (d: BacktestPlanInput & { label: string; qualityMode: "all" | "good_only"; oosStart: string | null }) => d,
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { ensureEngine11Frozen } = await import("@/lib/analysis/engine-1.1/registry.server");
     await ensureEngine11Frozen();
@@ -67,7 +63,7 @@ export const createComparisonRunFn = createServerFn({ method: "POST" })
       quality_mode: data.qualityMode,
       status: "pending",
       stage: "Carregando candles",
-      created_by: context.userId,
+      created_by: null,
       comparison_id: comparisonId,
     };
     const { data: rows, error } = await supabaseAdmin
@@ -85,7 +81,6 @@ export const createComparisonRunFn = createServerFn({ method: "POST" })
   });
 
 export const stepBacktestFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { runId: string }) => d)
   .handler(async ({ data }) => {
     const { stepBacktest } = await import("@/lib/backtest/replay.server");

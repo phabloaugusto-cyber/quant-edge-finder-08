@@ -1,6 +1,7 @@
 # Roadmap — Quant Terminal
 
 ## Concluído
+- [x] Acesso direto sem login pelo endereço do Quant Terminal, conforme opção consciente por uso público.
 - [x] Engine 1.1 experimental isolado: comparação pareada com o 1.0 no backtest, distinção entre ausência e evidência negativa, elegibilidade por timeframe e contexto auditável de regime/direção e barreiras, sem participação na Forward Validation.
 - [x] Etapa 1 — Arquitetura base: banco completo (ativos, candles, indicadores, regimes, estratégias/versões, setups, sinais + subscores + fatores, risk analysis, paper trades, resultados, backtests, métricas, alertas, logs, provedores, configurações), RLS (leitura autenticada / escrita admin), autenticação (e-mail + Google), primeiro usuário vira admin.
 - [x] Interface dark premium (painel, ativos, página do ativo, performance, system health, administração configurável).
@@ -35,4 +36,3 @@
 - [x] Ciclo automático: cron de análise dispara o Outcome Engine; execução manual no Analytics Audit
 - [x] Relatório simples de cada execução da Auditoria, visível na tela e disponível em PDF
 - [x] Diagnóstico de Discriminação somente leitura: fatores e interações contra benchmarks do ativo e BOVA11, separados entre Desenvolvimento e OOS
-- [ ] Remover a exigência de login e liberar o uso completo da interface pelo endereço público.
