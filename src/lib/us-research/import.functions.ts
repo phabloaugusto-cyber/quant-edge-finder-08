@@ -6,8 +6,8 @@ export const importUsChunkFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { symbol: "SPY" | "QQQ"; filename: string; text: string }) => z.object({ symbol: z.enum(["SPY", "QQQ"]), filename: z.string().min(1).max(200), text: z.string().min(1).max(500_000) }).parse(input))
   .handler(async ({ data, context }) => {
-    const { data: role } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "admin").maybeSingle();
-    if (!role) throw new Error("Somente o administrador pode importar dados.");
+    const { data: isAdmin, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (roleError || !isAdmin) throw new Error("Somente o administrador pode importar dados.");
     const { parseFirstRateCsv, aggregateSession } = await import("./csv");
     const parsed = parseFirstRateCsv(data.text);
     if (!parsed.candles.length) throw new Error("Nenhum candle válido da sessão regular encontrado.");
