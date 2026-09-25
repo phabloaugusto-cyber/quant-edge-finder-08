@@ -494,7 +494,7 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
         timeframe: t,
         ...asOfBias(context[t]!.candles, context[t]!.snaps, tsMs),
       })),
-      marketBias: benchmark ? asOfBias(benchmark.candles, benchmark.snaps, tsMs) : null,
+      marketBias: benchmark && benchmark.candles.length ? asOfBias(benchmark.candles, benchmark.snaps, tsMs) : null,
       // Calendário econômico histórico não existe na base: componente
       // explicitamente NÃO AVALIADO no replay (nunca aproximado).
       upcomingEvents: [],
