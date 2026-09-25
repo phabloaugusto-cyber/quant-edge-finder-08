@@ -8,7 +8,7 @@ export const Route = createFileRoute("/_authenticated/us-etfs")({
     { title: "Universo Experimental — US ETFs | Quant Terminal" },
     { name: "description", content: "Pesquisa isolada de SPY e QQQ com dados intradiários em Nova York." },
     { property: "og:title", content: "Universo Experimental — US ETFs | Quant Terminal" },
-    { property: "og:description", content: "Importação e pesquisa histórica de SPY e QQQ sem misturar resultados com a B3." },
+    { property: "og:description", content: "Pesquisa histórica separada de SPY e QQQ, ainda aguardando arquivos e acesso administrativo para importação." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
   component: UsEtfs,
@@ -33,6 +33,6 @@ function UsEtfs() {
     <Panel title="Importar histórico FirstRate Data" className="mt-4">
       <p className="text-sm text-muted-foreground">O envio de arquivos está bloqueado enquanto o acesso administrativo estiver adiado. A tela pública continua sem senha; nenhum visitante pode importar dados. Quando houver acesso protegido e arquivos CSV do SPY e QQQ, poderemos validar a importação de 1 minuto e os testes históricos.</p>
     </Panel>
-    <p className="mt-5 text-sm text-muted-foreground">Após importar, execute a pesquisa em <Link to="/backtest" className="text-primary underline">Teste Histórico</Link>, escolhendo o universo US. Nenhuma decisão ao vivo da B3 é alterada.</p>
+    <p className="mt-5 text-sm text-muted-foreground">Quando a importação estiver disponível e os arquivos tiverem sido conferidos, execute a pesquisa em <Link to="/backtest" className="text-primary underline">Teste Histórico</Link>, escolhendo o universo US. Nenhuma decisão ao vivo da B3 é alterada.</p>
   </AppShell>;
 }
