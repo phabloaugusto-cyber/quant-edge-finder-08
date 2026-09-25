@@ -412,8 +412,16 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
 
   let benchmark: { candles: Candle[]; snaps: (IndicatorSnapshot | null)[] } | null = null;
   if (asset.market === "US") {
-    // US_ETF_RESEARCH has no daily SPY series. Do not borrow the B3 benchmark.
-    benchmark = null;
+    // The only market context for US is SPY, derived from US regular-session
+    // 1m bars and timestamped at the close; never substitute BOVA11.
+    if (symbol === "SPY") benchmark = context["1d"] ?? null;
+    else {
+      const { data: spy } = await supabaseAdmin.from("assets").select("id").eq("symbol", "SPY").eq("market", "US").maybeSingle();
+      if (spy) {
+        const bc = await loadCandlesUpTo(spy.id, "1d", endIso);
+        benchmark = { candles: bc, snaps: snapshotSeries(bc, 252) };
+      }
+    }
   } else if (symbol === BENCHMARK_SYMBOL) {
     benchmark = context["1d"] ?? null;
   } else {
@@ -486,7 +494,7 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
         timeframe: t,
         ...asOfBias(context[t]!.candles, context[t]!.snaps, tsMs),
       })),
-      marketBias: benchmark ? asOfBias(benchmark.candles, benchmark.snaps, tsMs) : null,
+      marketBias: benchmark && benchmark.candles.length ? asOfBias(benchmark.candles, benchmark.snaps, tsMs) : null,
       // Calendário econômico histórico não existe na base: componente
       // explicitamente NÃO AVALIADO no replay (nunca aproximado).
       upcomingEvents: [],
@@ -595,8 +603,8 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
         },
          market: asset.market,
          universe: asset.market === "US" ? "US_ETF_RESEARCH" : "B3",
-         not_evaluated: asset.market === "US"
-           ? ["calendário econômico histórico (dado inexistente na base)", "viés diário do índice: SPY 1d indisponível; sem substituição B3", "contexto diário do próprio ativo indisponível"]
+          not_evaluated: asset.market === "US"
+            ? ["calendário econômico histórico (dado inexistente na base)", ...(!benchmark?.candles.length ? ["SPY diário indisponível; não substituído por B3"] : []), ...(!context["1d"]?.candles.length ? ["contexto diário do próprio ativo indisponível"] : [])]
            : ["calendário econômico histórico (dado inexistente na base)"],
         setup: { code: decision.match.code, name: decision.match.name, reason: decision.match.reason },
         verdict: decision.verdict,

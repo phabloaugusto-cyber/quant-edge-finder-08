@@ -11,7 +11,8 @@ export function nyTimestamp(raw: string): string | null {
   const y = m[1] ?? "", mo = m[2] ?? "", d = m[3] ?? "", h = m[4] ?? "", min = m[5] ?? "";
   const day = `${y}-${mo}-${d}`;
   const minute = Number(h) * 60 + Number(min);
-  if (new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) !== day || minute > 1439) return null;
+  const midnight = new Date(`${day}T00:00:00Z`);
+  if (!Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== day || minute > 1439) return null;
   const approx = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(min));
   const matches = [4, 5].map((offset) => approx + offset * 3_600_000)
     .filter((ms) => { const p = localParts(ms); return p.day === day && p.minute === minute; });
@@ -56,16 +57,27 @@ export function parseFirstRateCsv(text: string): ParsedFile {
   }
   return result;
 }
-export function aggregateSession(candles: RawCandle[], size: 15 | 60): RawCandle[] {
+export function aggregateSession(candles: RawCandle[], size: 15 | 60 | 390): RawCandle[] {
   const bars = new Map<string, RawCandle>();
+  const counts = new Map<string, number>();
+  const expected = new Map<string, number>();
   for (const c of candles) {
     const p = localParts(Date.parse(c.ts));
     if (p.minute < 570 || p.minute >= 960) continue;
     const start = p.minute - (p.minute - 570) % size;
     const bucket = p.day + ":" + start;
+    counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
+    expected.set(bucket, Math.min(size, 960 - start));
+    // Aggregates become available at the END of their window, not at the
+    // first minute; otherwise context/replay would see future OHLCV values.
+    const endMinute = Math.min(960, start + size);
+    const ts = nyTimestamp(`${p.day} ${String(Math.floor(endMinute / 60)).padStart(2, "0")}:${String(endMinute % 60).padStart(2, "0")}`);
+    if (!ts) throw new Error(`Horário agregado inválido: ${p.day}`);
     const current = bars.get(bucket);
-    if (!current) bars.set(bucket, { ...c });
+    if (!current) bars.set(bucket, { ...c, ts });
     else bars.set(bucket, { ...current, high: Math.max(current.high, c.high), low: Math.min(current.low, c.low), close: c.close, volume: current.volume + c.volume });
   }
-  return [...bars.values()];
+  // A partial bucket would present an incomplete close/high/low/volume as a
+  // finished candle. Omit it instead of silently manufacturing valid history.
+  return [...bars.entries()].filter(([key]) => counts.get(key) === expected.get(key)).map(([, bar]) => bar);
 }
