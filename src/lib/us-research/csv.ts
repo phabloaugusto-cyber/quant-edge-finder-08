@@ -23,21 +23,24 @@ export function parseFirstRateCsv(text: string): ParsedFile {
   const header = lines.shift()?.toLowerCase().split(",").map((s) => s.trim()) ?? [];
   const positions = ["timestamp", "open", "high", "low", "close", "volume"].map((key) => header.indexOf(key));
   if (positions.some((n) => n < 0)) throw new Error("CSV precisa das colunas timestamp, open, high, low, close e volume.");
+  const [tsIndex, openIndex, highIndex, lowIndex, closeIndex, volumeIndex] = positions;
+  if ([tsIndex, openIndex, highIndex, lowIndex, closeIndex, volumeIndex].some((n) => n === undefined || n < 0)) throw new Error("Cabeçalho inválido.");
   const byTs = new Map<string, RawCandle>();
   const result: ParsedFile = { candles: [], received: 0, invalid: 0, outsideSession: 0, duplicates: 0, zeroVolume: 0, inconsistentOhlc: 0, gaps: 0, first: null, last: null, coverage: "Cobertura de feriados e encerramentos antecipados não verificada", errors: [] };
   for (const [index, line] of lines.entries()) {
     if (!line.trim()) continue;
     result.received++;
     const cols = line.split(",").map((s) => s.trim().replace(/^"|"$/g, ""));
-    const raw = cols[positions[0]] ?? "";
+    const raw = cols[tsIndex] ?? "";
     const ts = nyTimestamp(raw);
-    const nums = positions.slice(1).map((n) => Number(cols[n]));
+    const nums = [openIndex, highIndex, lowIndex, closeIndex, volumeIndex].map((n) => Number(cols[n]));
     if (!ts || nums.some((n) => !Number.isFinite(n)) || nums.some((n) => n < 0) || nums.slice(0, 4).some((n) => n === 0)) {
       result.invalid++; if (result.errors.length < 10) result.errors.push(`Linha ${index + 2}: horário ou valores inválidos`); continue;
     }
     const p = localParts(Date.parse(ts));
     if (p.minute < 570 || p.minute >= 960 || new Date(ts).getUTCDay() % 6 === 0) { result.outsideSession++; continue; }
     const [open, high, low, close, volume] = nums;
+    if ([open, high, low, close, volume].some((n) => n === undefined)) continue;
     if (high < Math.max(open, close, low) || low > Math.min(open, close, high)) {
       result.inconsistentOhlc++; result.invalid++; if (result.errors.length < 10) result.errors.push(`Linha ${index + 2}: OHLC inconsistente`); continue;
     }
@@ -50,6 +53,7 @@ export function parseFirstRateCsv(text: string): ParsedFile {
   result.last = result.candles.at(-1)?.ts ?? null;
   for (let i = 1; i < result.candles.length; i++) {
     const prev = result.candles[i - 1]; const curr = result.candles[i];
+    if (!prev || !curr) continue;
     if (localParts(Date.parse(prev.ts)).day === localParts(Date.parse(curr.ts)).day) result.gaps += Math.max(0, Math.round((Date.parse(curr.ts) - Date.parse(prev.ts)) / 60000) - 1);
   }
   return result;
