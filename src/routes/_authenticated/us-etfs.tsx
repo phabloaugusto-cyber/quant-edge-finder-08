@@ -38,12 +38,19 @@ function UsEtfs() {
     const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
     const header = lines.shift() ?? "";
     let total = 0, inserted = 0, rejected = 0, duplicates = 0;
-    for (let i = 0; i < lines.length; i += 5000) {
-      const chunk = lines.slice(i, i + 5000).filter(Boolean);
+    const days = new Map<string, string[]>();
+    for (const line of lines.filter(Boolean)) {
+      const day = line.split(",")[0]?.slice(0, 10) ?? "unknown";
+      days.set(day, [...(days.get(day) ?? []), line]);
+    }
+    let i = 0;
+    for (const [day, chunk] of [...days].sort(([a], [b]) => a.localeCompare(b))) {
       if (!chunk.length) continue;
-      const result = await send({ data: { symbol, filename: `${file.name} (${i + 1}–${i + chunk.length})`, text: [header, ...chunk].join("\n") } });
+      if (chunk.length > 5000) throw new Error(`O dia ${day} ultrapassa o limite de linhas por envio.`);
+      const result = await send({ data: { symbol, filename: `${file.name} (${day})`, text: [header, ...chunk].join("\n") } });
       total += result.received; inserted += result.inserted; rejected += result.rejected; duplicates += result.duplicates;
       setMessage(`${total.toLocaleString("pt-BR")} linhas verificadas; ${inserted.toLocaleString("pt-BR")} novas; ${rejected} inválidas.`);
+      i += chunk.length;
     }
     await status.refetch();
     return { total, inserted, rejected, duplicates };

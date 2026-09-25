@@ -123,7 +123,8 @@ function BacktestPage() {
     },
   });
 
-  const activeRunId = selectedRun ?? runs?.[0]?.id ?? null;
+  const visibleRuns = (runs ?? []).filter((r) => market === "US" ? r.label.startsWith("US_ETF_RESEARCH · ") : !r.label.startsWith("US_ETF_RESEARCH · "));
+  const activeRunId = visibleRuns.find((r) => r.id === selectedRun)?.id ?? visibleRuns[0]?.id ?? null;
   const activeRun = runs?.find((r) => r.id === activeRunId) ?? null;
   const comparisonPeer = activeRun?.comparison_id
     ? runs?.find((r) => r.comparison_id === activeRun.comparison_id && r.id !== activeRun.id) ?? null
@@ -349,8 +350,8 @@ function BacktestPage() {
 
       <Panel title="2. Execuções">
         <div className="space-y-2 text-sm">
-          {(runs ?? []).length === 0 && <p className="text-muted-foreground">Nenhum teste histórico executado ainda.</p>}
-           {(runs ?? []).filter((r) => market === "US" ? r.label.startsWith("US_ETF_RESEARCH · ") : !r.label.startsWith("US_ETF_RESEARCH · ")).map((r) => (
+           {visibleRuns.length === 0 && <p className="text-muted-foreground">Nenhum teste histórico executado ainda.</p>}
+           {visibleRuns.map((r) => (
             <button
               key={r.id}
               onClick={() => setSelectedRun(r.id)}
