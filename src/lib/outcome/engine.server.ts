@@ -36,6 +36,7 @@ export interface OutcomeRunResult {
   episodesCreated: number;
   episodesClosed: number;
   paperTradesClosed: number;
+  virtualPortfolioTradesClosed: number;
 }
 
 interface Bar {
