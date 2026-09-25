@@ -17,7 +17,7 @@ export const importUsDayFn = createServerFn({ method: "POST" })
 
     const parsed = parseFirstRateCsv(data.text);
     if (!parsed.candles.length) throw new Error("Nenhuma barra válida da sessão regular neste arquivo.");
-    const days = new Set(parsed.candles.map((c) => c.ts.slice(0, 10)));
+    const days = new Set(parsed.candles.map((c) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(c.ts))));
     if (days.size !== 1) throw new Error("Envie apenas um pregão por lote.");
     const day = parsed.candles[0]?.ts.slice(0, 10);
     if (!day) throw new Error("Pregão inválido.");
@@ -38,7 +38,9 @@ export const importUsDayFn = createServerFn({ method: "POST" })
         const bars = aggregateSession(source, size);
         counts[timeframe] = bars.length;
         if (bars.length) {
-          const { error } = await supabaseAdmin.from("candles").upsert(bars.map((c) => ({ ...c, asset_id: asset.id, timeframe, provider: "firstrate_csv" })), { onConflict: "asset_id,timeframe,ts", ignoreDuplicates: true });
+          // Derived bars must reflect all imported 1m rows, including a later
+          // upload completing a previously partial session.
+          const { error } = await supabaseAdmin.from("candles").upsert(bars.map((c) => ({ ...c, asset_id: asset.id, timeframe, provider: "firstrate_csv" })), { onConflict: "asset_id,timeframe,ts" });
           if (error) throw error;
         }
       }
