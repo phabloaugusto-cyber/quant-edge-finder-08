@@ -2405,7 +2405,7 @@ export type Database = {
         | "extreme_volatility"
         | "possible_reversal"
         | "undefined"
-      timeframe: "5m" | "15m" | "1h" | "4h" | "1d"
+      timeframe: "5m" | "15m" | "1h" | "4h" | "1d" | "1m"
       trade_direction: "long" | "short" | "none"
       trade_status: "open" | "closed" | "cancelled"
     }
@@ -2557,7 +2557,7 @@ export const Constants = {
         "possible_reversal",
         "undefined",
       ],
-      timeframe: ["5m", "15m", "1h", "4h", "1d"],
+      timeframe: ["5m", "15m", "1h", "4h", "1d", "1m"],
       trade_direction: ["long", "short", "none"],
       trade_status: ["open", "closed", "cancelled"],
     },
