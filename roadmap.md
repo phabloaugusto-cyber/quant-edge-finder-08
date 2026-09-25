@@ -17,7 +17,7 @@
 
 ## Próximas etapas
 - [x] Estudo de padrões vencedores em 1h e 15m: comparação causal entre vencedoras e perdedoras, com custos e validação futura.
-- [x] Etapa 9 — Paper trading automático e acompanhamento (MFE/MAE), incluindo duas carteiras prospectivas que disputam todas as oportunidades e mantêm uma posição por ativo.
+- [x] Etapa 9 — Paper trading automático e acompanhamento (MFE/MAE), incluindo duas carteiras que disputam todas as oportunidades e uma terceira exclusiva para aprovações do Engine 1.0, mantendo uma posição por ativo.
 
 - [ ] Etapa 10 — Backtesting com métricas por ativo, horário, regime e faixa de score.
 - [ ] Etapa 11 — Dashboard de performance completo.
