@@ -2197,6 +2197,178 @@ export type Database = {
         }
         Relationships: []
       }
+      virtual_portfolio_trades: {
+        Row: {
+          analysis_run_id: string | null
+          asset_id: string
+          capital: number
+          closed_at: string | null
+          confidence_grade: string | null
+          created_at: string
+          decision_status: string
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version: string
+          entry_price: number
+          estimated_costs: number | null
+          exit_price: number | null
+          final_value: number | null
+          generated_at: string
+          gross_result: number | null
+          id: string
+          net_result: number | null
+          opportunity_score: number | null
+          outcome: string | null
+          outcome_id: string | null
+          portfolio_key: string
+          protection_score: number | null
+          quantity: number
+          rank_in_asset: number
+          rank_in_cycle: number
+          ranking_details: Json
+          ranking_score: number
+          rejected_candidate_id: string | null
+          result_r: number | null
+          risk_reward: number | null
+          sample_size: number
+          selected_at: string
+          setup_id: string | null
+          signal_id: string | null
+          source_type: string
+          status: Database["public"]["Enums"]["trade_status"]
+          stop_price: number | null
+          target_price: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          updated_at: string
+        }
+        Insert: {
+          analysis_run_id?: string | null
+          asset_id: string
+          capital?: number
+          closed_at?: string | null
+          confidence_grade?: string | null
+          created_at?: string
+          decision_status: string
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version: string
+          entry_price: number
+          estimated_costs?: number | null
+          exit_price?: number | null
+          final_value?: number | null
+          generated_at: string
+          gross_result?: number | null
+          id?: string
+          net_result?: number | null
+          opportunity_score?: number | null
+          outcome?: string | null
+          outcome_id?: string | null
+          portfolio_key: string
+          protection_score?: number | null
+          quantity: number
+          rank_in_asset?: number
+          rank_in_cycle: number
+          ranking_details?: Json
+          ranking_score: number
+          rejected_candidate_id?: string | null
+          result_r?: number | null
+          risk_reward?: number | null
+          sample_size?: number
+          selected_at?: string
+          setup_id?: string | null
+          signal_id?: string | null
+          source_type: string
+          status?: Database["public"]["Enums"]["trade_status"]
+          stop_price?: number | null
+          target_price?: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          updated_at?: string
+        }
+        Update: {
+          analysis_run_id?: string | null
+          asset_id?: string
+          capital?: number
+          closed_at?: string | null
+          confidence_grade?: string | null
+          created_at?: string
+          decision_status?: string
+          direction?: Database["public"]["Enums"]["trade_direction"]
+          engine_version?: string
+          entry_price?: number
+          estimated_costs?: number | null
+          exit_price?: number | null
+          final_value?: number | null
+          generated_at?: string
+          gross_result?: number | null
+          id?: string
+          net_result?: number | null
+          opportunity_score?: number | null
+          outcome?: string | null
+          outcome_id?: string | null
+          portfolio_key?: string
+          protection_score?: number | null
+          quantity?: number
+          rank_in_asset?: number
+          rank_in_cycle?: number
+          ranking_details?: Json
+          ranking_score?: number
+          rejected_candidate_id?: string | null
+          result_r?: number | null
+          risk_reward?: number | null
+          sample_size?: number
+          selected_at?: string
+          setup_id?: string | null
+          signal_id?: string | null
+          source_type?: string
+          status?: Database["public"]["Enums"]["trade_status"]
+          stop_price?: number | null
+          target_price?: number | null
+          timeframe?: Database["public"]["Enums"]["timeframe"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "virtual_portfolio_trades_analysis_run_id_fkey"
+            columns: ["analysis_run_id"]
+            isOneToOne: false
+            referencedRelation: "analysis_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "virtual_portfolio_trades_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "virtual_portfolio_trades_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "candidate_outcomes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "virtual_portfolio_trades_rejected_candidate_id_fkey"
+            columns: ["rejected_candidate_id"]
+            isOneToOne: false
+            referencedRelation: "rejected_candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "virtual_portfolio_trades_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "virtual_portfolio_trades_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "signals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
