@@ -4,6 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 export interface BacktestPlanInput {
+  market?: "B3" | "US";
   symbols: string[];
   timeframes: string[];
   periodStart: string;
@@ -13,6 +14,9 @@ export interface BacktestPlanInput {
 export const estimateBacktestFn = createServerFn({ method: "POST" })
   .inputValidator((d: BacktestPlanInput) => d)
   .handler(async ({ data }) => {
+    if (data.market === "US") {
+      if (data.symbols.some((s) => !["SPY", "QQQ"].includes(s)) || data.timeframes.some((tf) => !["15m", "1h"].includes(tf))) throw new Error("Pesquisa US aceita somente SPY/QQQ em 15m/1h.");
+    }
     const { estimateBacktest } = await import("@/lib/backtest/replay.server");
     return estimateBacktest(data);
   });
@@ -23,11 +27,16 @@ export const createBacktestRunFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const market = data.market === "US" ? "US" : "B3";
+    const allowed = market === "US" ? ["SPY", "QQQ"] : null;
+    if (!data.symbols.length || (allowed && (data.symbols.some((s) => !allowed.includes(s)) || data.timeframes.some((tf) => !["15m", "1h"].includes(tf))))) throw new Error("Seleção inválida para o mercado escolhido.");
+    const { data: assets } = await supabaseAdmin.from("assets").select("symbol").eq("market", market).in("symbol", data.symbols);
+    if (assets?.length !== new Set(data.symbols).size) throw new Error("Não é permitido misturar mercados no mesmo teste.");
     const { ENGINE_VERSION } = await import("@/lib/analysis/scoring");
     const { data: row, error } = await supabaseAdmin
       .from("backtest_runs")
       .insert({
-        label: data.label,
+        label: `${market === "US" ? "US_ETF_RESEARCH · " : ""}${data.label}`,
         engine_version: ENGINE_VERSION,
         period_start: data.periodStart,
         period_end: data.periodEnd,
@@ -50,6 +59,7 @@ export const createComparisonRunFn = createServerFn({ method: "POST" })
     (d: BacktestPlanInput & { label: string; qualityMode: "all" | "good_only"; oosStart: string | null }) => d,
   )
   .handler(async ({ data }) => {
+    if (data.market === "US") throw new Error("A pesquisa US usa somente o Engine 1.0 congelado.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { ensureEngine11Frozen } = await import("@/lib/analysis/engine-1.1/registry.server");
     await ensureEngine11Frozen();

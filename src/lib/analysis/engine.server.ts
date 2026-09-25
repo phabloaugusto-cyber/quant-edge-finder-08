@@ -166,6 +166,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
     .from("assets")
     .select("id, symbol, name, market")
     .eq("is_active", true)
+    .eq("market", "B3")
     .in("symbol", universe);
 
   const { data: setupRows } = await supabaseAdmin.from("setups").select("id, code, allowed_regimes, is_active, status");
