@@ -17,6 +17,8 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-wallet-heading: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-wallet-body: "Figtree", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -57,6 +59,19 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-wallet-bg: var(--wallet-bg);
+  --color-wallet-card: var(--wallet-card);
+  --color-wallet-ink: var(--wallet-ink);
+  --color-wallet-muted: var(--wallet-muted);
+  --color-wallet-line: var(--wallet-line);
+  --color-wallet-soft: var(--wallet-soft);
+  --color-wallet-gain: var(--wallet-gain);
+  --color-wallet-gain-soft: var(--wallet-gain-soft);
+  --color-wallet-loss: var(--wallet-loss);
+  --color-wallet-loss-soft: var(--wallet-loss-soft);
+  --color-wallet-wait: var(--wallet-wait);
+  --color-wallet-wait-ink: var(--wallet-wait-ink);
+  --shadow-wallet: 0 8px 24px -18px var(--wallet-shadow);
 }
 
 :root {
@@ -101,6 +116,19 @@
   --sidebar-accent-foreground: oklch(0.94 0.006 250);
   --sidebar-border: oklch(0.28 0.014 250);
   --sidebar-ring: oklch(0.78 0.15 172);
+  --wallet-bg: oklch(0.976 0.006 155);
+  --wallet-card: oklch(1 0 0);
+  --wallet-ink: oklch(0.3 0.055 160);
+  --wallet-muted: oklch(0.53 0.018 160);
+  --wallet-line: oklch(0.9 0.012 155);
+  --wallet-soft: oklch(0.955 0.012 155);
+  --wallet-gain: oklch(0.56 0.135 155);
+  --wallet-gain-soft: oklch(0.94 0.045 155);
+  --wallet-loss: oklch(0.52 0.17 24);
+  --wallet-loss-soft: oklch(0.95 0.035 24);
+  --wallet-wait: oklch(0.93 0.025 90);
+  --wallet-wait-ink: oklch(0.46 0.075 75);
+  --wallet-shadow: oklch(0.3 0.03 160 / 0.16);
 }
 
 @layer base {
