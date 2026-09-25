@@ -11,7 +11,8 @@ export function nyTimestamp(raw: string): string | null {
   const y = m[1] ?? "", mo = m[2] ?? "", d = m[3] ?? "", h = m[4] ?? "", min = m[5] ?? "";
   const day = `${y}-${mo}-${d}`;
   const minute = Number(h) * 60 + Number(min);
-  if (new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) !== day || minute > 1439) return null;
+  const midnight = new Date(`${day}T00:00:00Z`);
+  if (!Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== day || minute > 1439) return null;
   const approx = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(min));
   const matches = [4, 5].map((offset) => approx + offset * 3_600_000)
     .filter((ms) => { const p = localParts(ms); return p.day === day && p.minute === minute; });
