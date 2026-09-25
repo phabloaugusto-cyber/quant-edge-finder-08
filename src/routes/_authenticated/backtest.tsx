@@ -68,8 +68,59 @@ interface Row extends OutcomeRow {
   target_price: number | string | null;
   exit_price: number | string | null;
   exit_ts: string | null;
+  minutes_to_outcome: number | null;
   assets?: { symbol?: string } | null;
   setups?: { code?: string; name?: string } | null;
+}
+
+const US_FIRST_RUN = "c7a0f9ad-ba63-47f8-bd13-51d0036c2c31";
+const US_STATUSES = ["APROVADO", "APROVADO COM RESSALVAS", "OBSERVAR", "REJEITADO", "DADOS INSUFICIENTES"] as const;
+const US_SERIES = [{ symbol: "SPY", timeframe: "15m" }, { symbol: "SPY", timeframe: "1h" }, { symbol: "QQQ", timeframe: "15m" }, { symbol: "QQQ", timeframe: "1h" }] as const;
+
+type ReferenceCandle = { asset_id: string; timeframe: string; ts: string; close: number | string };
+function asNumber(value: number | string | null | undefined) {
+  if (value === null || value === undefined) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function closeAt(candles: ReferenceCandle[], timestamp: string | null) {
+  if (!timestamp) return null;
+  const time = new Date(timestamp).getTime();
+  let lo = 0, hi = candles.length - 1, found: number | null = null;
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const candle = candles[mid];
+    if (!candle) break;
+    if (new Date(candle.ts).getTime() <= time) { found = asNumber(candle.close); lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  return found;
+}
+
+function usGroup(rows: Row[], candles: ReferenceCandle[]) {
+  const stats = computeGroupStats(rows);
+  const closed = rows.filter((r) => r.status === "closed" && asNumber(r.result_r) !== null);
+  const sums = { trade: 0, etf: 0, diff: 0, count: 0 };
+  for (const row of closed) {
+    const entry = asNumber(row.entry_price), exit = asNumber(row.exit_price);
+    const start = closeAt(candles, row.generated_at), end = closeAt(candles, row.exit_ts);
+    if (entry === null || entry <= 0 || exit === null || start === null || start <= 0 || end === null) continue;
+    const sign = row.direction === "short" ? -1 : 1;
+    const trade = sign * (exit - entry) / entry * 100;
+    const etf = sign * (end - start) / start * 100;
+    sums.trade += trade; sums.etf += etf; sums.diff += trade - etf; sums.count++;
+  }
+  const durations = closed.map((r) => asNumber(r.minutes_to_outcome)).filter((v): v is number => v !== null);
+  return {
+    ...stats,
+    neutral: stats.closed - stats.wins - stats.losses,
+    minutes: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null,
+    benchmarkN: sums.count,
+    tradePct: sums.count ? sums.trade / sums.count : null,
+    etfPct: sums.count ? sums.etf / sums.count : null,
+    differencePct: sums.count ? sums.diff / sums.count : null,
+  };
 }
 
 function BacktestPage() {
@@ -175,6 +226,30 @@ function BacktestPage() {
     },
   });
 
+  const { data: usCandles, error: usCandlesError } = useQuery({
+    queryKey: ["bt-us-reference", activeRunId],
+    enabled: activeRunId === US_FIRST_RUN && activeRun?.status === "done",
+    queryFn: async () => {
+      const { data: usAssets, error: assetError } = await supabase.from("assets").select("id, symbol").eq("market", "US").in("symbol", ["SPY", "QQQ"]);
+      if (assetError) throw assetError;
+      const output: ReferenceCandle[] = [];
+      for (const asset of usAssets ?? []) {
+        for (const timeframe of ["15m", "1h"] as const) {
+          for (let from = 0; ; from += 1000) {
+            const { data, error } = await supabase.from("candles")
+              .select("asset_id, timeframe, ts, close").eq("asset_id", asset.id).eq("timeframe", timeframe)
+              .gte("ts", "2022-09-30").lte("ts", "2023-09-30")
+              .order("ts", { ascending: true }).range(from, from + 999);
+            if (error) throw error;
+            output.push(...(data ?? []));
+            if (!data || data.length < 1000) break;
+          }
+        }
+      }
+      return output;
+    },
+  });
+
   const start = useMutation({
     mutationFn: async () => {
       setRunning(true);
@@ -220,7 +295,7 @@ function BacktestPage() {
     const all = (rows ?? []) as Row[];
     const primaries = primaryOnly(all) as Row[];
     const approved = primaries.filter(isApproved);
-    const rejected = primaries.filter(isRejected);
+    const rejected = primaries.filter((r) => market === "US" ? r.decision_status === "REJEITADO" : isRejected(r));
     const ap = computeGroupStats(approved);
     const rj = computeGroupStats(rejected);
     const diff = ap.expectancy !== null && rj.expectancy !== null ? ap.expectancy - rj.expectancy : null;
@@ -259,7 +334,22 @@ function BacktestPage() {
     }
 
     return { all, primaries, approved, rejected, ap, rj, diff, headline };
-  }, [rows]);
+  }, [rows, market]);
+
+  const usAnalysis = useMemo(() => {
+    if (activeRunId !== US_FIRST_RUN || !rows || !usCandles) return null;
+    return US_SERIES.map(({ symbol, timeframe }) => {
+      const all = rows.filter((r) => r.assets?.symbol === symbol && r.timeframe === timeframe);
+      const primaries = all.filter((r) => (r.episode_role ?? "primary") === "primary");
+      const reference = usCandles.filter((r) => r.timeframe === timeframe &&
+        (assets ?? []).some((asset) => asset.symbol === symbol && asset.id === r.asset_id));
+      return {
+        symbol, timeframe, decisions: all.length, independent: primaries.length,
+        continuations: all.length - primaries.length,
+        groups: US_STATUSES.map((status) => ({ status, stats: usGroup(primaries.filter((r) => r.decision_status === status), reference) })),
+      };
+    });
+  }, [activeRunId, rows, usCandles, assets]);
 
   const auditRow = (rows ?? []).find((r) => r.id === auditId) ?? null;
   const peerReport = useMemo(() => {
@@ -428,6 +518,7 @@ function BacktestPage() {
           </Panel>
 
           <Panel title="Aprovadas versus rejeitadas (oportunidades independentes)">
+            {market === "US" && <p className="mb-3 text-xs text-muted-foreground">Dados insuficientes e Observar não entram na coluna Rejeitadas; seus resultados aparecem separadamente abaixo no primeiro teste US.</p>}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground">
@@ -467,6 +558,41 @@ function BacktestPage() {
               </table>
             </div>
           </Panel>
+
+          {activeRunId === US_FIRST_RUN && (
+            <section className="space-y-4" aria-label="Análise do primeiro teste US">
+              <div>
+                <h2 className="text-lg font-semibold">Primeiro teste US — análise dos registros existentes</h2>
+                <p className="text-xs text-muted-foreground">Somente oportunidades independentes entram nas métricas. Reforços são contados à parte. Resultado bruto sem custos; comparação com o próprio ETF apenas informativa, não usada nas decisões.</p>
+                {usCandlesError && <p className="text-sm text-destructive">Não foi possível carregar as barras do ETF para a comparação.</p>}
+                {!usAnalysis && !usCandlesError && <p className="text-sm text-muted-foreground">Carregando todos os registros e barras de referência…</p>}
+              </div>
+              {usAnalysis?.map((series) => (
+                <div key={`${series.symbol}-${series.timeframe}`} className="border-t border-border pt-4">
+                  <h3 className="font-semibold">{series.symbol} · {series.timeframe}</h3>
+                  <p className="mb-2 text-xs text-muted-foreground">{series.decisions} decisões · {series.independent} oportunidades independentes · {series.continuations} continuações</p>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-[1200px] w-full text-xs">
+                      <thead className="text-left text-muted-foreground"><tr className="border-b border-border">
+                        {["Decisão", "N", "Concl.", "Vit.", "Perd.", "Neut.", "Acerto", "R acum.", "R médio / exp.", "PF", "MFE méd.", "MAE méd.", "Tempo méd.", "Operação", "ETF na direção", "Diferença", "N ref."].map((label) => <th className="py-2 pr-3 whitespace-nowrap" key={label}>{label}</th>)}
+                      </tr></thead>
+                      <tbody className="num">{series.groups.map(({ status, stats: s }) => (
+                        <tr key={status} className="border-b border-border/60">
+                          <td className="py-2 pr-3 font-sans whitespace-nowrap">{status}</td>
+                          <td>{s.n}</td><td>{s.closed}</td><td>{s.wins}</td><td>{s.losses}</td><td>{s.neutral}</td>
+                          <td>{fmt(s.winRate, 1, "%")}</td><td>{fmt(s.totalR, 3)}</td><td>{fmt(s.avgR, 4)}</td>
+                          <td>{fmt(s.profitFactor, 3)}</td><td>{fmt(s.avgMFE, 2)}</td><td>{fmt(s.avgMAE, 2)}</td>
+                          <td>{fmt(s.minutes, 1, " min")}</td><td>{fmt(s.tradePct, 4, "%")}</td>
+                          <td>{fmt(s.etfPct, 4, "%")}</td><td>{fmt(s.differencePct, 4, " p.p.")}</td><td>{s.benchmarkN}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
+              {usAnalysis && <p className="text-xs text-muted-foreground">QQQ 15m: compare Aprovado, Aprovado com ressalvas e Rejeitado nas linhas próprias, sem combinar os grupos. ETF: fechamento do candle disponível na decisão até o último fechamento não posterior à saída; a operação usa preço de saída no stop/alvo, possivelmente intrabar. Médias em % e diferença em pontos percentuais, para as mesmas oportunidades concluídas; janelas podem se sobrepor. N pequeno e resultado bruto não são recomendação de investimento.</p>}
+            </section>
+          )}
 
           <div className="grid gap-4 md:grid-cols-2">
             {[
@@ -553,7 +679,7 @@ function BacktestPage() {
                   </tr>
                 </thead>
                 <tbody className="num">
-                  {report.primaries.slice(0, 200).map((r) => (
+                  {report.primaries.slice(auditPage * 100, (auditPage + 1) * 100).map((r) => (
                     <tr
                       key={(r as Row).id}
                       onClick={() => setAuditId((r as Row).id)}
@@ -569,6 +695,11 @@ function BacktestPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+            <div className="mt-3 flex items-center gap-3 text-xs text-muted-foreground">
+              <Button size="sm" variant="outline" disabled={auditPage === 0} onClick={() => setAuditPage((p) => p - 1)}>Anterior</Button>
+              <span>Página {auditPage + 1} de {Math.max(1, Math.ceil(report.primaries.length / 100))} · {report.primaries.length} oportunidades</span>
+              <Button size="sm" variant="outline" disabled={(auditPage + 1) * 100 >= report.primaries.length} onClick={() => setAuditPage((p) => p + 1)}>Próxima</Button>
             </div>
 
             {auditRow && (
