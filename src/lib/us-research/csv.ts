@@ -23,8 +23,7 @@ export function parseFirstRateCsv(text: string): ParsedFile {
   const header = lines.shift()?.toLowerCase().split(",").map((s) => s.trim()) ?? [];
   const positions = ["timestamp", "open", "high", "low", "close", "volume"].map((key) => header.indexOf(key));
   if (positions.some((n) => n < 0)) throw new Error("CSV precisa das colunas timestamp, open, high, low, close e volume.");
-  const [tsIndex, openIndex, highIndex, lowIndex, closeIndex, volumeIndex] = positions;
-  if ([tsIndex, openIndex, highIndex, lowIndex, closeIndex, volumeIndex].some((n) => n === undefined || n < 0)) throw new Error("Cabeçalho inválido.");
+  const tsIndex = header.indexOf("timestamp"), openIndex = header.indexOf("open"), highIndex = header.indexOf("high"), lowIndex = header.indexOf("low"), closeIndex = header.indexOf("close"), volumeIndex = header.indexOf("volume");
   const byTs = new Map<string, RawCandle>();
   const result: ParsedFile = { candles: [], received: 0, invalid: 0, outsideSession: 0, duplicates: 0, zeroVolume: 0, inconsistentOhlc: 0, gaps: 0, first: null, last: null, coverage: "Cobertura de feriados e encerramentos antecipados não verificada", errors: [] };
   for (const [index, line] of lines.entries()) {
@@ -33,14 +32,13 @@ export function parseFirstRateCsv(text: string): ParsedFile {
     const cols = line.split(",").map((s) => s.trim().replace(/^"|"$/g, ""));
     const raw = cols[tsIndex] ?? "";
     const ts = nyTimestamp(raw);
-    const nums = [openIndex, highIndex, lowIndex, closeIndex, volumeIndex].map((n) => Number(cols[n]));
+    const nums = [openIndex, highIndex, lowIndex, closeIndex, volumeIndex].map((n) => cols[n] === undefined || cols[n] === "" ? NaN : Number(cols[n]));
     if (!ts || nums.some((n) => !Number.isFinite(n)) || nums.some((n) => n < 0) || nums.slice(0, 4).some((n) => n === 0)) {
       result.invalid++; if (result.errors.length < 10) result.errors.push(`Linha ${index + 2}: horário ou valores inválidos`); continue;
     }
     const p = localParts(Date.parse(ts));
     if (p.minute < 570 || p.minute >= 960 || new Date(ts).getUTCDay() % 6 === 0) { result.outsideSession++; continue; }
-    const [open, high, low, close, volume] = nums;
-    if ([open, high, low, close, volume].some((n) => n === undefined)) continue;
+    const open = nums[0] ?? NaN, high = nums[1] ?? NaN, low = nums[2] ?? NaN, close = nums[3] ?? NaN, volume = nums[4] ?? NaN;
     if (high < Math.max(open, close, low) || low > Math.min(open, close, high)) {
       result.inconsistentOhlc++; result.invalid++; if (result.errors.length < 10) result.errors.push(`Linha ${index + 2}: OHLC inconsistente`); continue;
     }
