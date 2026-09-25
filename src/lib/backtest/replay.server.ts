@@ -55,15 +55,17 @@ export interface BacktestCell {
 // ---------------------------------------------------------------- utilidades
 
 async function loadCandlesUpTo(assetId: string, timeframe: string, endIso: string): Promise<Candle[]> {
-  const { data } = await supabaseAdmin
-    .from("candles")
-    .select("ts, open, high, low, close, volume")
-    .eq("asset_id", assetId)
-    .eq("timeframe", timeframe as IngestTimeframe)
-    .lte("ts", endIso)
-    .order("ts", { ascending: true })
-    .limit(5000);
-  return (data ?? []).map((c) => ({
+  const data: { ts: string; open: number; high: number; low: number; close: number; volume: number }[] = [];
+  for (let offset = 0; offset < 100000; offset += 1000) {
+    const { data: page, error } = await supabaseAdmin.from("candles")
+      .select("ts, open, high, low, close, volume")
+      .eq("asset_id", assetId).eq("timeframe", timeframe as IngestTimeframe)
+      .lte("ts", endIso).order("ts", { ascending: true }).range(offset, offset + 999);
+    if (error) throw new Error(error.message);
+    data.push(...(page ?? []));
+    if (!page || page.length < 1000) break;
+  }
+  return data.map((c) => ({
     ts: c.ts,
     open: Number(c.open),
     high: Number(c.high),
@@ -380,7 +382,7 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
     confidenceRules: (frozen?.['confidence_rules'] as DecisionConfig["confidenceRules"]) ?? null,
   };
 
-  const { data: asset } = await supabaseAdmin.from("assets").select("id, symbol").eq("symbol", symbol).maybeSingle();
+  const { data: asset } = await supabaseAdmin.from("assets").select("id, symbol, market").eq("symbol", symbol).maybeSingle();
   if (!asset) throw new Error(`Ativo ${symbol} não encontrado.`);
   const { data: setupRows } = await supabaseAdmin.from("setups").select("id, code, timeframes, allowed_regimes, is_active");
   const setupsByCode = new Map((setupRows ?? []).map((s) => [s.code, s]));
@@ -406,10 +408,13 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
   }
 
   let benchmark: { candles: Candle[]; snaps: (IndicatorSnapshot | null)[] } | null = null;
-  if (symbol === BENCHMARK_SYMBOL) {
+  if (asset.market === "US") {
+    // US_ETF_RESEARCH has no daily SPY series. Do not borrow the B3 benchmark.
+    benchmark = null;
+  } else if (symbol === BENCHMARK_SYMBOL) {
     benchmark = context["1d"] ?? null;
   } else {
-    const { data: bench } = await supabaseAdmin.from("assets").select("id").eq("symbol", BENCHMARK_SYMBOL).maybeSingle();
+    const { data: bench } = await supabaseAdmin.from("assets").select("id").eq("symbol", BENCHMARK_SYMBOL).eq("market", "B3").maybeSingle();
     if (bench) {
       const bc = await loadCandlesUpTo(bench.id, "1d", endIso);
       benchmark = { candles: bc, snaps: snapshotSeries(bc, 252) };
@@ -585,7 +590,11 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
           mode: run.quality_mode,
           suspect_bars_last20: suspect,
         },
-        not_evaluated: ["calendário econômico histórico (dado inexistente na base)"],
+         market: asset.market,
+         universe: asset.market === "US" ? "US_ETF_RESEARCH" : "B3",
+         not_evaluated: asset.market === "US"
+           ? ["calendário econômico histórico (dado inexistente na base)", "viés diário do índice: SPY 1d indisponível; sem substituição B3", "contexto diário do próprio ativo indisponível"]
+           : ["calendário econômico histórico (dado inexistente na base)"],
         setup: { code: decision.match.code, name: decision.match.name, reason: decision.match.reason },
         verdict: decision.verdict,
         verdict_reason: decision.reasons.join(" · ") || "Todos os filtros aprovados.",
