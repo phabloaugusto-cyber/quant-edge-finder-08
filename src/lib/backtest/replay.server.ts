@@ -261,6 +261,8 @@ export async function stepBacktest(runId: string): Promise<BacktestStepResult> {
     .maybeSingle();
   if (!run) throw new Error("Execução de teste histórico não encontrada.");
   const r = run as unknown as RunRow;
+  const { data: runAssets } = await supabaseAdmin.from("assets").select("symbol, market").in("symbol", r.symbols);
+  if (!runAssets || runAssets.length !== r.symbols.length || new Set(runAssets.map((a) => a.market)).size !== 1) throw new Error("Execução contém ativos de mercados misturados ou desconhecidos.");
   if (r.status === "done" || r.status === "error") {
     return { status: r.status, stage: "Concluído", cellsDone: r.cells_done, cellsTotal: r.cells_total, finished: true };
   }
