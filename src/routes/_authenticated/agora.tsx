@@ -1,19 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { Activity, BadgeDollarSign, Clock, Scale, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronDown, Clock, Info, TrendingUp, WalletCards } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
-import { Badge } from "@/components/ui/badge";
-import { fmtDateTime, fmtNum } from "@/lib/quant";
+import { AppShell } from "@/components/app-shell";
+import { fmtDateTime } from "@/lib/quant";
 
 export const Route = createFileRoute("/_authenticated/agora")({
   head: () => ({
     meta: [
       { title: "Carteiras virtuais agora — Quant Terminal" },
-      { name: "description", content: "Duas carteiras virtuais acompanham as melhores oportunidades disponíveis em cada ativo, incluindo aprovadas e rejeitadas." },
+      { name: "description", content: "Veja de forma simples o valor aplicado, a situação e o resultado das carteiras virtuais do Quant Terminal." },
       { property: "og:title", content: "Carteiras virtuais agora — Quant Terminal" },
-      { property: "og:description", content: "Comparação prospectiva entre a maior nota principal e um ranking transparente." },
+      { property: "og:description", content: "Resumo simples das operações virtuais acompanhadas automaticamente." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -26,46 +25,30 @@ type PortfolioTrade = {
   id: string;
   portfolio_key: PortfolioKey;
   source_type: "signal" | "rejected";
-  decision_status: string;
   direction: "long" | "short" | "none";
   timeframe: string;
   generated_at: string;
-  selected_at: string;
   status: "open" | "closed" | "cancelled";
-  closed_at: string | null;
   entry_price: number;
   stop_price: number | null;
   target_price: number | null;
-  exit_price: number | null;
   capital: number;
-  opportunity_score: number | null;
-  protection_score: number | null;
-  confidence_grade: string | null;
-  sample_size: number;
-  risk_reward: number | null;
-  ranking_score: number;
-  rank_in_cycle: number;
-  ranking_details: unknown;
-  gross_result: number | null;
-  estimated_costs: number | null;
   net_result: number | null;
   final_value: number | null;
   outcome: string | null;
   assets: { symbol: string; name: string | null } | null;
 };
 
-const PORTFOLIOS: { key: PortfolioKey; title: string; description: string; icon: typeof Activity }[] = [
+const PORTFOLIOS: { key: PortfolioKey; name: string; explanation: string }[] = [
   {
     key: "opportunity_score",
-    title: "Carteira A · Maior Opportunity Score",
-    description: "Escolhe, em cada ativo, a oportunidade com a maior nota principal do ciclo.",
-    icon: TrendingUp,
+    name: "Carteira A",
+    explanation: "Escolhe a maior nota principal disponível em cada ativo.",
   },
   {
     key: "transparent_ranking",
-    title: "Carteira B · Ranking transparente",
-    description: "40% oportunidade, 25% proteção, 20% confiança/amostra e 15% risco/retorno.",
-    icon: Scale,
+    name: "Carteira B",
+    explanation: "Compara oportunidade, proteção, confiança e risco-retorno.",
   },
 ];
 
@@ -81,80 +64,109 @@ async function loadPortfolios(): Promise<PortfolioTrade[]> {
   return (data ?? []) as unknown as PortfolioTrade[];
 }
 
-function summary(rows: PortfolioTrade[]) {
-  const closed = rows.filter((row) => row.status === "closed");
-  const net = closed.reduce((sum, row) => sum + Number(row.net_result ?? 0), 0);
+function portfolioSummary(rows: PortfolioTrade[]) {
+  const completed = rows.filter((row) => row.status === "closed");
   return {
+    applied: rows.reduce((sum, row) => sum + Number(row.capital), 0),
+    result: completed.reduce((sum, row) => sum + Number(row.net_result ?? 0), 0),
     open: rows.filter((row) => row.status === "open").length,
-    closed: closed.length,
-    invested: closed.reduce((sum, row) => sum + Number(row.capital), 0),
-    finalValue: closed.reduce((sum, row) => sum + Number(row.final_value ?? row.capital), 0),
-    net,
-    wins: closed.filter((row) => Number(row.net_result) > 0).length,
-    losses: closed.filter((row) => Number(row.net_result) < 0).length,
+    completed: completed.length,
   };
 }
 
-function TradeCard({ trade }: { trade: PortfolioTrade }) {
-  const long = trade.direction === "long";
-  const approved = trade.source_type === "signal";
-  const details = trade.ranking_details && typeof trade.ranking_details === "object"
-    ? trade.ranking_details as Record<string, unknown>
-    : {};
+function ResultValue({ trade }: { trade: PortfolioTrade }) {
+  if (trade.status === "open") {
+    return <span className="font-semibold text-wallet-muted">Aguardando</span>;
+  }
+
+  const result = Number(trade.net_result ?? 0);
+  const percentage = Number(trade.capital) > 0 ? (result / Number(trade.capital)) * 100 : 0;
+  const tone = result > 0 ? "text-wallet-gain" : result < 0 ? "text-wallet-loss" : "text-wallet-ink";
+  return (
+    <span className={`flex flex-col items-end font-semibold ${tone}`}>
+      <span>{result > 0 ? "+ " : ""}{brl.format(result)}</span>
+      <span className="text-xs font-medium">{percentage > 0 ? "+" : ""}{percentage.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%</span>
+    </span>
+  );
+}
+
+function SimpleTradeRow({ trade }: { trade: PortfolioTrade }) {
+  const result = Number(trade.net_result ?? 0);
+  const status = trade.status === "open" ? "Em andamento" : result > 0 ? "Lucro" : result < 0 ? "Prejuízo" : "Sem alteração";
+  const statusTone = trade.status === "open"
+    ? "bg-wallet-wait text-wallet-wait-ink"
+    : result > 0
+      ? "bg-wallet-gain-soft text-wallet-gain"
+      : result < 0
+        ? "bg-wallet-loss-soft text-wallet-loss"
+        : "bg-wallet-soft text-wallet-muted";
 
   return (
-    <article className="rounded-md border border-border bg-surface-2/40 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          {long ? <TrendingUp className="mt-0.5 size-5 text-success" /> : <TrendingDown className="mt-0.5 size-5 text-destructive" />}
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-semibold">{trade.assets?.symbol ?? "—"} · {long ? "Compra" : "Venda"}</h3>
-              <Badge variant={approved ? "default" : "outline"}>{approved ? "Aprovada" : "Rejeitada pelo filtro"}</Badge>
-              <Badge variant="secondary">{trade.status === "open" ? "Em andamento" : "Concluída"}</Badge>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {trade.timeframe} · decisão {fmtDateTime(trade.generated_at)} · escolhida {fmtDateTime(trade.selected_at)}
-            </p>
-          </div>
+    <article className="border-t border-wallet-line first:border-t-0">
+      <div className="grid grid-cols-[minmax(0,1.25fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-5 sm:grid-cols-[minmax(0,1.25fr)_1fr_1fr_auto] sm:px-6">
+        <div className="min-w-0">
+          <h3 className="font-wallet-heading text-lg font-semibold text-wallet-ink">{trade.assets?.symbol ?? "Ativo"}</h3>
+          <p className="truncate text-sm text-wallet-muted">{trade.assets?.name ?? (trade.direction === "long" ? "Operação de compra" : "Operação de venda")}</p>
         </div>
-        <div className="text-right">
-          <p className="num text-lg font-semibold">{brl.format(Number(trade.capital))}</p>
-          <p className="text-xs text-muted-foreground">valor virtual inicial</p>
+        <div className="text-right sm:text-left">
+          <p className="text-xs font-medium text-wallet-muted">Valor aplicado</p>
+          <p className="mt-1 font-semibold text-wallet-ink">{brl.format(Number(trade.capital))}</p>
+        </div>
+        <div className="sm:text-right">
+          <p className="text-xs font-medium text-wallet-muted">Ganho ou perda</p>
+          <div className="mt-1"><ResultValue trade={trade} /></div>
+        </div>
+        <div className="flex justify-end">
+          <span className={`inline-flex min-w-24 justify-center rounded-full px-3 py-1.5 text-xs font-semibold ${statusTone}`}>{status}</span>
         </div>
       </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <Metric label="Entrada" value={brl.format(Number(trade.entry_price))} />
-        <Metric label="Stop" value={trade.stop_price === null ? "—" : brl.format(Number(trade.stop_price))} />
-        <Metric label="Alvo" value={trade.target_price === null ? "—" : brl.format(Number(trade.target_price))} />
-        <Metric label="Nota da carteira" value={`${fmtNum(Number(trade.ranking_score), 1)}/100`} />
-        <Metric label="Opportunity" value={fmtNum(trade.opportunity_score, 1)} />
-        <Metric label="Protection" value={fmtNum(trade.protection_score, 1)} />
-        <Metric label="Confiança" value={`${trade.confidence_grade ?? "—"} · N=${trade.sample_size}`} />
-        <Metric label="Risco/retorno" value={trade.risk_reward === null ? "—" : `${fmtNum(trade.risk_reward, 2)}:1`} />
-      </div>
-
-      {trade.status === "closed" && (
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm sm:grid-cols-4">
-          <Metric label="Bruto" value={brl.format(Number(trade.gross_result ?? 0))} tone={Number(trade.gross_result) >= 0 ? "text-success" : "text-destructive"} />
-          <Metric label="Custos estimados" value={`−${brl.format(Number(trade.estimated_costs ?? 0))}`} />
-          <Metric label="Líquido" value={brl.format(Number(trade.net_result ?? 0))} tone={Number(trade.net_result) >= 0 ? "text-success" : "text-destructive"} />
-          <Metric label="Valor final" value={brl.format(Number(trade.final_value ?? trade.capital))} />
+      <details className="group border-t border-wallet-line/70 px-4 sm:px-6">
+        <summary className="flex cursor-pointer list-none items-center gap-1 py-3 text-xs font-medium text-wallet-muted">
+          Ver detalhes <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="grid grid-cols-2 gap-4 pb-4 text-sm sm:grid-cols-4">
+          <Detail label="Tipo" value={trade.direction === "long" ? "Compra" : "Venda"} />
+          <Detail label="Quando" value={fmtDateTime(trade.generated_at)} />
+          <Detail label="Entrada" value={brl.format(Number(trade.entry_price))} />
+          <Detail label="Saída planejada" value={`${trade.stop_price === null ? "—" : brl.format(Number(trade.stop_price))} a ${trade.target_price === null ? "—" : brl.format(Number(trade.target_price))}`} />
         </div>
-      )}
-
-      <p className="mt-3 text-xs text-muted-foreground">
-        {trade.portfolio_key === "opportunity_score"
-          ? `Escolhida pela maior nota principal disponível no ativo. Posição ${trade.rank_in_cycle} no ciclo.`
-          : `Escolhida pelo ranking fixo e transparente. Valores ausentes contam zero. Versão ${String(details["version"] ?? "v1")}.`}
-      </p>
+      </details>
     </article>
   );
 }
 
-function Metric({ label, value, tone = "" }: { label: string; value: string; tone?: string }) {
-  return <div><p className="text-xs text-muted-foreground">{label}</p><p className={`num font-medium ${tone}`}>{value}</p></div>;
+function Detail({ label, value }: { label: string; value: string }) {
+  return <div><p className="text-xs text-wallet-muted">{label}</p><p className="mt-1 text-wallet-ink">{value}</p></div>;
+}
+
+function PortfolioSection({ portfolioKey, name, explanation, rows }: { portfolioKey: PortfolioKey; name: string; explanation: string; rows: PortfolioTrade[] }) {
+  const totals = portfolioSummary(rows);
+  const visibleRows = [...rows.filter((row) => row.status === "open"), ...rows.filter((row) => row.status === "closed").slice(0, 5)];
+  const resultTone = totals.result > 0 ? "text-wallet-gain" : totals.result < 0 ? "text-wallet-loss" : "text-wallet-ink";
+
+  return (
+    <section className="overflow-hidden rounded-lg border border-wallet-line bg-wallet-card shadow-wallet">
+      <div className="border-b border-wallet-line px-4 py-5 sm:px-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="font-wallet-heading text-xl font-semibold text-wallet-ink">{name}</h2>
+            <p className="mt-1 text-sm text-wallet-muted">{explanation}</p>
+          </div>
+          <WalletCards className="size-6 shrink-0 text-wallet-gain" aria-hidden="true" />
+        </div>
+        <div className="mt-5 grid grid-cols-3 gap-3 border-t border-wallet-line pt-4">
+          <div><p className="text-xs text-wallet-muted">Total aplicado</p><p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{brl.format(totals.applied)}</p></div>
+          <div><p className="text-xs text-wallet-muted">Resultado</p><p className={`mt-1 font-wallet-heading text-lg font-semibold ${resultTone}`}>{totals.result > 0 ? "+ " : ""}{brl.format(totals.result)}</p></div>
+          <div><p className="text-xs text-wallet-muted">Operações</p><p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{totals.open} abertas</p><p className="text-xs text-wallet-muted">{totals.completed} concluídas</p></div>
+        </div>
+      </div>
+      <div aria-label={`Operações da ${name}`}>
+        {visibleRows.length === 0
+          ? <p className="px-6 py-10 text-center text-sm text-wallet-muted">Nenhuma operação registrada nesta carteira.</p>
+          : visibleRows.map((trade) => <SimpleTradeRow key={`${portfolioKey}-${trade.id}`} trade={trade} />)}
+      </div>
+    </section>
+  );
 }
 
 function Agora() {
@@ -177,53 +189,37 @@ function Agora() {
 
   return (
     <AppShell>
-      <PageHeader title="Melhores oportunidades agora" subtitle="Duas carteiras virtuais com R$ 100 por operação comparam critérios diferentes, sem usar dinheiro real." />
-      <div className="mb-5 flex items-center gap-2 text-xs text-muted-foreground">
-        <Clock className="size-3.5" /> Atualizado às {new Date(dataUpdatedAt).toLocaleTimeString("pt-BR")} · atualização automática
-      </div>
+      <div className="wallet-view -mx-4 -my-6 min-h-[calc(100vh-3.5rem)] bg-wallet-bg px-4 py-8 font-wallet-body sm:px-6 lg:px-10">
+        <div className="mx-auto max-w-5xl">
+          <header className="mb-7">
+            <div className="flex items-center gap-2 text-sm font-medium text-wallet-gain"><TrendingUp className="size-4" /> Simulação automática</div>
+            <h1 className="mt-2 font-wallet-heading text-3xl font-semibold text-wallet-ink">Resumo das carteiras</h1>
+            <p className="mt-1 text-wallet-muted">Veja rapidamente quanto foi aplicado e se cada operação ganhou ou perdeu.</p>
+            <p className="mt-3 flex items-center gap-1.5 text-xs text-wallet-muted"><Clock className="size-3.5" /> Atualizado às {dataUpdatedAt ? new Date(dataUpdatedAt).toLocaleTimeString("pt-BR") : "—"}</p>
+          </header>
 
-      {error && <Panel><p role="alert" className="text-sm text-destructive">Não foi possível carregar as carteiras: {error instanceof Error ? error.message : "erro desconhecido"}.</p></Panel>}
-      {isPending && <Panel><p className="text-sm text-muted-foreground">Carregando as carteiras virtuais…</p></Panel>}
+          {error && <div role="alert" className="rounded-lg border border-wallet-loss bg-wallet-loss-soft p-4 text-sm text-wallet-loss">Não foi possível carregar as carteiras.</div>}
+          {isPending && <div className="rounded-lg border border-wallet-line bg-wallet-card p-8 text-center text-wallet-muted">Carregando as carteiras…</div>}
 
-      {!isPending && !error && (
-        <div className="grid gap-5 xl:grid-cols-2">
-          {PORTFOLIOS.map((portfolio) => {
-            const rows = data.filter((row) => row.portfolio_key === portfolio.key);
-            const totals = summary(rows);
-            const open = rows.filter((row) => row.status === "open");
-            const recentClosed = rows.filter((row) => row.status === "closed").slice(0, 5);
-            const Icon = portfolio.icon;
-            return (
-              <section key={portfolio.key} className="space-y-4">
-                <div className="border-b border-border pb-3">
-                  <div className="flex items-center gap-2"><Icon className="size-5 text-primary" /><h2 className="text-lg font-semibold">{portfolio.title}</h2></div>
-                  <p className="mt-1 text-sm text-muted-foreground">{portfolio.description}</p>
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <Stat label="Em andamento" value={String(totals.open)} />
-                  <Stat label="Concluídas" value={String(totals.closed)} hint={`${totals.wins} ganhos · ${totals.losses} perdas`} />
-                  <Stat label="Resultado líquido" value={brl.format(totals.net)} tone={totals.net > 0 ? "text-success" : totals.net < 0 ? "text-destructive" : ""} />
-                  <Stat label="Valor final" value={brl.format(totals.finalValue)} hint={totals.closed ? `de ${brl.format(totals.invested)} destinados` : "aguardando conclusões"} />
-                </div>
+          {!isPending && !error && (
+            <div className="space-y-6">
+              {PORTFOLIOS.map((portfolio) => (
+                <PortfolioSection
+                  key={portfolio.key}
+                  portfolioKey={portfolio.key}
+                  name={portfolio.name}
+                  explanation={portfolio.explanation}
+                  rows={data.filter((row) => row.portfolio_key === portfolio.key)}
+                />
+              ))}
+            </div>
+          )}
 
-                <Panel title="Posições abertas">
-                  {open.length === 0 ? (
-                    <div className="py-6 text-center"><Activity className="mx-auto size-7 text-muted-foreground" /><p className="mt-2 text-sm text-muted-foreground">Nenhuma posição aberta ainda. A próxima análise escolherá automaticamente.</p></div>
-                  ) : <div className="space-y-3">{open.map((trade) => <TradeCard key={trade.id} trade={trade} />)}</div>}
-                </Panel>
-
-                <Panel title="Últimas concluídas">
-                  {recentClosed.length === 0 ? <p className="py-4 text-center text-sm text-muted-foreground">Ainda não há operações concluídas.</p> : <div className="space-y-3">{recentClosed.map((trade) => <TradeCard key={trade.id} trade={trade} />)}</div>}
-                </Panel>
-              </section>
-            );
-          })}
+          <aside className="mt-6 flex items-start gap-3 rounded-lg border border-wallet-line bg-wallet-soft p-4 text-sm text-wallet-muted">
+            <Info className="mt-0.5 size-5 shrink-0 text-wallet-gain" />
+            <p><strong className="text-wallet-ink">Isto é uma simulação.</strong> Não usa dinheiro real e não é uma recomendação de investimento. Os resultados concluídos já descontam o custo estimado de 0,26%.</p>
+          </aside>
         </div>
-      )}
-
-      <div className="mt-5 flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 p-4 text-sm text-muted-foreground">
-        <BadgeDollarSign className="mt-0.5 size-5 shrink-0 text-warning" />
-        <p><strong className="text-foreground">Leitura correta:</strong> “melhor” significa a maior nota pelo critério congelado naquele momento. Isso ainda não significa maior chance real de lucro. As carteiras incluem aprovadas e rejeitadas, usam custos estimados de 0,26% por operação e servem somente para validação prospectiva — não são recomendação de investimento.</p>
       </div>
     </AppShell>
   );
