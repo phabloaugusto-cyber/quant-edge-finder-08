@@ -68,9 +68,11 @@ export function aggregateSession(candles: RawCandle[], size: 15 | 60 | 390): Raw
     if (p.minute < 570 || p.minute >= 960) continue;
     const start = p.minute - (p.minute - 570) % size;
     const bucket = p.day + ":" + start;
-    // Intraday bars are timestamped at the first minute; daily context becomes
-    // available only at the session CLOSE, never at its 09:30 opening.
-    const ts = size === 390 ? nyCloseTimestamp(p.day) : c.ts;
+    // Aggregates become available at the END of their window, not at the
+    // first minute; otherwise context/replay would see future OHLCV values.
+    const endMinute = Math.min(960, start + size);
+    const ts = nyTimestamp(`${p.day} ${String(Math.floor(endMinute / 60)).padStart(2, "0")}:${String(endMinute % 60).padStart(2, "0")}`);
+    if (!ts) throw new Error(`Horário agregado inválido: ${p.day}`);
     const current = bars.get(bucket);
     if (!current) bars.set(bucket, { ...c, ts });
     else bars.set(bucket, { ...current, high: Math.max(current.high, c.high), low: Math.min(current.low, c.low), close: c.close, volume: current.volume + c.volume });
