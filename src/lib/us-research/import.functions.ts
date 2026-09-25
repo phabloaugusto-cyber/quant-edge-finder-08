@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Json } from "@/integrations/supabase/types";
 import type { RawCandle } from "@/lib/market-data/types";
-import { requireImportAdmin } from "./admin.functions";
 import { aggregateSession, parseFirstRateCsv } from "./csv";
 
 const inputSchema = z.object({ symbol: z.enum(["SPY", "QQQ"]), filename: z.string().min(1).max(200), text: z.string().min(1).max(2_000_000) });
@@ -10,6 +9,7 @@ const inputSchema = z.object({ symbol: z.enum(["SPY", "QQQ"]), filename: z.strin
 export const importUsDayFn = createServerFn({ method: "POST" })
   .inputValidator((data) => inputSchema.parse(data))
   .handler(async ({ data }) => {
+    const { requireImportAdmin } = await import("./admin.server");
     await requireImportAdmin();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: asset, error: assetError } = await supabaseAdmin.from("assets").select("id").eq("market", "US").eq("symbol", data.symbol).eq("is_active", false).single();
