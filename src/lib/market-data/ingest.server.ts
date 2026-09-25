@@ -259,6 +259,7 @@ export async function runIngestion(options: {
     .from("assets")
     .select("id, symbol, provider_symbol")
     .in("symbol", universe)
+    .eq("market", "B3")
     .eq("is_active", true);
 
   const results: AssetIngestResult[] = [];
@@ -298,7 +299,8 @@ export async function runIngestion(options: {
 export async function refreshStaleness(): Promise<void> {
   const { data: rows } = await supabaseAdmin
     .from("asset_data_status")
-    .select("id, timeframe, last_candle_ts, quality");
+    .select("id, timeframe, last_candle_ts, quality, assets!inner(market)")
+    .eq("assets.market", "B3");
   for (const row of rows ?? []) {
     if (!row.last_candle_ts) continue;
     const minutes = Math.round((Date.now() - new Date(row.last_candle_ts).getTime()) / 60_000);

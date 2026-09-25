@@ -2,9 +2,10 @@
 // Os motores de análise consomem SEMPRE estes tipos — nunca o formato bruto
 // de uma API específica. Trocar de provedor = implementar MarketDataProvider.
 
-export type IngestTimeframe = "5m" | "15m" | "1h" | "1d";
+export type IngestTimeframe = "1m" | "5m" | "15m" | "1h" | "1d";
 
 export const TIMEFRAME_MINUTES: Record<IngestTimeframe, number> = {
+  "1m": 1,
   "5m": 5,
   "15m": 15,
   "1h": 60,

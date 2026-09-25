@@ -12,7 +12,7 @@ type Candidate = {
   assetId: string;
   setupId: string | null;
   engineVersion: string;
-  timeframe: "5m" | "15m" | "1h" | "4h" | "1d";
+  timeframe: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
   direction: "long" | "short" | "none";
   decisionStatus: string;
   generatedAt: string;
