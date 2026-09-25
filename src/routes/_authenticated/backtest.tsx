@@ -146,7 +146,7 @@ function BacktestPage() {
   const { data: assets } = useQuery({
     queryKey: ["bt-assets"],
     queryFn: async () => {
-       const { data } = await supabase.from("assets").select("symbol, market").order("symbol");
+       const { data } = await supabase.from("assets").select("id, symbol, market").order("symbol");
        return data ?? [];
     },
   });
@@ -460,7 +460,7 @@ function BacktestPage() {
            {visibleRuns.map((r) => (
             <button
               key={r.id}
-              onClick={() => setSelectedRun(r.id)}
+               onClick={() => { setSelectedRun(r.id); setAuditPage(0); setAuditId(null); }}
               className={`flex w-full flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-left ${
                 r.id === activeRunId ? "border-primary" : "border-border"
               }`}
