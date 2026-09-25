@@ -619,6 +619,8 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   // PONTE: copia para paper_trades o desfecho já gravado em candidate_outcomes.
   const { syncPaperTradesFromOutcomes } = await import("./paper-sync.server");
   const paperSync = await syncPaperTradesFromOutcomes();
+  const { syncVirtualPortfolioTrades } = await import("@/lib/virtual-portfolios.server");
+  const virtualPortfolioSync = await syncVirtualPortfolioTrades();
 
   await supabaseAdmin.from("system_logs").insert({
     level: "info",
@@ -633,6 +635,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
       episodesCreated,
       episodesClosed,
       paperTradesClosed: paperSync.closed,
+      virtualPortfolioTradesClosed: virtualPortfolioSync.closed,
       freshnessFilled,
     } as unknown as Json,
     duration_ms: Date.now() - startedAt,
@@ -647,5 +650,6 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
     episodesCreated,
     episodesClosed,
     paperTradesClosed: paperSync.closed,
+    virtualPortfolioTradesClosed: virtualPortfolioSync.closed,
   };
 }

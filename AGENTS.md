@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep virtual portfolio selection in `virtual-portfolios.server.ts` as a read-only consumer of frozen Engine outputs; this preserves Engine 1.0/1.1 decisions.
