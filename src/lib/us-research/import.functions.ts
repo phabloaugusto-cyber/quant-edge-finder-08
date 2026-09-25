@@ -21,7 +21,6 @@ export const importUsChunkFn = createServerFn({ method: "POST" })
     if (runError || !run) throw new Error(runError?.message ?? "Falha ao registrar importação.");
     try {
       let inserted = 0;
-      const { data: firstBar } = await supabaseAdmin.from("candles").select("ts").eq("asset_id", asset.id).eq("timeframe", "1m").gte("ts", parsed.first ?? "").lte("ts", parsed.last ?? "").order("ts").limit(1).maybeSingle();
       // Reload the entire session after the raw upsert below. This prevents
       // a partial re-upload from replacing a previously complete aggregate.
       const grouped = [["1m", parsed.candles]] as const;
@@ -42,7 +41,7 @@ export const importUsChunkFn = createServerFn({ method: "POST" })
       }
       const { data: fullDay, error: fullDayError } = await supabaseAdmin.from("candles")
         .select("ts,open,high,low,close,volume").eq("asset_id", asset.id).eq("timeframe", "1m")
-        .gte("ts", parsed.first?.slice(0, 10) + "T00:00:00Z")
+        .gte("ts", new Date(new Date(parsed.first ?? "").getTime() - 24 * 60 * 60 * 1000).toISOString())
         .lte("ts", new Date(new Date(parsed.last ?? "").getTime() + 24 * 60 * 60 * 1000).toISOString())
         .order("ts").limit(1000);
       if (fullDayError) throw new Error(fullDayError.message);
