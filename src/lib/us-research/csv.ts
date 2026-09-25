@@ -15,7 +15,7 @@ export function nyTimestamp(raw: string): string | null {
   const approx = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(min));
   const matches = [4, 5].map((offset) => approx + offset * 3_600_000)
     .filter((ms) => { const p = localParts(ms); return p.day === day && p.minute === minute; });
-  return matches.length === 1 ? new Date(matches[0]).toISOString() : null;
+  return matches.length === 1 && matches[0] !== undefined ? new Date(matches[0]).toISOString() : null;
 }
 export type ParsedFile = { candles: RawCandle[]; received: number; invalid: number; outsideSession: number; duplicates: number; zeroVolume: number; inconsistentOhlc: number; gaps: number; first: string | null; last: string | null; coverage: string; errors: string[] };
 export function parseFirstRateCsv(text: string): ParsedFile {
