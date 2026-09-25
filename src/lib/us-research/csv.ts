@@ -3,12 +3,12 @@ import type { RawCandle } from "@/lib/market-data/types";
 const ny = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 function localParts(ms: number) {
   const parts = Object.fromEntries(ny.formatToParts(ms).map((p) => [p.type, p.value]));
-  return { day: `${parts.year}-${parts.month}-${parts.day}`, minute: Number(parts.hour) * 60 + Number(parts.minute) };
+  return { day: `${parts['year']}-${parts['month']}-${parts['day']}`, minute: Number(parts['hour']) * 60 + Number(parts['minute']) };
 }
 export function nyTimestamp(raw: string): string | null {
   const m = raw.trim().match(/^(\d{4})[-/](\d{2})[-/](\d{2})[ T](\d{2}):(\d{2})(?::\d{2})?$/);
   if (!m) return null;
-  const [, y, mo, d, h, min] = m;
+  const y = m[1] ?? "", mo = m[2] ?? "", d = m[3] ?? "", h = m[4] ?? "", min = m[5] ?? "";
   const day = `${y}-${mo}-${d}`;
   const minute = Number(h) * 60 + Number(min);
   if (new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) !== day || minute > 1439) return null;
