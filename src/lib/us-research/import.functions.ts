@@ -19,7 +19,7 @@ export const importUsChunkFn = createServerFn({ method: "POST" })
     if (runError || !run) throw new Error(runError?.message ?? "Falha ao registrar importação.");
     try {
       let inserted = 0;
-      const grouped = [ ["1m", parsed.candles], ["15m", aggregateSession(parsed.candles, 15)], ["1h", aggregateSession(parsed.candles, 60)] ] as const;
+      const grouped = [ ["1m", parsed.candles], ["15m", aggregateSession(parsed.candles, 15)], ["1h", aggregateSession(parsed.candles, 60)], ["1d", aggregateSession(parsed.candles, 390)] ] as const;
       for (const [timeframe, candles] of grouped) {
         for (let i = 0; i < candles.length; i += 500) {
           const rows = candles.slice(i, i + 500).map((c) => ({ asset_id: asset.id, timeframe, provider: "firstrate_csv", ...c }));

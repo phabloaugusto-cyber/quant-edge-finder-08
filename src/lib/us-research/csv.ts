@@ -17,6 +17,11 @@ export function nyTimestamp(raw: string): string | null {
     .filter((ms) => { const p = localParts(ms); return p.day === day && p.minute === minute; });
   return matches.length === 1 && matches[0] !== undefined ? new Date(matches[0]).toISOString() : null;
 }
+function nyCloseTimestamp(day: string): string {
+  const ts = nyTimestamp(`${day} 16:00`);
+  if (!ts) throw new Error(`Dia inválido: ${day}`);
+  return ts;
+}
 export type ParsedFile = { candles: RawCandle[]; received: number; invalid: number; outsideSession: number; duplicates: number; zeroVolume: number; inconsistentOhlc: number; gaps: number; first: string | null; last: string | null; coverage: string; errors: string[] };
 export function parseFirstRateCsv(text: string): ParsedFile {
   const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
@@ -56,15 +61,18 @@ export function parseFirstRateCsv(text: string): ParsedFile {
   }
   return result;
 }
-export function aggregateSession(candles: RawCandle[], size: 15 | 60): RawCandle[] {
+export function aggregateSession(candles: RawCandle[], size: 15 | 60 | 390): RawCandle[] {
   const bars = new Map<string, RawCandle>();
   for (const c of candles) {
     const p = localParts(Date.parse(c.ts));
     if (p.minute < 570 || p.minute >= 960) continue;
     const start = p.minute - (p.minute - 570) % size;
     const bucket = p.day + ":" + start;
+    // Intraday bars are timestamped at the first minute; daily context becomes
+    // available only at the session CLOSE, never at its 09:30 opening.
+    const ts = size === 390 ? nyCloseTimestamp(p.day) : c.ts;
     const current = bars.get(bucket);
-    if (!current) bars.set(bucket, { ...c });
+    if (!current) bars.set(bucket, { ...c, ts });
     else bars.set(bucket, { ...current, high: Math.max(current.high, c.high), low: Math.min(current.low, c.low), close: c.close, volume: current.volume + c.volume });
   }
   return [...bars.values()];
