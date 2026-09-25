@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { CalendarDays, ChevronDown, Clock, Info, TrendingUp, WalletCards } from "lucide-react";
+import { CalendarDays, ChevronDown, CircleDollarSign, Clock, Info, TrendingDown, TrendingUp, WalletCards } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { fmtDateTime } from "@/lib/quant";
@@ -213,6 +213,8 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
             const result = summary.closed.reduce((sum, row) => sum + Number(row.net_result ?? 0), 0);
             const gains = summary.closed.filter((row) => Number(row.net_result ?? 0) > 0).length;
             const losses = summary.closed.filter((row) => Number(row.net_result ?? 0) < 0).length;
+            const gainAmount = summary.closed.reduce((sum, row) => Math.max(Number(row.net_result ?? 0), 0) + sum, 0);
+            const lossAmount = summary.closed.reduce((sum, row) => Math.min(Number(row.net_result ?? 0), 0) + sum, 0);
             const unchanged = summary.closed.length - gains - losses;
             const open = summary.started.filter((row) => row.status === "open").length;
             const resultTone = result > 0 ? "text-wallet-gain" : result < 0 ? "text-wallet-loss" : "text-wallet-ink";
@@ -220,30 +222,34 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
 
             return (
               <article key={summary.dateKey} className="overflow-hidden rounded-lg border border-wallet-line bg-wallet-card shadow-wallet">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-wallet-line px-4 py-4 sm:px-6">
-                  <h3 className="font-wallet-heading text-lg font-semibold capitalize text-wallet-ink">{dayLabel}</h3>
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-wallet-line px-4 py-5 sm:px-6">
+                  <div>
+                    <h3 className="font-wallet-heading text-lg font-semibold capitalize text-wallet-ink">{dayLabel}</h3>
+                    <p className="mt-2 text-xs text-wallet-muted">Resultado líquido do dia</p>
+                    <p className={`mt-0.5 font-wallet-heading text-2xl font-semibold ${resultTone}`}>{result > 0 ? "+ " : ""}{brl.format(result)}</p>
+                  </div>
                   {summary.dateKey === todayKey && <span className="rounded-full bg-wallet-wait px-3 py-1 text-xs font-semibold text-wallet-wait-ink">Dia em andamento</span>}
                 </div>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-5 px-4 py-5 sm:grid-cols-4 sm:px-6">
-                  <div>
-                    <p className="text-xs text-wallet-muted">Aplicado no dia</p>
-                    <p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{brl.format(applied)}</p>
-                    <p className="text-xs text-wallet-muted">{summary.started.length} {summary.started.length === 1 ? "aplicação" : "aplicações"}</p>
+                <div className="grid grid-cols-1 gap-3 px-4 py-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+                  <div className="rounded-lg border border-wallet-invest/20 bg-wallet-invest-soft p-4">
+                    <div className="flex items-center gap-2 text-wallet-invest"><CircleDollarSign className="size-4" /><p className="text-xs font-semibold uppercase">Valor aplicado</p></div>
+                    <p className="mt-2 font-wallet-heading text-lg font-semibold text-wallet-ink">{brl.format(applied)}</p>
+                    <p className="mt-1 text-xs text-wallet-invest">{summary.started.length} {summary.started.length === 1 ? "aplicação" : "aplicações"}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-wallet-muted">Resultado do dia</p>
-                    <p className={`mt-1 font-wallet-heading text-lg font-semibold ${resultTone}`}>{result > 0 ? "+ " : ""}{brl.format(result)}</p>
-                    <p className="text-xs text-wallet-muted">após custos estimados</p>
+                  <div className="rounded-lg border border-wallet-gain/20 bg-wallet-gain-soft p-4">
+                    <div className="flex items-center gap-2 text-wallet-gain"><TrendingUp className="size-4" /><p className="text-xs font-semibold uppercase">Ganhos</p></div>
+                    <p className="mt-2 font-wallet-heading text-lg font-semibold text-wallet-gain">+ {brl.format(gainAmount)}</p>
+                    <p className="mt-1 text-xs text-wallet-gain">{gains} {gains === 1 ? "operação positiva" : "operações positivas"}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-wallet-muted">Encerradas</p>
-                    <p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{summary.closed.length}</p>
-                    <p className="text-xs text-wallet-muted">{gains} lucro · {losses} prejuízo{unchanged > 0 ? ` · ${unchanged} neutra` : ""}</p>
+                  <div className="rounded-lg border border-wallet-loss/20 bg-wallet-loss-soft p-4">
+                    <div className="flex items-center gap-2 text-wallet-loss"><TrendingDown className="size-4" /><p className="text-xs font-semibold uppercase">Perdas</p></div>
+                    <p className="mt-2 font-wallet-heading text-lg font-semibold text-wallet-loss">{brl.format(lossAmount)}</p>
+                    <p className="mt-1 text-xs text-wallet-loss">{losses} {losses === 1 ? "operação negativa" : "operações negativas"}{unchanged > 0 ? ` · ${unchanged} neutra` : ""}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-wallet-muted">Ainda abertas</p>
-                    <p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{open}</p>
-                    <p className="text-xs text-wallet-muted">sem resultado contado</p>
+                  <div className="rounded-lg border border-wallet-wait-ink/20 bg-wallet-wait p-4">
+                    <div className="flex items-center gap-2 text-wallet-wait-ink"><Clock className="size-4" /><p className="text-xs font-semibold uppercase">Em andamento</p></div>
+                    <p className="mt-2 font-wallet-heading text-lg font-semibold text-wallet-wait-ink">{open}</p>
+                    <p className="mt-1 text-xs text-wallet-wait-ink">ainda sem resultado</p>
                   </div>
                 </div>
                 {summary.started.length > 0 && (
