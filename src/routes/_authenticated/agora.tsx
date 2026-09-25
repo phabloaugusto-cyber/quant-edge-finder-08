@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { ChevronDown, Clock, Info, TrendingUp, WalletCards } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock, Info, TrendingUp, WalletCards } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { fmtDateTime } from "@/lib/quant";
@@ -28,6 +28,8 @@ type PortfolioTrade = {
   direction: "long" | "short" | "none";
   timeframe: string;
   generated_at: string;
+  selected_at: string;
+  closed_at: string | null;
   status: "open" | "closed" | "cancelled";
   entry_price: number;
   stop_price: number | null;
@@ -58,6 +60,18 @@ const PORTFOLIOS: { key: PortfolioKey; name: string; explanation: string }[] = [
 ];
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brasiliaDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const friendlyDate = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  weekday: "long",
+  day: "2-digit",
+  month: "long",
+});
 
 async function loadPortfolios(): Promise<PortfolioTrade[]> {
   const { data, error } = await supabase
@@ -144,6 +158,114 @@ function Detail({ label, value }: { label: string; value: string }) {
   return <div><p className="text-xs text-wallet-muted">{label}</p><p className="mt-1 text-wallet-ink">{value}</p></div>;
 }
 
+type DailySummary = {
+  dateKey: string;
+  started: PortfolioTrade[];
+  closed: PortfolioTrade[];
+};
+
+function dateKey(value: string) {
+  return brasiliaDate.format(new Date(value));
+}
+
+function dailySummaries(rows: PortfolioTrade[]): DailySummary[] {
+  const days = new Map<string, DailySummary>();
+  const getDay = (key: string) => {
+    const existing = days.get(key);
+    if (existing) return existing;
+    const created = { dateKey: key, started: [], closed: [] };
+    days.set(key, created);
+    return created;
+  };
+
+  rows.forEach((row) => {
+    getDay(dateKey(row.selected_at)).started.push(row);
+    if (row.status === "closed" && row.closed_at) {
+      getDay(dateKey(row.closed_at)).closed.push(row);
+    }
+  });
+
+  return [...days.values()].sort((a, b) => b.dateKey.localeCompare(a.dateKey)).slice(0, 7);
+}
+
+function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
+  const summaries = dailySummaries(rows);
+  const todayKey = dateKey(new Date().toISOString());
+
+  return (
+    <section className="mt-8" aria-labelledby="daily-summary-title">
+      <div className="mb-4 flex items-end justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-sm font-medium text-wallet-gain"><CalendarDays className="size-4" /> Fechamento diário</div>
+          <h2 id="daily-summary-title" className="mt-1 font-wallet-heading text-2xl font-semibold text-wallet-ink">Resumo de cada dia</h2>
+          <p className="mt-1 text-sm text-wallet-muted">Aplicações e resultados registrados automaticamente no horário de Brasília.</p>
+        </div>
+      </div>
+
+      {summaries.length === 0 ? (
+        <div className="rounded-lg border border-wallet-line bg-wallet-card p-8 text-center text-sm text-wallet-muted shadow-wallet">
+          O primeiro resumo aparecerá quando uma carteira fizer uma operação.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {summaries.map((summary) => {
+            const applied = summary.started.reduce((sum, row) => sum + Number(row.capital), 0);
+            const result = summary.closed.reduce((sum, row) => sum + Number(row.net_result ?? 0), 0);
+            const gains = summary.closed.filter((row) => Number(row.net_result ?? 0) > 0).length;
+            const losses = summary.closed.filter((row) => Number(row.net_result ?? 0) < 0).length;
+            const unchanged = summary.closed.length - gains - losses;
+            const open = summary.started.filter((row) => row.status === "open").length;
+            const resultTone = result > 0 ? "text-wallet-gain" : result < 0 ? "text-wallet-loss" : "text-wallet-ink";
+            const dayLabel = friendlyDate.format(new Date(`${summary.dateKey}T12:00:00-03:00`));
+
+            return (
+              <article key={summary.dateKey} className="overflow-hidden rounded-lg border border-wallet-line bg-wallet-card shadow-wallet">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-wallet-line px-4 py-4 sm:px-6">
+                  <h3 className="font-wallet-heading text-lg font-semibold capitalize text-wallet-ink">{dayLabel}</h3>
+                  {summary.dateKey === todayKey && <span className="rounded-full bg-wallet-wait px-3 py-1 text-xs font-semibold text-wallet-wait-ink">Dia em andamento</span>}
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-5 px-4 py-5 sm:grid-cols-4 sm:px-6">
+                  <div>
+                    <p className="text-xs text-wallet-muted">Aplicado no dia</p>
+                    <p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{brl.format(applied)}</p>
+                    <p className="text-xs text-wallet-muted">{summary.started.length} {summary.started.length === 1 ? "aplicação" : "aplicações"}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-wallet-muted">Resultado do dia</p>
+                    <p className={`mt-1 font-wallet-heading text-lg font-semibold ${resultTone}`}>{result > 0 ? "+ " : ""}{brl.format(result)}</p>
+                    <p className="text-xs text-wallet-muted">após custos estimados</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-wallet-muted">Encerradas</p>
+                    <p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{summary.closed.length}</p>
+                    <p className="text-xs text-wallet-muted">{gains} lucro · {losses} prejuízo{unchanged > 0 ? ` · ${unchanged} neutra` : ""}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-wallet-muted">Ainda abertas</p>
+                    <p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{open}</p>
+                    <p className="text-xs text-wallet-muted">sem resultado contado</p>
+                  </div>
+                </div>
+                {summary.started.length > 0 && (
+                  <div className="border-t border-wallet-line bg-wallet-soft px-4 py-4 sm:px-6">
+                    <p className="text-xs font-semibold text-wallet-muted">O que foi feito</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {summary.started.map((trade) => {
+                        const portfolio = PORTFOLIOS.find((item) => item.key === trade.portfolio_key)?.name ?? "Carteira";
+                        return <span key={`${summary.dateKey}-${trade.id}`} className="rounded-full border border-wallet-line bg-wallet-card px-3 py-1.5 text-xs text-wallet-ink">{portfolio} · {trade.assets?.symbol ?? "Ativo"} · {brl.format(Number(trade.capital))}</span>;
+                      })}
+                    </div>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function PortfolioSection({ portfolioKey, name, explanation, rows }: { portfolioKey: PortfolioKey; name: string; explanation: string; rows: PortfolioTrade[] }) {
   const totals = portfolioSummary(rows);
   const visibleRows = [...rows.filter((row) => row.status === "open"), ...rows.filter((row) => row.status === "closed").slice(0, 5)];
@@ -207,17 +329,20 @@ function Agora() {
           {isPending && <div className="rounded-lg border border-wallet-line bg-wallet-card p-8 text-center text-wallet-muted">Carregando as carteiras…</div>}
 
           {!isPending && !error && (
-            <div className="space-y-6">
-              {PORTFOLIOS.map((portfolio) => (
-                <PortfolioSection
-                  key={portfolio.key}
-                  portfolioKey={portfolio.key}
-                  name={portfolio.name}
-                  explanation={portfolio.explanation}
-                  rows={data.filter((row) => row.portfolio_key === portfolio.key)}
-                />
-              ))}
-            </div>
+            <>
+              <div className="space-y-6">
+                {PORTFOLIOS.map((portfolio) => (
+                  <PortfolioSection
+                    key={portfolio.key}
+                    portfolioKey={portfolio.key}
+                    name={portfolio.name}
+                    explanation={portfolio.explanation}
+                    rows={data.filter((row) => row.portfolio_key === portfolio.key)}
+                  />
+                ))}
+              </div>
+              <DailySummarySection rows={data} />
+            </>
           )}
 
           <aside className="mt-6 flex items-start gap-3 rounded-lg border border-wallet-line bg-wallet-soft p-4 text-sm text-wallet-muted">
