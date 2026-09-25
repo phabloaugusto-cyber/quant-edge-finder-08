@@ -220,7 +220,7 @@ function BacktestPage() {
           .order("id", { ascending: false })
           .range(from, from + 999);
         if (error) throw error;
-        output.push(...(data ?? []) as OutcomeRow[]);
+        output.push(...(data ?? []) as unknown as OutcomeRow[]);
         if (!data || data.length < 1000) break;
       }
       return output;
