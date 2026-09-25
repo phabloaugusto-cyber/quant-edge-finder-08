@@ -215,6 +215,7 @@ export async function selectVirtualPortfolioTrades(runId: string | null) {
   const portfolios = [
     {
       key: "opportunity_score",
+      eligible: (_candidate: Candidate) => true,
       score: (candidate: Candidate) => candidate.opportunityScore ?? 0,
       details: (candidate: Candidate) => ({
         version: "opportunity-score-v1",
@@ -224,14 +225,27 @@ export async function selectVirtualPortfolioTrades(runId: string | null) {
     },
     {
       key: "transparent_ranking",
+      eligible: (_candidate: Candidate) => true,
       score: (candidate: Candidate) => transparentScore(candidate).total,
       details: (candidate: Candidate) => transparentScore(candidate).details,
+    },
+    {
+      key: "engine_approved",
+      eligible: (candidate: Candidate) => candidate.sourceType === "signal" && candidate.engineVersion === "1.0",
+      score: (candidate: Candidate) => candidate.opportunityScore ?? 0,
+      details: (candidate: Candidate) => ({
+        version: "engine-approved-v1",
+        engine_version: candidate.engineVersion,
+        approved_signal_only: true,
+        opportunity_score: candidate.opportunityScore,
+        uses_future_outcomes: false,
+      }),
     },
   ] as const;
 
   let selected = 0;
   for (const portfolio of portfolios) {
-    const ranked = [...candidates].sort(candidateOrder(portfolio.score));
+    const ranked = candidates.filter(portfolio.eligible).sort(candidateOrder(portfolio.score));
     const byAsset = new Map<string, Candidate>();
     for (const candidate of ranked) {
       if (!byAsset.has(candidate.assetId)) byAsset.set(candidate.assetId, candidate);

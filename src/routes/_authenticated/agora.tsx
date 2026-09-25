@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/agora")({
   component: Agora,
 });
 
-type PortfolioKey = "opportunity_score" | "transparent_ranking";
+type PortfolioKey = "opportunity_score" | "transparent_ranking" | "engine_approved";
 type PortfolioTrade = {
   id: string;
   portfolio_key: PortfolioKey;
@@ -49,6 +49,11 @@ const PORTFOLIOS: { key: PortfolioKey; name: string; explanation: string }[] = [
     key: "transparent_ranking",
     name: "Carteira B",
     explanation: "Compara oportunidade, proteção, confiança e risco-retorno.",
+  },
+  {
+    key: "engine_approved",
+    name: "Carteira C",
+    explanation: "Só investe quando o Engine 1.0 aprova a oportunidade.",
   },
 ];
 
