@@ -72,7 +72,7 @@ async function candidatesFromRun(runId: string): Promise<Candidate[]> {
   if (signalsError) throw new Error(signalsError.message);
   if (rejectedError) throw new Error(rejectedError.message);
 
-  return [
+  const direct = [
     ...(signals ?? []).map((row) => ({
       id: row.id,
       sourceType: "signal" as const,
@@ -118,6 +118,85 @@ async function candidatesFromRun(runId: string): Promise<Candidate[]> {
     && candidate.entryPrice > 0
     && candidate.stopPrice !== null
     && candidate.targetPrice !== null,
+  );
+  if (direct.length > 0) return direct;
+
+  // O Engine preserva decisões imutáveis e ignora duplicatas do mesmo candle.
+  // Quando um novo ciclo reencontra exatamente a mesma decisão, ela continua
+  // elegível prospectivamente, mas mantém o analysis_run_id original. Usamos o
+  // resumo causal do ciclo atual para resolver esse registro sem regravá-lo.
+  const { data: run, error: runError } = await supabaseAdmin
+    .from("analysis_runs")
+    .select("details")
+    .eq("id", runId)
+    .maybeSingle();
+  if (runError) throw new Error(runError.message);
+  const details = run?.details && typeof run.details === "object" && !Array.isArray(run.details)
+    ? run.details as Record<string, Json | undefined>
+    : {};
+  const summaries = Array.isArray(details["candidates"])
+    ? details["candidates"].filter((item): item is Record<string, Json | undefined> => Boolean(item && typeof item === "object" && !Array.isArray(item)))
+    : [];
+  if (summaries.length === 0) return [];
+
+  const symbols = [...new Set(summaries.map((item) => String(item["symbol"] ?? "")).filter(Boolean))];
+  const { data: assets, error: assetsError } = await supabaseAdmin.from("assets").select("id, symbol").in("symbol", symbols);
+  if (assetsError) throw new Error(assetsError.message);
+  const assetBySymbol = new Map((assets ?? []).map((asset) => [asset.symbol, asset.id]));
+  const resolved: Candidate[] = [];
+
+  for (const summary of summaries) {
+    const assetId = assetBySymbol.get(String(summary["symbol"] ?? ""));
+    const timeframe = String(summary["timeframe"] ?? "") as Candidate["timeframe"];
+    const status = String(summary["status"] ?? "");
+    if (!assetId || !["5m", "15m", "1h", "4h", "1d"].includes(timeframe)) continue;
+    const rejectedSource = status === "REJEITADO" || status === "DADOS INSUFICIENTES";
+    if (rejectedSource) {
+      const { data: row, error: rowError } = await supabaseAdmin
+        .from("rejected_candidates")
+        .select("id, analysis_run_id, asset_id, setup_id, engine_version, timeframe, direction, rejected_stage, generated_at, price, stop_price, target_price, opportunity_score, protection_score, confidence_grade, sample_size, risk_reward")
+        .eq("asset_id", assetId)
+        .eq("timeframe", timeframe)
+        .eq("engine_version", "1.0")
+        .eq("opportunity_score", Number(summary["score"] ?? 0))
+        .order("generated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (rowError) throw new Error(rowError.message);
+      if (row) resolved.push({
+        id: row.id, sourceType: "rejected", analysisRunId: runId, assetId: row.asset_id,
+        setupId: row.setup_id, engineVersion: row.engine_version, timeframe: row.timeframe,
+        direction: row.direction, decisionStatus: status, generatedAt: row.generated_at,
+        entryPrice: Number(row.price), stopPrice: finite(row.stop_price), targetPrice: finite(row.target_price),
+        opportunityScore: finite(row.opportunity_score), protectionScore: finite(row.protection_score),
+        confidenceGrade: row.confidence_grade, sampleSize: row.sample_size ?? 0, riskReward: finite(row.risk_reward),
+      });
+    } else {
+      const { data: row, error: rowError } = await supabaseAdmin
+        .from("signals")
+        .select("id, analysis_run_id, asset_id, setup_id, engine_version, timeframe, direction, verdict, generated_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, risk_reward")
+        .eq("asset_id", assetId)
+        .eq("timeframe", timeframe)
+        .eq("engine_version", "1.0")
+        .eq("score", Number(summary["score"] ?? 0))
+        .order("generated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (rowError) throw new Error(rowError.message);
+      if (row) resolved.push({
+        id: row.id, sourceType: "signal", analysisRunId: runId, assetId: row.asset_id,
+        setupId: row.setup_id, engineVersion: row.engine_version, timeframe: row.timeframe,
+        direction: row.direction, decisionStatus: status, generatedAt: row.generated_at,
+        entryPrice: Number(row.price), stopPrice: finite(row.stop_price), targetPrice: finite(row.target_price),
+        opportunityScore: finite(row.score), protectionScore: finite(row.protection_score),
+        confidenceGrade: row.confidence_grade, sampleSize: row.sample_size ?? 0, riskReward: finite(row.risk_reward),
+      });
+    }
+  }
+
+  return resolved.filter((candidate) =>
+    (candidate.direction === "long" || candidate.direction === "short")
+    && candidate.entryPrice > 0 && candidate.stopPrice !== null && candidate.targetPrice !== null,
   );
 }
 
