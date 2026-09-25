@@ -99,8 +99,8 @@ function closeAt(candles: ReferenceCandle[], timestamp: string | null) {
 }
 
 function usGroup(rows: Row[], candles: ReferenceCandle[]) {
-  const stats = computeGroupStats(rows);
   const closed = rows.filter((r) => r.status === "closed" && asNumber(r.result_r) !== null);
+  const stats = computeGroupStats(closed);
   const sums = { trade: 0, etf: 0, diff: 0, count: 0 };
   for (const row of closed) {
     const entry = asNumber(row.entry_price), exit = asNumber(row.exit_price);
@@ -114,6 +114,7 @@ function usGroup(rows: Row[], candles: ReferenceCandle[]) {
   const durations = closed.map((r) => asNumber(r.minutes_to_outcome)).filter((v): v is number => v !== null);
   return {
     ...stats,
+    n: rows.length,
     neutral: stats.closed - stats.wins - stats.losses,
     minutes: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null,
     benchmarkN: sums.count,
@@ -641,7 +642,7 @@ function BacktestPage() {
                   <tbody className="num">
                     {block.groups.map((g) => {
                       const a = computeGroupStats(g.rows.filter(isApproved));
-                      const b = computeGroupStats(g.rows.filter(isRejected));
+                      const b = computeGroupStats(g.rows.filter((r) => market === "US" ? r.decision_status === "REJEITADO" : isRejected(r)));
                       if (a.n === 0 && b.n === 0 && !("always" in block && block.always)) return null;
                       return (
                         <tr key={g.key} className="border-t border-border">
