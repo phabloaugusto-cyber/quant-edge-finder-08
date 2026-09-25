@@ -267,7 +267,7 @@ function BacktestPage() {
             <Button size="sm" variant={market === "B3" ? "default" : "outline"} onClick={() => { setMarket("B3"); setSymbols([]); setTimeframes(["1d"]); }}>Mercado: B3</Button>
             <Button size="sm" variant={market === "US" ? "default" : "outline"} onClick={() => { setMarket("US"); setSymbols([]); setTimeframes(["15m", "1h"]); setComparison(false); }}>Universo Experimental — US ETFs</Button>
           </div>
-          {market === "US" && <p className="text-xs text-muted-foreground">Somente SPY/QQQ. Pesquisa separada da B3. Sem arquivo importado, não haverá resultados. Referência diária de SPY e contexto 1d não são substituídos por dados da B3; feriados e pregões curtos ainda exigem verificação.</p>}
+           {market === "US" && <p className="text-xs text-muted-foreground">Somente SPY/QQQ. Pesquisa separada da B3. Sem arquivo importado, não haverá resultados. Contexto diário é derivado dos mesmos dados de 1 minuto, quando completo; SPY nunca é substituído por BOVA11. Feriados e pregões curtos ainda exigem verificação.</p>}
           <div>
             <p className="mb-2 text-muted-foreground">Período</p>
             <div className="flex flex-wrap gap-2">

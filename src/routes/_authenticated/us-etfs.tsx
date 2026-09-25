@@ -43,14 +43,12 @@ function UsEtfs() {
       const day = line.split(",")[0]?.slice(0, 10) ?? "unknown";
       days.set(day, [...(days.get(day) ?? []), line]);
     }
-    let i = 0;
     for (const [day, chunk] of [...days].sort(([a], [b]) => a.localeCompare(b))) {
       if (!chunk.length) continue;
       if (chunk.length > 5000) throw new Error(`O dia ${day} ultrapassa o limite de linhas por envio.`);
       const result = await send({ data: { symbol, filename: `${file.name} (${day})`, text: [header, ...chunk].join("\n") } });
       total += result.received; inserted += result.inserted; rejected += result.rejected; duplicates += result.duplicates;
       setMessage(`${total.toLocaleString("pt-BR")} linhas verificadas; ${inserted.toLocaleString("pt-BR")} novas; ${rejected} inválidas.`);
-      i += chunk.length;
     }
     await status.refetch();
     return { total, inserted, rejected, duplicates };
