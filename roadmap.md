@@ -16,7 +16,7 @@
 - [x] Tela Analytics Audit: candles → indicadores → regime → setup → score → decisão, para inspeção manual.
 
 ## Próximas etapas
-- [ ] Corrigir leitura integral do primeiro teste US e apresentar análise por status, série e benchmark do próprio ETF, sem novo replay.
+- [x] Corrigir leitura integral do primeiro teste US e apresentar análise por status, série e benchmark do próprio ETF, sem novo replay.
 - [x] Pesquisa US ETFs: primeira carga oficial de SPY/QQQ (2022-09-30 a 2023-09-29), importação e agregação 1m/15m/1h verificadas; replay histórico ainda não executado, aguardando decisão do usuário.
 - [x] Estudo de padrões vencedores em 1h e 15m: comparação causal entre vencedoras e perdedoras, com custos e validação futura.
 - [x] Etapa 9 — Paper trading automático e acompanhamento (MFE/MAE), incluindo duas carteiras que disputam todas as oportunidades e uma terceira exclusiva para aprovações do Engine 1.0, mantendo uma posição por ativo.
