@@ -89,23 +89,25 @@ function BacktestPage() {
   const [selectedRun, setSelectedRun] = useState<string | null>(null);
   const [auditId, setAuditId] = useState<string | null>(null);
   const [comparison, setComparison] = useState(false);
+  const [market, setMarket] = useState<"B3" | "US">("B3");
 
   const { data: assets } = useQuery({
     queryKey: ["bt-assets"],
     queryFn: async () => {
-      const { data } = await supabase.from("assets").select("symbol").eq("is_active", true).order("symbol");
-      return (data ?? []).map((a) => a.symbol);
+       const { data } = await supabase.from("assets").select("symbol, market").order("symbol");
+       return data ?? [];
     },
   });
 
-  const chosenSymbols = symbols.length ? symbols : (assets ?? []);
+  const marketAssets = (assets ?? []).filter((a) => a.market === market && (market === "US" || !["SPY", "QQQ"].includes(a.symbol))).map((a) => a.symbol);
+  const chosenSymbols = symbols.length ? symbols : marketAssets;
   const periodStart = preset === "all" ? new Date(0).toISOString() : monthsAgo(PRESETS.find((p) => p.key === preset)?.months ?? 12);
   const periodEnd = new Date().toISOString();
 
   const { data: plan } = useQuery({
-    queryKey: ["bt-estimate", chosenSymbols.join(","), timeframes.join(","), preset],
+    queryKey: ["bt-estimate", market, chosenSymbols.join(","), timeframes.join(","), preset],
     enabled: chosenSymbols.length > 0 && timeframes.length > 0,
-    queryFn: () => estimate({ data: { symbols: chosenSymbols, timeframes, periodStart, periodEnd } }),
+    queryFn: () => estimate({ data: { market, symbols: chosenSymbols, timeframes, periodStart, periodEnd } }),
   });
 
   const { data: runs } = useQuery({
@@ -121,7 +123,8 @@ function BacktestPage() {
     },
   });
 
-  const activeRunId = selectedRun ?? runs?.[0]?.id ?? null;
+  const visibleRuns = (runs ?? []).filter((r) => market === "US" ? r.label.startsWith("US_ETF_RESEARCH · ") : !r.label.startsWith("US_ETF_RESEARCH · "));
+  const activeRunId = visibleRuns.find((r) => r.id === selectedRun)?.id ?? visibleRuns[0]?.id ?? null;
   const activeRun = runs?.find((r) => r.id === activeRunId) ?? null;
   const comparisonPeer = activeRun?.comparison_id
     ? runs?.find((r) => r.comparison_id === activeRun.comparison_id && r.id !== activeRun.id) ?? null
@@ -163,6 +166,7 @@ function BacktestPage() {
       const label = `${PRESETS.find((p) => p.key === preset)?.label ?? preset} · ${timeframes.join("/")}`;
       const input = {
           label,
+          market,
           symbols: chosenSymbols,
           timeframes,
           periodStart,
@@ -259,6 +263,11 @@ function BacktestPage() {
 
       <Panel title="1. Escolher o teste">
         <div className="space-y-4 text-sm">
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant={market === "B3" ? "default" : "outline"} onClick={() => { setMarket("B3"); setSymbols([]); setTimeframes(["1d"]); }}>Mercado: B3</Button>
+            <Button size="sm" variant={market === "US" ? "default" : "outline"} onClick={() => { setMarket("US"); setSymbols([]); setTimeframes(["15m", "1h"]); setComparison(false); }}>Universo Experimental — US ETFs</Button>
+          </div>
+          {market === "US" && <p className="text-xs text-muted-foreground">Somente SPY/QQQ. Pesquisa separada da B3. Sem arquivo importado, não haverá resultados. Referência diária de SPY e contexto 1d não são substituídos por dados da B3; feriados e pregões curtos ainda exigem verificação.</p>}
           <div>
             <p className="mb-2 text-muted-foreground">Período</p>
             <div className="flex flex-wrap gap-2">
@@ -273,7 +282,7 @@ function BacktestPage() {
           <div>
             <p className="mb-2 text-muted-foreground">Timeframes</p>
             <div className="flex flex-wrap gap-2">
-              {TIMEFRAMES.map((tf) => (
+               {(market === "US" ? ["15m", "1h"] : TIMEFRAMES).map((tf) => (
                 <Button
                   key={tf}
                   size="sm"
@@ -289,7 +298,7 @@ function BacktestPage() {
           <div>
             <p className="mb-2 text-muted-foreground">Ativos (nenhum selecionado = todos)</p>
             <div className="flex flex-wrap gap-2">
-              {(assets ?? []).map((s) => (
+               {marketAssets.map((s) => (
                 <Button
                   key={s}
                   size="sm"
@@ -312,9 +321,9 @@ function BacktestPage() {
             <Button size="sm" variant={reserveOos ? "default" : "outline"} onClick={() => setReserveOos((v) => !v)}>
               {reserveOos ? "Reservando os últimos 3 meses como fora da amostra" : "Sem separação fora da amostra"}
             </Button>
-            <Button size="sm" variant={comparison ? "default" : "outline"} onClick={() => setComparison((value) => !value)}>
+             {market === "B3" && <Button size="sm" variant={comparison ? "default" : "outline"} onClick={() => setComparison((value) => !value)}>
               {comparison ? "Comparar Engine 1.0 × 1.1" : "Somente Engine 1.0"}
-            </Button>
+             </Button>}
           </div>
 
           {plan && (
@@ -326,7 +335,7 @@ function BacktestPage() {
           )}
 
           <div className="flex items-center gap-3">
-            <Button disabled={running || !timeframes.length} onClick={() => start.mutate()}>
+             <Button disabled={running || !timeframes.length || !chosenSymbols.length || (market === "US" && !plan?.totalCandles)} onClick={() => start.mutate()}>
               {running ? "Executando…" : comparison ? "Executar comparação" : "Executar Backtest"}
             </Button>
             {running && <span className="text-xs text-muted-foreground">{progress}</span>}
@@ -341,8 +350,8 @@ function BacktestPage() {
 
       <Panel title="2. Execuções">
         <div className="space-y-2 text-sm">
-          {(runs ?? []).length === 0 && <p className="text-muted-foreground">Nenhum teste histórico executado ainda.</p>}
-          {(runs ?? []).map((r) => (
+           {visibleRuns.length === 0 && <p className="text-muted-foreground">Nenhum teste histórico executado ainda.</p>}
+           {visibleRuns.map((r) => (
             <button
               key={r.id}
               onClick={() => setSelectedRun(r.id)}

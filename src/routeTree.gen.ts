@@ -25,6 +25,7 @@ import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenti
 import { Route as AuthenticatedProntidaoRouteImport } from './routes/_authenticated/prontidao'
 import { Route as AuthenticatedSaudeRouteImport } from './routes/_authenticated/saude'
 import { Route as AuthenticatedSimulacaoRouteImport } from './routes/_authenticated/simulacao'
+import { Route as AuthenticatedUsEtfsRouteImport } from './routes/_authenticated/us-etfs'
 import { Route as AuthenticatedValidacaoRouteImport } from './routes/_authenticated/validacao'
 import { Route as AuthenticatedAtivosSymbolRouteImport } from './routes/_authenticated/ativos_.$symbol'
 import { Route as ApiPublicCronCycleRouteImport } from './routes/api/public/cron/cycle'
@@ -113,6 +114,11 @@ const AuthenticatedSimulacaoRoute = AuthenticatedSimulacaoRouteImport.update({
   path: '/simulacao',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedUsEtfsRoute = AuthenticatedUsEtfsRouteImport.update({
+  id: '/us-etfs',
+  path: '/us-etfs',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedValidacaoRoute = AuthenticatedValidacaoRouteImport.update({
   id: '/validacao',
   path: '/validacao',
@@ -164,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/prontidao': typeof AuthenticatedProntidaoRoute
   '/saude': typeof AuthenticatedSaudeRoute
   '/simulacao': typeof AuthenticatedSimulacaoRoute
+  '/us-etfs': typeof AuthenticatedUsEtfsRoute
   '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
   '/api/public/cron/cycle': typeof ApiPublicCronCycleRoute
@@ -187,6 +194,7 @@ export interface FileRoutesByTo {
   '/prontidao': typeof AuthenticatedProntidaoRoute
   '/saude': typeof AuthenticatedSaudeRoute
   '/simulacao': typeof AuthenticatedSimulacaoRoute
+  '/us-etfs': typeof AuthenticatedUsEtfsRoute
   '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
   '/api/public/cron/cycle': typeof ApiPublicCronCycleRoute
@@ -212,6 +220,7 @@ export interface FileRoutesById {
   '/_authenticated/prontidao': typeof AuthenticatedProntidaoRoute
   '/_authenticated/saude': typeof AuthenticatedSaudeRoute
   '/_authenticated/simulacao': typeof AuthenticatedSimulacaoRoute
+  '/_authenticated/us-etfs': typeof AuthenticatedUsEtfsRoute
   '/_authenticated/validacao': typeof AuthenticatedValidacaoRoute
   '/_authenticated/ativos_/$symbol': typeof AuthenticatedAtivosSymbolRoute
   '/api/public/cron/cycle': typeof ApiPublicCronCycleRoute
@@ -237,6 +246,7 @@ export interface FileRouteTypes {
     | '/prontidao'
     | '/saude'
     | '/simulacao'
+    | '/us-etfs'
     | '/validacao'
     | '/ativos/$symbol'
     | '/api/public/cron/cycle'
@@ -260,6 +270,7 @@ export interface FileRouteTypes {
     | '/prontidao'
     | '/saude'
     | '/simulacao'
+    | '/us-etfs'
     | '/validacao'
     | '/ativos/$symbol'
     | '/api/public/cron/cycle'
@@ -284,6 +295,7 @@ export interface FileRouteTypes {
     | '/_authenticated/prontidao'
     | '/_authenticated/saude'
     | '/_authenticated/simulacao'
+    | '/_authenticated/us-etfs'
     | '/_authenticated/validacao'
     | '/_authenticated/ativos_/$symbol'
     | '/api/public/cron/cycle'
@@ -416,6 +428,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSimulacaoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/us-etfs': {
+      id: '/_authenticated/us-etfs'
+      path: '/us-etfs'
+      fullPath: '/us-etfs'
+      preLoaderRoute: typeof AuthenticatedUsEtfsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/validacao': {
       id: '/_authenticated/validacao'
       path: '/validacao'
@@ -475,6 +494,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProntidaoRoute: typeof AuthenticatedProntidaoRoute
   AuthenticatedSaudeRoute: typeof AuthenticatedSaudeRoute
   AuthenticatedSimulacaoRoute: typeof AuthenticatedSimulacaoRoute
+  AuthenticatedUsEtfsRoute: typeof AuthenticatedUsEtfsRoute
   AuthenticatedValidacaoRoute: typeof AuthenticatedValidacaoRoute
   AuthenticatedAtivosSymbolRoute: typeof AuthenticatedAtivosSymbolRoute
 }
@@ -493,6 +513,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProntidaoRoute: AuthenticatedProntidaoRoute,
   AuthenticatedSaudeRoute: AuthenticatedSaudeRoute,
   AuthenticatedSimulacaoRoute: AuthenticatedSimulacaoRoute,
+  AuthenticatedUsEtfsRoute: AuthenticatedUsEtfsRoute,
   AuthenticatedValidacaoRoute: AuthenticatedValidacaoRoute,
   AuthenticatedAtivosSymbolRoute: AuthenticatedAtivosSymbolRoute,
 }

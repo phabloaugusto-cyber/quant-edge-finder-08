@@ -12,6 +12,7 @@ import {
 // MarketDataProvider permite trocar por brapi.dev / provedor pago depois.
 
 const INTERVAL: Record<IngestTimeframe, string> = {
+  "1m": "1m",
   "5m": "5m",
   "15m": "15m",
   "1h": "60m",
