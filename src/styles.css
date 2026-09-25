@@ -71,6 +71,8 @@
   --color-wallet-loss-soft: var(--wallet-loss-soft);
   --color-wallet-wait: var(--wallet-wait);
   --color-wallet-wait-ink: var(--wallet-wait-ink);
+  --color-wallet-invest: var(--wallet-invest);
+  --color-wallet-invest-soft: var(--wallet-invest-soft);
   --shadow-wallet: 0 8px 24px -18px var(--wallet-shadow);
 }
 
@@ -128,6 +130,8 @@
   --wallet-loss-soft: oklch(0.95 0.035 24);
   --wallet-wait: oklch(0.93 0.025 90);
   --wallet-wait-ink: oklch(0.46 0.075 75);
+  --wallet-invest: oklch(0.52 0.16 250);
+  --wallet-invest-soft: oklch(0.95 0.03 250);
   --wallet-shadow: oklch(0.3 0.03 160 / 0.16);
 }
 
