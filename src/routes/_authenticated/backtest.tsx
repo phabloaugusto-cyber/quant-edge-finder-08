@@ -90,6 +90,7 @@ function BacktestPage() {
   const [auditId, setAuditId] = useState<string | null>(null);
   const [comparison, setComparison] = useState(false);
   const [market, setMarket] = useState<"B3" | "US">("B3");
+  const [auditPage, setAuditPage] = useState(0);
 
   const { data: assets } = useQuery({
     queryKey: ["bt-assets"],
@@ -134,15 +135,21 @@ function BacktestPage() {
     queryKey: ["bt-rows", activeRunId],
     enabled: !!activeRunId && activeRun?.status === "done",
     queryFn: async () => {
-      const { data } = await supabase
-        .from("candidate_outcomes")
-        .select(
-          "id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, direction, status, first_hit, outcome, result_r, mfe_r, mae_r, sample_size, sample_cohort, episode_role, episode_seq, generated_at, entry_price, stop_price, target_price, exit_price, exit_ts, details, assets(symbol), setups(code, name)",
-        )
-        .eq("backtest_run_id", activeRunId!)
-        .order("generated_at", { ascending: false })
-        .limit(20000);
-      return (data ?? []) as unknown as Row[];
+      if (!activeRunId) return [];
+      const output: Row[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("candidate_outcomes")
+          .select("id, decision_status, is_shadow, gate_decision, opportunity_score, protection_score, confidence_grade, regime, timeframe, direction, status, first_hit, outcome, result_r, mfe_r, mae_r, minutes_to_outcome, sample_size, sample_cohort, episode_role, episode_seq, generated_at, entry_price, stop_price, target_price, exit_price, exit_ts, details, assets(symbol), setups(code, name)")
+          .eq("backtest_run_id", activeRunId)
+          .order("generated_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, from + 999);
+        if (error) throw error;
+        output.push(...(data ?? []) as unknown as Row[]);
+        if (!data || data.length < 1000) break;
+      }
+      return output;
     },
   });
 
@@ -150,12 +157,21 @@ function BacktestPage() {
     queryKey: ["bt-peer-rows", comparisonPeer?.id],
     enabled: !!comparisonPeer?.id && comparisonPeer.status === "done",
     queryFn: async () => {
-      const { data } = await supabase
-        .from("candidate_outcomes")
-        .select("decision_status, is_shadow, status, result_r, mfe_r, mae_r, episode_role, timeframe, regime, confidence_grade, opportunity_score, protection_score, details")
-        .eq("backtest_run_id", comparisonPeer!.id)
-        .limit(20000);
-      return (data ?? []) as unknown as OutcomeRow[];
+      if (!comparisonPeer) return [];
+      const output: OutcomeRow[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("candidate_outcomes")
+          .select("id, generated_at, decision_status, is_shadow, status, result_r, mfe_r, mae_r, episode_role, timeframe, regime, confidence_grade, opportunity_score, protection_score, details")
+          .eq("backtest_run_id", comparisonPeer.id)
+          .order("generated_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, from + 999);
+        if (error) throw error;
+        output.push(...(data ?? []) as OutcomeRow[]);
+        if (!data || data.length < 1000) break;
+      }
+      return output;
     },
   });
 
