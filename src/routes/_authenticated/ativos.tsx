@@ -28,6 +28,7 @@ function Ativos() {
       const { data, error } = await supabase
         .from("assets")
         .select("id, symbol, name, market, sector, is_active")
+        .eq("market", "B3")
         .order("symbol");
       if (error) throw error;
       return data;

@@ -16,6 +16,7 @@
 - [x] Tela Analytics Audit: candles → indicadores → regime → setup → score → decisão, para inspeção manual.
 
 ## Próximas etapas
+- [ ] Pesquisa US ETFs: SPY/QQQ, importação CSV administrativa e replay isolado estão preparados; aguarda arquivos FirstRate e acesso administrativo protegido para validar ponta a ponta com dados reais.
 - [x] Estudo de padrões vencedores em 1h e 15m: comparação causal entre vencedoras e perdedoras, com custos e validação futura.
 - [x] Etapa 9 — Paper trading automático e acompanhamento (MFE/MAE), incluindo duas carteiras que disputam todas as oportunidades e uma terceira exclusiva para aprovações do Engine 1.0, mantendo uma posição por ativo.
 - [x] Resumo diário automático na tela Agora: aplicações, ativos, operações encerradas e resultado líquido por dia no horário de Brasília.

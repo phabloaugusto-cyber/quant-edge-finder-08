@@ -61,17 +61,19 @@ function Dados() {
         supabase
           .from("asset_data_status")
           .select(
-            "id, timeframe, provider, last_candle_ts, last_ingested_at, candles_total, gaps_detected, is_stale, staleness_minutes, quality, last_error, consecutive_failures, assets(symbol, name)",
+            "id, timeframe, provider, last_candle_ts, last_ingested_at, candles_total, gaps_detected, is_stale, staleness_minutes, quality, last_error, consecutive_failures, assets!inner(symbol, name, market)",
           )
+          .eq("assets.market", "B3")
           .order("quality", { ascending: true }),
         supabase
           .from("ingestion_runs")
           .select(
-            "id, provider, timeframe, trigger, status, started_at, duration_ms, candles_fetched, candles_inserted, duplicates_skipped, gaps_detected, error, assets(symbol)",
+            "id, provider, timeframe, trigger, status, started_at, duration_ms, candles_fetched, candles_inserted, duplicates_skipped, gaps_detected, error, assets!inner(symbol, market)",
           )
+          .eq("assets.market", "B3")
           .order("started_at", { ascending: false })
           .limit(25),
-        supabase.from("data_providers").select("code, name, is_active, priority, last_success_at, last_error"),
+        supabase.from("data_providers").select("code, name, is_active, priority, last_success_at, last_error").neq("code", "firstrate_csv"),
       ]);
       return {
         status: status.data ?? [],
