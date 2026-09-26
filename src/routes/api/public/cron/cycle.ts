@@ -15,6 +15,10 @@ export const Route = createFileRoute("/api/public/cron/cycle")({
         try {
           const { runIngestion } = await import("@/lib/market-data/ingest.server");
           const ingestion = await runIngestion({ trigger: "cron" });
+          // A liquidação das carteiras não depende de uma nova decisão do Engine
+          // nem da inscrição de desfechos históricos.
+          const { settleVirtualDayTrades } = await import("@/lib/virtual-daytrade.server");
+          const dayTrades = await settleVirtualDayTrades();
 
           const { runAnalysis } = await import("@/lib/analysis/engine.server");
           const analysis = await runAnalysis({ trigger: "cron" });
@@ -25,7 +29,7 @@ export const Route = createFileRoute("/api/public/cron/cycle")({
           const { runOutcomeEngine } = await import("@/lib/outcome/engine.server");
           const outcomes = await runOutcomeEngine();
 
-          return Response.json({ ok: true, ingestion, analysis, virtualPortfolios, outcomes });
+          return Response.json({ ok: true, ingestion, dayTrades, analysis, virtualPortfolios, outcomes });
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);
           return Response.json({ ok: false, error: message }, { status: 500 });
