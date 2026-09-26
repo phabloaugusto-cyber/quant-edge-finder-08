@@ -620,10 +620,10 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   // PONTE: copia para paper_trades o desfecho já gravado em candidate_outcomes.
   const { syncPaperTradesFromOutcomes } = await import("./paper-sync.server");
   const paperSync = await syncPaperTradesFromOutcomes();
-  const { syncVirtualPortfolioTrades } = await import("@/lib/virtual-portfolios.server");
-  const virtualPortfolioSync = await syncVirtualPortfolioTrades();
+  // As carteiras virtuais são day trade e não herdam o horizonte multidiário
+  // da pesquisa causal. O Outcome Engine continua registrando seus desfechos.
   const { settleVirtualDayTrades } = await import("@/lib/virtual-daytrade.server");
-  await settleVirtualDayTrades();
+  const virtualPortfolioSync = await settleVirtualDayTrades();
 
   await supabaseAdmin.from("system_logs").insert({
     level: "info",

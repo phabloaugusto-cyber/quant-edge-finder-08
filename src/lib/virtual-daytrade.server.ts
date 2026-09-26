@@ -22,8 +22,9 @@ function sessionBounds(day: string) {
 export async function settleVirtualDayTrades(now = new Date()) {
   const { data: open, error } = await supabaseAdmin
     .from("virtual_portfolio_trades")
-    .select("id, asset_id, selected_at, direction, entry_price, stop_price, target_price, quantity, capital, ranking_details")
+    .select("id, asset_id, selected_at, direction, entry_price, stop_price, target_price, quantity, capital, ranking_details, assets!inner(market)")
     .eq("status", "open")
+    .eq("assets.market", "B3")
     .limit(1000);
   if (error) throw new Error(error.message);
 
@@ -51,7 +52,7 @@ export async function settleVirtualDayTrades(now = new Date()) {
       .select("ts, high, low, close")
       .eq("asset_id", trade.asset_id)
       .eq("timeframe", "15m")
-      .gte("ts", trade.selected_at)
+      .gte("ts", new Date(Math.ceil(Date.parse(trade.selected_at) / BAR_MS) * BAR_MS).toISOString())
       .lte("ts", final.ts)
       .order("ts", { ascending: true })
       .limit(100);
