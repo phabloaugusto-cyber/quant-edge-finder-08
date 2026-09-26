@@ -33,18 +33,11 @@ export async function settleVirtualDayTrades(now = new Date()) {
   for (const trade of open ?? []) {
     const day = brtDay(trade.selected_at);
     const { close } = sessionBounds(day);
-    if (now.getTime() < close) continue;
-
-    // An explicit final bar is required; never fabricate a closing price.
-    const { data: final, error: finalError } = await supabaseAdmin
-      .from("candles")
-      .select("ts")
-      .eq("asset_id", trade.asset_id)
-      .eq("timeframe", "15m")
-      .eq("ts", new Date(close - BAR_MS).toISOString())
-      .maybeSingle();
-    if (finalError) throw new Error(finalError.message);
-    if (!final) { waitingForFinalCandle++; continue; }
+    const sessionEnded = now.getTime() >= close;
+    // A posição só pode usar candles já fechados; fora do pregão, o último
+    // candle regular precisa existir antes de marcar saída pelo fechamento.
+    const latestClosedStart = Math.min(close - BAR_MS, Math.floor(now.getTime() / BAR_MS) * BAR_MS - BAR_MS);
+    if (latestClosedStart < Date.parse(trade.selected_at)) continue;
 
     // Never use a candle that began before the virtual position was opened.
     const { data: bars, error: barsError } = await supabaseAdmin
@@ -53,11 +46,11 @@ export async function settleVirtualDayTrades(now = new Date()) {
       .eq("asset_id", trade.asset_id)
       .eq("timeframe", "15m")
       .gte("ts", new Date(Math.ceil(Date.parse(trade.selected_at) / BAR_MS) * BAR_MS).toISOString())
-      .lte("ts", final.ts)
+      .lte("ts", new Date(latestClosedStart).toISOString())
       .order("ts", { ascending: true })
       .limit(100);
     if (barsError) throw new Error(barsError.message);
-    if (!bars?.length) { waitingForFinalCandle++; continue; }
+    if (!bars?.length) { if (sessionEnded) waitingForFinalCandle++; continue; }
 
     const long = trade.direction === "long";
     const stop = trade.stop_price === null ? null : Number(trade.stop_price);
@@ -75,10 +68,11 @@ export async function settleVirtualDayTrades(now = new Date()) {
         break;
       }
     }
-    if (!exitTs) {
+    if (!exitTs && sessionEnded && bars[bars.length - 1]?.ts === new Date(close - BAR_MS).toISOString()) {
       exit = Number(bars[bars.length - 1]?.close);
       exitTs = new Date(close).toISOString();
     }
+    if (!exitTs) { if (sessionEnded) waitingForFinalCandle++; continue; }
     if (!Number.isFinite(exit) || exit <= 0) continue;
     const entry = Number(trade.entry_price);
     const capital = Number(trade.capital);
