@@ -622,6 +622,8 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   const paperSync = await syncPaperTradesFromOutcomes();
   const { syncVirtualPortfolioTrades } = await import("@/lib/virtual-portfolios.server");
   const virtualPortfolioSync = await syncVirtualPortfolioTrades();
+  const { settleVirtualDayTrades } = await import("@/lib/virtual-daytrade.server");
+  await settleVirtualDayTrades();
 
   await supabaseAdmin.from("system_logs").insert({
     level: "info",

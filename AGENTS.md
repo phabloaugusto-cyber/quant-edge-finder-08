@@ -10,5 +10,6 @@
 <!-- LOVABLE:END -->
 
 - Keep virtual portfolio selection in `virtual-portfolios.server.ts` as a read-only consumer of frozen Engine outputs; this preserves Engine 1.0/1.1 decisions.
+- Settle B3 virtual day trades from post-entry closed 15m candles at stop, target, or the regular-session close; keep this separate from the frozen Outcome Engine so its historical evaluations remain unchanged.
 - Keep US_ETF_RESEARCH on inactive US assets and market-scoped backtest runs; protect CSV imports with a server-validated CPF/password session while leaving research reads public, because the B3 live cycle and frozen Engine 1.0 decisions must remain untouched.
 - Keep first-run US status and own-ETF comparisons read-only in the historical-test view, with paged outcome/candle reads; this avoids the API's 1,000-row ceiling without changing frozen decisions or historical data.

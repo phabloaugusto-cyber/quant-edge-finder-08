@@ -1,5 +1,6 @@
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { isB3DayTradeEntryTime } from "@/lib/virtual-daytrade.server";
 
 const CAPITAL = 100;
 const COST_RATE = 0.0003 * 2 + 0.001 + 0.001;
@@ -201,8 +202,11 @@ async function candidatesFromRun(runId: string): Promise<Candidate[]> {
 }
 
 export async function selectVirtualPortfolioTrades(runId: string | null) {
-  if (!runId) return { considered: 0, selected: 0 };
-  const candidates = await candidatesFromRun(runId);
+  if (!runId || !isB3DayTradeEntryTime()) return { considered: 0, selected: 0 };
+  const today = new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 10);
+  const candidates = (await candidatesFromRun(runId)).filter((candidate) =>
+    new Date(Date.parse(candidate.generatedAt) - 3 * 60 * 60_000).toISOString().slice(0, 10) === today,
+  );
   if (candidates.length === 0) return { considered: 0, selected: 0 };
 
   const { data: open, error: openError } = await supabaseAdmin

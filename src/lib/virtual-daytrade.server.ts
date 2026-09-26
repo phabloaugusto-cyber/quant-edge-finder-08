@@ -22,7 +22,7 @@ function sessionBounds(day: string) {
 export async function settleVirtualDayTrades(now = new Date()) {
   const { data: open, error } = await supabaseAdmin
     .from("virtual_portfolio_trades")
-    .select("id, asset_id, selected_at, direction, entry_price, stop_price, target_price, quantity, capital")
+    .select("id, asset_id, selected_at, direction, entry_price, stop_price, target_price, quantity, capital, ranking_details")
     .eq("status", "open")
     .limit(1000);
   if (error) throw new Error(error.message);
@@ -61,7 +61,7 @@ export async function settleVirtualDayTrades(now = new Date()) {
     const long = trade.direction === "long";
     const stop = trade.stop_price === null ? null : Number(trade.stop_price);
     const target = trade.target_price === null ? null : Number(trade.target_price);
-    let exit = Number(final.ts) || 0; // overwritten by the selected candle below
+    let exit = 0;
     let exitTs = "";
     let reason = "fim do pregão regular";
     for (const bar of bars) {
@@ -93,7 +93,10 @@ export async function settleVirtualDayTrades(now = new Date()) {
         gross_result: Number(gross.toFixed(6)), estimated_costs: Number(costs.toFixed(6)),
         net_result: Number(net.toFixed(6)), final_value: Number((capital + net).toFixed(6)),
         result_r: resultR, outcome: gross > 0 ? "win" : gross < 0 ? "loss" : "neutral",
-        ranking_details: { daytrade_exit: reason, daytrade_price_source: "B3 15m", daytrade_exit_version: "1" },
+        ranking_details: {
+          ...(typeof trade.ranking_details === "object" && trade.ranking_details && !Array.isArray(trade.ranking_details) ? trade.ranking_details : {}),
+          daytrade_exit: reason, daytrade_price_source: "B3 15m", daytrade_exit_version: "1",
+        },
       })
       .eq("id", trade.id).eq("status", "open").select("id");
     if (updateError) throw new Error(updateError.message);
@@ -106,5 +109,5 @@ export function isB3DayTradeEntryTime(now = new Date()) {
   const day = brtDay(now.toISOString());
   const { start, close } = sessionBounds(day);
   const weekday = new Date(start).getUTCDay();
-  return weekday !== 0 && weekday !== 6 && now.getTime() >= start && now.getTime() < close - BAR_MS;
+  return weekday !== 0 && weekday !== 6 && now.getTime() >= start && now.getTime() < close - 2 * BAR_MS;
 }
