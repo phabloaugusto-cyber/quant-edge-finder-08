@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { evaluateDayTradeExit } from "@/lib/virtual-daytrade-exit";
 
 // A carteira virtual é day trade; o Outcome Engine permanece inalterado.
 // 15m é a menor série intradiária B3 disponível. O último candle regular
@@ -18,7 +19,7 @@ function sessionBounds(day: string) {
   return { start: midnight + OPEN_MIN * 60_000, close: midnight + CLOSE_MIN * 60_000 };
 }
 
-/** Finaliza somente posições cujo último candle regular já foi recebido. */
+/** Acompanha posições com candles fechados e encerra quando há saída observável. */
 export async function settleVirtualDayTrades(now = new Date()) {
   const { data: open, error } = await supabaseAdmin
     .from("virtual_portfolio_trades")
@@ -42,7 +43,7 @@ export async function settleVirtualDayTrades(now = new Date()) {
     // Never use a candle that began before the virtual position was opened.
     const { data: bars, error: barsError } = await supabaseAdmin
       .from("candles")
-      .select("ts, high, low, close")
+      .select("ts, open, high, low, close")
       .eq("asset_id", trade.asset_id)
       .eq("timeframe", "15m")
       .gte("ts", new Date(Math.ceil(Date.parse(trade.selected_at) / BAR_MS) * BAR_MS).toISOString())
@@ -52,34 +53,24 @@ export async function settleVirtualDayTrades(now = new Date()) {
     if (barsError) throw new Error(barsError.message);
     if (!bars?.length) { if (sessionEnded) waitingForFinalCandle++; continue; }
 
-    const long = trade.direction === "long";
     const stop = trade.stop_price === null ? null : Number(trade.stop_price);
     const target = trade.target_price === null ? null : Number(trade.target_price);
-    let exit = 0;
-    let exitTs = "";
-    let reason = "fim do pregão regular";
-    for (const bar of bars) {
-      const stopHit = stop !== null && (long ? Number(bar.low) <= stop : Number(bar.high) >= stop);
-      const targetHit = target !== null && (long ? Number(bar.high) >= target : Number(bar.low) <= target);
-      if (stopHit || targetHit) {
-        exit = stopHit ? (stop ?? Number(bar.close)) : (target ?? Number(bar.close));
-        reason = stopHit ? "stop" : "alvo"; // conservador quando ambos tocam a mesma barra
-        exitTs = new Date(Date.parse(bar.ts) + BAR_MS).toISOString();
-        break;
-      }
-    }
-    if (!exitTs && sessionEnded && bars[bars.length - 1]?.ts === new Date(close - BAR_MS).toISOString()) {
-      exit = Number(bars[bars.length - 1]?.close);
-      exitTs = new Date(close).toISOString();
-    }
-    if (!exitTs) { if (sessionEnded) waitingForFinalCandle++; continue; }
-    if (!Number.isFinite(exit) || exit <= 0) continue;
+    if (stop === null || target === null) continue;
     const entry = Number(trade.entry_price);
+    const decision = evaluateDayTradeExit({
+      bars: bars.map((bar) => ({ ts: bar.ts, open: Number(bar.open), high: Number(bar.high), low: Number(bar.low), close: Number(bar.close) })),
+      direction: trade.direction === "short" ? "short" : "long", entry, stop, target,
+      closeAt: new Date(close).toISOString(), barMs: BAR_MS,
+    });
+    if (!decision) { if (sessionEnded) waitingForFinalCandle++; continue; }
+    const { price: exit, at: exitTs, reason } = decision;
+    if (!Number.isFinite(exit) || exit <= 0) continue;
+    const long = trade.direction === "long";
     const capital = Number(trade.capital);
     const gross = Number(trade.quantity) * (long ? exit - entry : entry - exit);
     const costs = capital * COST_RATE;
     const net = gross - costs;
-    const risk = stop === null ? 0 : Math.abs(entry - stop);
+    const risk = Math.abs(entry - stop);
     const resultR = risk > 0 ? Number(((long ? exit - entry : entry - exit) / risk).toFixed(4)) : null;
     const { data: updated, error: updateError } = await supabaseAdmin
       .from("virtual_portfolio_trades")
@@ -90,7 +81,8 @@ export async function settleVirtualDayTrades(now = new Date()) {
         result_r: resultR, outcome: gross > 0 ? "win" : gross < 0 ? "loss" : "neutral",
         ranking_details: {
           ...(typeof trade.ranking_details === "object" && trade.ranking_details && !Array.isArray(trade.ranking_details) ? trade.ranking_details : {}),
-          daytrade_exit: reason, daytrade_price_source: "B3 15m", daytrade_exit_version: "1",
+          daytrade_exit: reason, daytrade_price_source: "B3 15m", daytrade_exit_version: "2",
+          daytrade_exit_policy: "stop/alvo; a partir de +1R no fechamento, stop progressivo 1R atrás dos fechamentos; saída até 17h BRT",
         },
       })
       .eq("id", trade.id).eq("status", "open").select("id");
