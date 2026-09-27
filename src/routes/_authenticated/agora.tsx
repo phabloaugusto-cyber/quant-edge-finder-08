@@ -32,12 +32,14 @@ type PortfolioTrade = {
   closed_at: string | null;
   status: "open" | "closed" | "cancelled";
   entry_price: number;
+  exit_price: number | null;
   stop_price: number | null;
   target_price: number | null;
   capital: number;
   net_result: number | null;
   final_value: number | null;
   outcome: string | null;
+  ranking_details: { daytrade_exit?: string } | null;
   assets: { symbol: string; name: string | null } | null;
 };
 
@@ -148,6 +150,8 @@ function SimpleTradeRow({ trade }: { trade: PortfolioTrade }) {
           <Detail label="Quando" value={fmtDateTime(trade.generated_at)} />
           <Detail label="Entrada" value={brl.format(Number(trade.entry_price))} />
           <Detail label="Saída planejada" value={`${trade.stop_price === null ? "—" : brl.format(Number(trade.stop_price))} a ${trade.target_price === null ? "—" : brl.format(Number(trade.target_price))}`} />
+           {trade.status === "closed" && trade.exit_price !== null && <Detail label="Saída realizada" value={`${brl.format(Number(trade.exit_price))} · ${trade.ranking_details?.daytrade_exit ?? "resultado registrado"}`} />}
+           {trade.status === "closed" && trade.closed_at && <Detail label="Horário da saída" value={fmtDateTime(trade.closed_at)} />}
         </div>
       </details>
     </article>

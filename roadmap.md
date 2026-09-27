@@ -17,6 +17,7 @@
 
 ## Próximas etapas
 - [x] Encerramento automático das carteiras virtuais B3 no pregão regular, sem alterar o desfecho causal do Engine nem reescrever decisões históricas.
+- [x] Saída ativa das simulações virtuais B3: stop/alvo e proteção progressiva de lucro a partir de +1R observado em candles fechados, preservando o encerramento até o fim do pregão e os resultados passados.
 - [x] Corrigir leitura integral do primeiro teste US e apresentar análise por status, série e benchmark do próprio ETF, sem novo replay.
 - [x] Pesquisa US ETFs: primeira carga oficial de SPY/QQQ (2022-09-30 a 2023-09-29), importação e agregação 1m/15m/1h verificadas; replay histórico ainda não executado, aguardando decisão do usuário.
 - [x] Estudo de padrões vencedores em 1h e 15m: comparação causal entre vencedoras e perdedoras, com custos e validação futura.
