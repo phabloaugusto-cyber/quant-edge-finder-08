@@ -38,6 +38,9 @@ type PortfolioTrade = {
   target_price: number | null;
   capital: number;
   quantity: number;
+  opportunity_score: number | null;
+  protection_score: number | null;
+  confidence_grade: string | null;
   net_result: number | null;
   final_value: number | null;
   outcome: string | null;
@@ -191,6 +194,10 @@ function SimpleTradeRow({ trade, price }: { trade: PortfolioTrade; price?: Obser
           <Detail label="Entrada" value={brl.format(Number(trade.entry_price))} />
             {trade.status === "open" && price && <Detail label="Último fechamento recebido" value={`${brl.format(price.close)} · ${fmtDateTime(new Date(Date.parse(price.ts) + BAR_MS).toISOString())}`} />}
             {trade.status === "open" && !price && <Detail label="Acompanhamento" value="Aguardando candle posterior à entrada; não há preço atual confirmado." />}
+            {trade.status === "open" && price && <Detail label="Situação do preço" value={Date.now() - (Date.parse(price.ts) + BAR_MS) > 30 * 60_000 ? "Atrasado · resultado estimado com último dado disponível" : "Fechamento recente recebido; não é cotação em tempo real"} />}
+            <Detail label="Decisão registrada" value={`${trade.source_type === "signal" ? "Aprovada" : "Não aprovada"} · ${trade.timeframe}`} />
+            {trade.opportunity_score !== null && <Detail label="Nota de oportunidade" value={Number(trade.opportunity_score).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} />}
+            {trade.protection_score !== null && <Detail label="Nota de proteção" value={Number(trade.protection_score).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} />}
            {trade.ranking_details?.entry_quote_ts && <Detail label="Preço observado até" value={fmtDateTime(new Date(Date.parse(trade.ranking_details.entry_quote_ts) + 15 * 60_000).toISOString())} />}
            {trade.status === "cancelled" && <Detail label="Motivo da anulação" value={trade.ranking_details?.cancellation_reason ?? "Operação anulada sem resultado"} />}
           <Detail label="Saída planejada" value={`${trade.stop_price === null ? "—" : brl.format(Number(trade.stop_price))} a ${trade.target_price === null ? "—" : brl.format(Number(trade.target_price))}`} />
