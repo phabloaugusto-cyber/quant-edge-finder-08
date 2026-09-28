@@ -239,6 +239,7 @@ export async function selectVirtualPortfolioTrades(runId: string | null) {
     const barClose = Date.parse(price.ts) + BAR_MS;
     const decisionClose = Date.parse(candidate.generatedAt) + TIMEFRAME_MS[candidate.timeframe];
     if (barClose < decisionClose || now.getTime() - barClose > MAX_QUOTE_AGE_MS) return false;
+    if (decisionClose > now.getTime() || now.getTime() - decisionClose > MAX_QUOTE_AGE_MS) return false;
     if (Date.parse(price.ingested_at) > now.getTime()) return false;
     // Stops/alvos são os originais do Engine, jamais reajustados a posteriori.
     const entry = Number(price.close);
