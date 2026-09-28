@@ -39,7 +39,7 @@ type PortfolioTrade = {
   net_result: number | null;
   final_value: number | null;
   outcome: string | null;
-  ranking_details: { daytrade_exit?: string } | null;
+  ranking_details: { daytrade_exit?: string; entry_quote_ts?: string; entry_price_source?: string; cancellation_reason?: string } | null;
   assets: { symbol: string; name: string | null } | null;
 };
 
@@ -88,7 +88,7 @@ async function loadPortfolios(): Promise<PortfolioTrade[]> {
 function portfolioSummary(rows: PortfolioTrade[]) {
   const completed = rows.filter((row) => row.status === "closed");
   return {
-    applied: rows.reduce((sum, row) => sum + Number(row.capital), 0),
+    applied: rows.filter((row) => row.status !== "cancelled").reduce((sum, row) => sum + Number(row.capital), 0),
     result: completed.reduce((sum, row) => sum + Number(row.net_result ?? 0), 0),
     open: rows.filter((row) => row.status === "open").length,
     completed: completed.length,
@@ -98,6 +98,9 @@ function portfolioSummary(rows: PortfolioTrade[]) {
 function ResultValue({ trade }: { trade: PortfolioTrade }) {
   if (trade.status === "open") {
     return <span className="font-semibold text-wallet-muted">Aguardando</span>;
+  }
+  if (trade.status === "cancelled") {
+    return <span className="font-semibold text-wallet-muted">Sem resultado</span>;
   }
 
   const result = Number(trade.net_result ?? 0);
@@ -113,7 +116,7 @@ function ResultValue({ trade }: { trade: PortfolioTrade }) {
 
 function SimpleTradeRow({ trade }: { trade: PortfolioTrade }) {
   const result = Number(trade.net_result ?? 0);
-  const status = trade.status === "open" ? "Em andamento" : result > 0 ? "Lucro" : result < 0 ? "Prejuízo" : "Sem alteração";
+  const status = trade.status === "open" ? "Em andamento" : trade.status === "cancelled" ? "Anulada" : result > 0 ? "Lucro" : result < 0 ? "Prejuízo" : "Sem alteração";
   const statusTone = trade.status === "open"
     ? "bg-wallet-wait text-wallet-wait-ink"
     : result > 0
@@ -148,7 +151,10 @@ function SimpleTradeRow({ trade }: { trade: PortfolioTrade }) {
         <div className="grid grid-cols-2 gap-4 pb-4 text-sm sm:grid-cols-4">
           <Detail label="Tipo" value={trade.direction === "long" ? "Compra" : "Venda"} />
           <Detail label="Quando" value={fmtDateTime(trade.generated_at)} />
+           <Detail label="Registro virtual" value={fmtDateTime(trade.selected_at)} />
           <Detail label="Entrada" value={brl.format(Number(trade.entry_price))} />
+           {trade.ranking_details?.entry_quote_ts && <Detail label="Preço observado até" value={fmtDateTime(new Date(Date.parse(trade.ranking_details.entry_quote_ts) + 15 * 60_000).toISOString())} />}
+           {trade.status === "cancelled" && <Detail label="Motivo da anulação" value={trade.ranking_details?.cancellation_reason ?? "Operação anulada sem resultado"} />}
           <Detail label="Saída planejada" value={`${trade.stop_price === null ? "—" : brl.format(Number(trade.stop_price))} a ${trade.target_price === null ? "—" : brl.format(Number(trade.target_price))}`} />
            {trade.status === "closed" && trade.exit_price !== null && <Detail label="Saída realizada" value={`${brl.format(Number(trade.exit_price))} · ${trade.ranking_details?.daytrade_exit ?? "resultado registrado"}`} />}
            {trade.status === "closed" && trade.closed_at && <Detail label="Horário da saída" value={fmtDateTime(trade.closed_at)} />}
@@ -213,7 +219,8 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
       ) : (
         <div className="space-y-3">
           {summaries.map((summary) => {
-            const applied = summary.started.reduce((sum, row) => sum + Number(row.capital), 0);
+             const activeStarts = summary.started.filter((row) => row.status !== "cancelled");
+             const applied = activeStarts.reduce((sum, row) => sum + Number(row.capital), 0);
             const result = summary.closed.reduce((sum, row) => sum + Number(row.net_result ?? 0), 0);
             const gains = summary.closed.filter((row) => Number(row.net_result ?? 0) > 0).length;
             const losses = summary.closed.filter((row) => Number(row.net_result ?? 0) < 0).length;
@@ -238,7 +245,7 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
                   <div className="rounded-lg border border-wallet-invest/20 bg-wallet-invest-soft p-4">
                     <div className="flex items-center gap-2 text-wallet-invest"><CircleDollarSign className="size-4" /><p className="text-xs font-semibold uppercase">Valor aplicado</p></div>
                     <p className="mt-2 font-wallet-heading text-lg font-semibold text-wallet-ink">{brl.format(applied)}</p>
-                    <p className="mt-1 text-xs text-wallet-invest">{summary.started.length} {summary.started.length === 1 ? "aplicação" : "aplicações"}</p>
+                     <p className="mt-1 text-xs text-wallet-invest">{activeStarts.length} {activeStarts.length === 1 ? "aplicação" : "aplicações"}</p>
                   </div>
                   <div className="rounded-lg border border-wallet-gain/20 bg-wallet-gain-soft p-4">
                     <div className="flex items-center gap-2 text-wallet-gain"><TrendingUp className="size-4" /><p className="text-xs font-semibold uppercase">Ganhos</p></div>
@@ -256,11 +263,11 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
                     <p className="mt-1 text-xs text-wallet-wait-ink">ainda sem resultado</p>
                   </div>
                 </div>
-                {summary.started.length > 0 && (
+                 {activeStarts.length > 0 && (
                   <div className="border-t border-wallet-line bg-wallet-soft px-4 py-4 sm:px-6">
                     <p className="text-xs font-semibold text-wallet-muted">O que foi feito</p>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {summary.started.map((trade) => {
+                       {activeStarts.map((trade) => {
                         const portfolio = PORTFOLIOS.find((item) => item.key === trade.portfolio_key)?.name ?? "Carteira";
                         return <span key={`${summary.dateKey}-${trade.id}`} className="rounded-full border border-wallet-line bg-wallet-card px-3 py-1.5 text-xs text-wallet-ink">{portfolio} · {trade.assets?.symbol ?? "Ativo"} · {brl.format(Number(trade.capital))}</span>;
                       })}
@@ -278,7 +285,7 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
 
 function PortfolioSection({ portfolioKey, name, explanation, rows }: { portfolioKey: PortfolioKey; name: string; explanation: string; rows: PortfolioTrade[] }) {
   const totals = portfolioSummary(rows);
-  const visibleRows = [...rows.filter((row) => row.status === "open"), ...rows.filter((row) => row.status === "closed").slice(0, 5)];
+  const visibleRows = [...rows.filter((row) => row.status === "open"), ...rows.filter((row) => row.status === "cancelled"), ...rows.filter((row) => row.status === "closed").slice(0, 5)];
   const resultTone = totals.result > 0 ? "text-wallet-gain" : totals.result < 0 ? "text-wallet-loss" : "text-wallet-ink";
 
   return (
@@ -294,7 +301,7 @@ function PortfolioSection({ portfolioKey, name, explanation, rows }: { portfolio
         <div className="mt-5 grid grid-cols-3 gap-3 border-t border-wallet-line pt-4">
           <div><p className="text-xs text-wallet-muted">Total aplicado</p><p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{brl.format(totals.applied)}</p></div>
           <div><p className="text-xs text-wallet-muted">Resultado</p><p className={`mt-1 font-wallet-heading text-lg font-semibold ${resultTone}`}>{totals.result > 0 ? "+ " : ""}{brl.format(totals.result)}</p></div>
-          <div><p className="text-xs text-wallet-muted">Operações</p><p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{totals.open} abertas</p><p className="text-xs text-wallet-muted">{totals.completed} concluídas</p></div>
+           <div><p className="text-xs text-wallet-muted">Operações</p><p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{totals.open} abertas</p><p className="text-xs text-wallet-muted">{totals.completed} concluídas · {rows.filter((row) => row.status === "cancelled").length} anuladas</p></div>
         </div>
       </div>
       <div aria-label={`Operações da ${name}`}>
@@ -357,7 +364,7 @@ function Agora() {
 
           <aside className="mt-6 flex items-start gap-3 rounded-lg border border-wallet-line bg-wallet-soft p-4 text-sm text-wallet-muted">
             <Info className="mt-0.5 size-5 shrink-0 text-wallet-gain" />
-            <p><strong className="text-wallet-ink">Isto é uma simulação.</strong> Não usa dinheiro real e não é uma recomendação de investimento. Os resultados concluídos já descontam o custo estimado de 0,26%.</p>
+             <p><strong className="text-wallet-ink">Isto é uma simulação.</strong> Não usa dinheiro real e não é uma recomendação de investimento. Entradas novas usam o último fechamento de 15 minutos recebido, que pode estar atrasado e não é preço de execução garantido. Saídas são avaliadas com candles fechados; não há negociação instantânea. Resultados concluídos descontam custo estimado de 0,26%.</p>
           </aside>
         </div>
       </div>
