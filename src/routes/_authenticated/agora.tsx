@@ -127,7 +127,7 @@ function portfolioSummary(rows: PortfolioTrade[]) {
   };
 }
 
-function ResultValue({ trade, price }: { trade: PortfolioTrade; price?: ObservedPrice }) {
+function ResultValue({ trade, price }: { trade: PortfolioTrade; price: ObservedPrice | undefined }) {
   if (trade.status === "open") {
     if (!price) return <span className="font-semibold text-wallet-muted">Aguardando novo preço</span>;
     const gross = Number(trade.quantity) * (trade.direction === "short" ? Number(trade.entry_price) - price.close : price.close - Number(trade.entry_price));
@@ -153,7 +153,7 @@ function ResultValue({ trade, price }: { trade: PortfolioTrade; price?: Observed
   );
 }
 
-function SimpleTradeRow({ trade, price }: { trade: PortfolioTrade; price?: ObservedPrice }) {
+function SimpleTradeRow({ trade, price }: { trade: PortfolioTrade; price: ObservedPrice | undefined }) {
   const result = Number(trade.net_result ?? 0);
   const status = trade.status === "open" ? "Em andamento" : trade.status === "cancelled" ? "Anulada" : result > 0 ? "Lucro" : result < 0 ? "Prejuízo" : "Sem alteração";
   const statusTone = trade.status === "open"
