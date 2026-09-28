@@ -118,21 +118,21 @@
   --sidebar-accent-foreground: oklch(0.94 0.006 250);
   --sidebar-border: oklch(0.28 0.014 250);
   --sidebar-ring: oklch(0.78 0.15 172);
-  --wallet-bg: oklch(0.976 0.006 155);
-  --wallet-card: oklch(1 0 0);
-  --wallet-ink: oklch(0.3 0.055 160);
-  --wallet-muted: oklch(0.53 0.018 160);
-  --wallet-line: oklch(0.9 0.012 155);
-  --wallet-soft: oklch(0.955 0.012 155);
-  --wallet-gain: oklch(0.56 0.135 155);
-  --wallet-gain-soft: oklch(0.94 0.045 155);
-  --wallet-loss: oklch(0.52 0.17 24);
-  --wallet-loss-soft: oklch(0.95 0.035 24);
-  --wallet-wait: oklch(0.93 0.025 90);
-  --wallet-wait-ink: oklch(0.46 0.075 75);
-  --wallet-invest: oklch(0.52 0.16 250);
-  --wallet-invest-soft: oklch(0.95 0.03 250);
-  --wallet-shadow: oklch(0.3 0.03 160 / 0.16);
+  --wallet-bg: var(--background);
+  --wallet-card: var(--card);
+  --wallet-ink: var(--foreground);
+  --wallet-muted: var(--muted-foreground);
+  --wallet-line: var(--border);
+  --wallet-soft: var(--surface-2);
+  --wallet-gain: var(--success);
+  --wallet-gain-soft: oklch(0.26 0.047 155);
+  --wallet-loss: oklch(0.78 0.14 22);
+  --wallet-loss-soft: oklch(0.27 0.045 22);
+  --wallet-wait: oklch(0.28 0.04 78);
+  --wallet-wait-ink: var(--warning);
+  --wallet-invest: oklch(0.76 0.105 240);
+  --wallet-invest-soft: oklch(0.26 0.032 240);
+  --wallet-shadow: oklch(0.06 0.01 250 / 0.35);
 }
 
 @layer base {
