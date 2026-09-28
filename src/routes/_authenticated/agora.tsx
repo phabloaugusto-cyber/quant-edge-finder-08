@@ -39,7 +39,7 @@ type PortfolioTrade = {
   net_result: number | null;
   final_value: number | null;
   outcome: string | null;
-  ranking_details: { daytrade_exit?: string; entry_quote_ts?: string; entry_price_source?: string } | null;
+  ranking_details: { daytrade_exit?: string; entry_quote_ts?: string; entry_price_source?: string; cancellation_reason?: string } | null;
   assets: { symbol: string; name: string | null } | null;
 };
 
@@ -99,6 +99,9 @@ function ResultValue({ trade }: { trade: PortfolioTrade }) {
   if (trade.status === "open") {
     return <span className="font-semibold text-wallet-muted">Aguardando</span>;
   }
+  if (trade.status === "cancelled") {
+    return <span className="font-semibold text-wallet-muted">Sem resultado</span>;
+  }
 
   const result = Number(trade.net_result ?? 0);
   const percentage = Number(trade.capital) > 0 ? (result / Number(trade.capital)) * 100 : 0;
@@ -113,7 +116,7 @@ function ResultValue({ trade }: { trade: PortfolioTrade }) {
 
 function SimpleTradeRow({ trade }: { trade: PortfolioTrade }) {
   const result = Number(trade.net_result ?? 0);
-  const status = trade.status === "open" ? "Em andamento" : result > 0 ? "Lucro" : result < 0 ? "Prejuízo" : "Sem alteração";
+  const status = trade.status === "open" ? "Em andamento" : trade.status === "cancelled" ? "Anulada" : result > 0 ? "Lucro" : result < 0 ? "Prejuízo" : "Sem alteração";
   const statusTone = trade.status === "open"
     ? "bg-wallet-wait text-wallet-wait-ink"
     : result > 0
@@ -151,6 +154,7 @@ function SimpleTradeRow({ trade }: { trade: PortfolioTrade }) {
            <Detail label="Registro virtual" value={fmtDateTime(trade.selected_at)} />
           <Detail label="Entrada" value={brl.format(Number(trade.entry_price))} />
            {trade.ranking_details?.entry_quote_ts && <Detail label="Preço observado até" value={fmtDateTime(new Date(Date.parse(trade.ranking_details.entry_quote_ts) + 15 * 60_000).toISOString())} />}
+           {trade.status === "cancelled" && <Detail label="Motivo da anulação" value={trade.ranking_details?.cancellation_reason ?? "Operação anulada sem resultado"} />}
           <Detail label="Saída planejada" value={`${trade.stop_price === null ? "—" : brl.format(Number(trade.stop_price))} a ${trade.target_price === null ? "—" : brl.format(Number(trade.target_price))}`} />
            {trade.status === "closed" && trade.exit_price !== null && <Detail label="Saída realizada" value={`${brl.format(Number(trade.exit_price))} · ${trade.ranking_details?.daytrade_exit ?? "resultado registrado"}`} />}
            {trade.status === "closed" && trade.closed_at && <Detail label="Horário da saída" value={fmtDateTime(trade.closed_at)} />}
@@ -280,7 +284,7 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
 
 function PortfolioSection({ portfolioKey, name, explanation, rows }: { portfolioKey: PortfolioKey; name: string; explanation: string; rows: PortfolioTrade[] }) {
   const totals = portfolioSummary(rows);
-  const visibleRows = [...rows.filter((row) => row.status === "open"), ...rows.filter((row) => row.status === "closed").slice(0, 5)];
+  const visibleRows = [...rows.filter((row) => row.status === "open"), ...rows.filter((row) => row.status === "cancelled"), ...rows.filter((row) => row.status === "closed").slice(0, 5)];
   const resultTone = totals.result > 0 ? "text-wallet-gain" : totals.result < 0 ? "text-wallet-loss" : "text-wallet-ink";
 
   return (
@@ -296,7 +300,7 @@ function PortfolioSection({ portfolioKey, name, explanation, rows }: { portfolio
         <div className="mt-5 grid grid-cols-3 gap-3 border-t border-wallet-line pt-4">
           <div><p className="text-xs text-wallet-muted">Total aplicado</p><p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{brl.format(totals.applied)}</p></div>
           <div><p className="text-xs text-wallet-muted">Resultado</p><p className={`mt-1 font-wallet-heading text-lg font-semibold ${resultTone}`}>{totals.result > 0 ? "+ " : ""}{brl.format(totals.result)}</p></div>
-          <div><p className="text-xs text-wallet-muted">Operações</p><p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{totals.open} abertas</p><p className="text-xs text-wallet-muted">{totals.completed} concluídas</p></div>
+           <div><p className="text-xs text-wallet-muted">Operações</p><p className="mt-1 font-wallet-heading text-lg font-semibold text-wallet-ink">{totals.open} abertas</p><p className="text-xs text-wallet-muted">{totals.completed} concluídas · {rows.filter((row) => row.status === "cancelled").length} anuladas</p></div>
         </div>
       </div>
       <div aria-label={`Operações da ${name}`}>
