@@ -4,6 +4,12 @@ import { isB3DayTradeEntryTime } from "@/lib/virtual-daytrade.server";
 
 const CAPITAL = 100;
 const COST_RATE = 0.0003 * 2 + 0.001 + 0.001;
+const BAR_MS = 15 * 60_000;
+const MAX_QUOTE_AGE_MS = 30 * 60_000;
+const TIMEFRAME_MS: Record<Candidate["timeframe"], number> = {
+  "1m": 60_000, "5m": 5 * 60_000, "15m": BAR_MS,
+  "1h": 60 * 60_000, "4h": 4 * 60 * 60_000, "1d": 24 * 60 * 60_000,
+};
 const CONFIDENCE: Record<string, number> = { "A+": 95, A: 88, "B+": 78, B: 68, C: 52, D: 35 };
 
 type Candidate = {
@@ -202,19 +208,53 @@ async function candidatesFromRun(runId: string): Promise<Candidate[]> {
 }
 
 export async function selectVirtualPortfolioTrades(runId: string | null) {
-  if (!runId || !isB3DayTradeEntryTime()) return { considered: 0, selected: 0 };
-  const today = new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 10);
+  const now = new Date();
+  if (!runId || !isB3DayTradeEntryTime(now)) return { considered: 0, selected: 0 };
+  const today = new Date(now.getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
   const candidates = (await candidatesFromRun(runId)).filter((candidate) =>
     new Date(Date.parse(candidate.generatedAt) - 3 * 60 * 60_000).toISOString().slice(0, 10) === today,
   );
   if (candidates.length === 0) return { considered: 0, selected: 0 };
 
-  const { data: open, error: openError } = await supabaseAdmin
+  // O preço da decisão congelada é histórico. A simulação só pode usar um
+  // fechamento de 15m já recebido, posterior ao candle que gerou a decisão.
+  const assetIds = [...new Set(candidates.map((candidate) => candidate.assetId))];
+  const { data: prices, error: pricesError } = await supabaseAdmin
+    .from("candles")
+    .select("asset_id, ts, close, ingested_at")
+    .in("asset_id", assetIds)
+    .eq("timeframe", "15m")
+    .lte("ts", new Date(now.getTime() - BAR_MS).toISOString())
+    .gte("ts", new Date(now.getTime() - MAX_QUOTE_AGE_MS - BAR_MS).toISOString())
+    .order("ts", { ascending: false })
+    .limit(100);
+  if (pricesError) throw new Error(pricesError.message);
+  const latestPrice = new Map<string, { close: number; ts: string; ingested_at: string }>();
+  for (const price of prices ?? []) {
+    if (!latestPrice.has(price.asset_id)) latestPrice.set(price.asset_id, price);
+  }
+  const actionable = candidates.filter((candidate) => {
+    const price = latestPrice.get(candidate.assetId);
+    if (!price || !Number.isFinite(Number(price.close)) || Number(price.close) <= 0) return false;
+    const barClose = Date.parse(price.ts) + BAR_MS;
+    const decisionClose = Date.parse(candidate.generatedAt) + TIMEFRAME_MS[candidate.timeframe];
+    if (barClose < decisionClose || now.getTime() - barClose > MAX_QUOTE_AGE_MS) return false;
+    if (Date.parse(price.ingested_at) > now.getTime()) return false;
+    // Stops/alvos são os originais do Engine, jamais reajustados a posteriori.
+    const entry = Number(price.close);
+    return candidate.direction === "long"
+      ? Number(candidate.stopPrice) < entry && entry < Number(candidate.targetPrice)
+      : Number(candidate.targetPrice) < entry && entry < Number(candidate.stopPrice);
+  });
+  if (actionable.length === 0) return { considered: candidates.length, selected: 0 };
+
+  const { data: existing, error: openError } = await supabaseAdmin
     .from("virtual_portfolio_trades")
-    .select("portfolio_key, asset_id")
-    .eq("status", "open");
+    .select("portfolio_key, asset_id, selected_at")
+    .gte("selected_at", new Date(Date.parse(`${today}T00:00:00Z`) + 3 * 60 * 60_000).toISOString());
   if (openError) throw new Error(openError.message);
-  const occupied = new Set((open ?? []).map((row) => `${row.portfolio_key}|${row.asset_id}`));
+  // Uma operação por ativo e carteira no pregão, inclusive se já encerrada.
+  const occupied = new Set((existing ?? []).map((row) => `${row.portfolio_key}|${row.asset_id}`));
 
   const portfolios = [
     {
@@ -249,7 +289,7 @@ export async function selectVirtualPortfolioTrades(runId: string | null) {
 
   let selected = 0;
   for (const portfolio of portfolios) {
-    const ranked = candidates.filter(portfolio.eligible).sort(candidateOrder(portfolio.score));
+    const ranked = actionable.filter(portfolio.eligible).sort(candidateOrder(portfolio.score));
     const byAsset = new Map<string, Candidate>();
     for (const candidate of ranked) {
       if (!byAsset.has(candidate.assetId)) byAsset.set(candidate.assetId, candidate);
@@ -257,8 +297,11 @@ export async function selectVirtualPortfolioTrades(runId: string | null) {
 
     for (const [assetId, candidate] of byAsset) {
       if (occupied.has(`${portfolio.key}|${assetId}`)) continue;
+      const quote = latestPrice.get(assetId);
+      if (!quote) continue;
       const rankInCycle = ranked.findIndex((row) => row.id === candidate.id && row.sourceType === candidate.sourceType) + 1;
-      const quantity = CAPITAL / candidate.entryPrice;
+      const entryPrice = Number(quote.close);
+      const quantity = CAPITAL / entryPrice;
       const { error } = await supabaseAdmin.from("virtual_portfolio_trades").insert({
         portfolio_key: portfolio.key,
         source_type: candidate.sourceType,
@@ -272,7 +315,7 @@ export async function selectVirtualPortfolioTrades(runId: string | null) {
         direction: candidate.direction,
         decision_status: candidate.decisionStatus,
         generated_at: candidate.generatedAt,
-        entry_price: candidate.entryPrice,
+        entry_price: entryPrice,
         stop_price: candidate.stopPrice,
         target_price: candidate.targetPrice,
         capital: CAPITAL,
@@ -285,7 +328,14 @@ export async function selectVirtualPortfolioTrades(runId: string | null) {
         ranking_score: portfolio.score(candidate),
         rank_in_asset: 1,
         rank_in_cycle: rankInCycle,
-        ranking_details: portfolio.details(candidate) as Json,
+        ranking_details: {
+          ...portfolio.details(candidate),
+          entry_price_source: "último fechamento B3 15m recebido; preço indicativo, não cotação executável",
+          entry_quote_ts: quote.ts,
+          entry_quote_ingested_at: quote.ingested_at,
+          decision_price: candidate.entryPrice,
+          entry_policy_version: "2",
+        } as Json,
       });
       if (!error) {
         selected += 1;

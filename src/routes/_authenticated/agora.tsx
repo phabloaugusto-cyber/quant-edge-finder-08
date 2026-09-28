@@ -39,7 +39,7 @@ type PortfolioTrade = {
   net_result: number | null;
   final_value: number | null;
   outcome: string | null;
-  ranking_details: { daytrade_exit?: string } | null;
+  ranking_details: { daytrade_exit?: string; entry_quote_ts?: string; entry_price_source?: string } | null;
   assets: { symbol: string; name: string | null } | null;
 };
 
@@ -148,7 +148,9 @@ function SimpleTradeRow({ trade }: { trade: PortfolioTrade }) {
         <div className="grid grid-cols-2 gap-4 pb-4 text-sm sm:grid-cols-4">
           <Detail label="Tipo" value={trade.direction === "long" ? "Compra" : "Venda"} />
           <Detail label="Quando" value={fmtDateTime(trade.generated_at)} />
+           <Detail label="Registro virtual" value={fmtDateTime(trade.selected_at)} />
           <Detail label="Entrada" value={brl.format(Number(trade.entry_price))} />
+           {trade.ranking_details?.entry_quote_ts && <Detail label="Preço observado até" value={fmtDateTime(new Date(Date.parse(trade.ranking_details.entry_quote_ts) + 15 * 60_000).toISOString())} />}
           <Detail label="Saída planejada" value={`${trade.stop_price === null ? "—" : brl.format(Number(trade.stop_price))} a ${trade.target_price === null ? "—" : brl.format(Number(trade.target_price))}`} />
            {trade.status === "closed" && trade.exit_price !== null && <Detail label="Saída realizada" value={`${brl.format(Number(trade.exit_price))} · ${trade.ranking_details?.daytrade_exit ?? "resultado registrado"}`} />}
            {trade.status === "closed" && trade.closed_at && <Detail label="Horário da saída" value={fmtDateTime(trade.closed_at)} />}
@@ -357,7 +359,7 @@ function Agora() {
 
           <aside className="mt-6 flex items-start gap-3 rounded-lg border border-wallet-line bg-wallet-soft p-4 text-sm text-wallet-muted">
             <Info className="mt-0.5 size-5 shrink-0 text-wallet-gain" />
-            <p><strong className="text-wallet-ink">Isto é uma simulação.</strong> Não usa dinheiro real e não é uma recomendação de investimento. Os resultados concluídos já descontam o custo estimado de 0,26%.</p>
+             <p><strong className="text-wallet-ink">Isto é uma simulação.</strong> Não usa dinheiro real e não é uma recomendação de investimento. Entradas novas usam o último fechamento de 15 minutos recebido, que pode estar atrasado e não é preço de execução garantido. Saídas são avaliadas com candles fechados; não há negociação instantânea. Resultados concluídos descontam custo estimado de 0,26%.</p>
           </aside>
         </div>
       </div>
