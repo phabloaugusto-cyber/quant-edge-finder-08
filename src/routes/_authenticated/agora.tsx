@@ -23,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/agora")({
 type PortfolioKey = "opportunity_score" | "transparent_ranking" | "engine_approved";
 type PortfolioTrade = {
   id: string;
+  asset_id: string;
   portfolio_key: PortfolioKey;
   source_type: "signal" | "rejected";
   direction: "long" | "short" | "none";
@@ -36,6 +37,7 @@ type PortfolioTrade = {
   stop_price: number | null;
   target_price: number | null;
   capital: number;
+  quantity: number;
   net_result: number | null;
   final_value: number | null;
   outcome: string | null;
@@ -62,6 +64,10 @@ const PORTFOLIOS: { key: PortfolioKey; name: string; explanation: string }[] = [
 ];
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const BAR_MS = 15 * 60_000;
+const ESTIMATED_COST_RATE = 0.0026;
+type ObservedPrice = { ts: string; close: number; ingested_at: string };
+type PortfolioSnapshot = { trades: PortfolioTrade[]; prices: Record<string, ObservedPrice> };
 const brasiliaDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Sao_Paulo",
   year: "numeric",
@@ -75,14 +81,37 @@ const friendlyDate = new Intl.DateTimeFormat("pt-BR", {
   month: "long",
 });
 
-async function loadPortfolios(): Promise<PortfolioTrade[]> {
+async function loadPortfolios(): Promise<PortfolioSnapshot> {
   const { data, error } = await supabase
     .from("virtual_portfolio_trades")
     .select("*, assets(symbol, name)")
     .order("selected_at", { ascending: false })
     .limit(200);
   if (error) throw error;
-  return (data ?? []) as unknown as PortfolioTrade[];
+  const trades = (data ?? []) as unknown as PortfolioTrade[];
+  const open = trades.filter((trade) => trade.status === "open");
+  if (!open.length) return { trades, prices: {} };
+  const now = Date.now();
+  const earliest = Math.min(...open.map((trade) => Date.parse(trade.selected_at)));
+  const { data: candles, error: candlesError } = await supabase
+    .from("candles")
+    .select("asset_id, ts, close, ingested_at")
+    .in("asset_id", [...new Set(open.map((trade) => trade.asset_id))])
+    .eq("timeframe", "15m")
+    .gte("ts", new Date(Math.ceil(earliest / BAR_MS) * BAR_MS).toISOString())
+    .lte("ts", new Date(now - BAR_MS).toISOString())
+    .order("ts", { ascending: false })
+    .limit(1000);
+  if (candlesError) throw candlesError;
+  const prices: Record<string, ObservedPrice> = {};
+  for (const trade of open) {
+    const observed = candles?.find((candle) => candle.asset_id === trade.asset_id
+      && Date.parse(candle.ts) >= Math.ceil(Date.parse(trade.selected_at) / BAR_MS) * BAR_MS
+      && Date.parse(candle.ts) + BAR_MS <= now
+      && Date.parse(candle.ingested_at) <= now);
+    if (observed) prices[trade.id] = { ts: observed.ts, close: Number(observed.close), ingested_at: observed.ingested_at };
+  }
+  return { trades, prices };
 }
 
 function portfolioSummary(rows: PortfolioTrade[]) {
@@ -95,9 +124,16 @@ function portfolioSummary(rows: PortfolioTrade[]) {
   };
 }
 
-function ResultValue({ trade }: { trade: PortfolioTrade }) {
+function ResultValue({ trade, price }: { trade: PortfolioTrade; price?: ObservedPrice }) {
   if (trade.status === "open") {
-    return <span className="font-semibold text-wallet-muted">Aguardando</span>;
+    if (!price) return <span className="font-semibold text-wallet-muted">Aguardando novo preço</span>;
+    const gross = Number(trade.quantity) * (trade.direction === "short" ? Number(trade.entry_price) - price.close : price.close - Number(trade.entry_price));
+    const estimate = gross - Number(trade.capital) * ESTIMATED_COST_RATE;
+    const percentage = Number(trade.capital) > 0 ? estimate / Number(trade.capital) * 100 : 0;
+    return <span className={`flex flex-col items-end font-semibold ${estimate > 0 ? "text-wallet-gain" : estimate < 0 ? "text-wallet-loss" : "text-wallet-ink"}`}>
+      <span>{estimate > 0 ? "+ " : ""}{brl.format(estimate)}</span>
+      <span className="text-xs font-medium">{percentage > 0 ? "+" : ""}{percentage.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% · estimado</span>
+    </span>;
   }
   if (trade.status === "cancelled") {
     return <span className="font-semibold text-wallet-muted">Sem resultado</span>;
@@ -114,7 +150,7 @@ function ResultValue({ trade }: { trade: PortfolioTrade }) {
   );
 }
 
-function SimpleTradeRow({ trade }: { trade: PortfolioTrade }) {
+function SimpleTradeRow({ trade, price }: { trade: PortfolioTrade; price?: ObservedPrice }) {
   const result = Number(trade.net_result ?? 0);
   const status = trade.status === "open" ? "Em andamento" : trade.status === "cancelled" ? "Anulada" : result > 0 ? "Lucro" : result < 0 ? "Prejuízo" : "Sem alteração";
   const statusTone = trade.status === "open"
@@ -138,7 +174,7 @@ function SimpleTradeRow({ trade }: { trade: PortfolioTrade }) {
         </div>
         <div className="sm:text-right">
           <p className="text-xs font-medium text-wallet-muted">Ganho ou perda</p>
-          <div className="mt-1"><ResultValue trade={trade} /></div>
+           <div className="mt-1"><ResultValue trade={trade} price={price} /></div>
         </div>
         <div className="flex justify-end">
           <span className={`inline-flex min-w-24 justify-center rounded-full px-3 py-1.5 text-xs font-semibold ${statusTone}`}>{status}</span>
@@ -153,6 +189,8 @@ function SimpleTradeRow({ trade }: { trade: PortfolioTrade }) {
           <Detail label="Quando" value={fmtDateTime(trade.generated_at)} />
            <Detail label="Registro virtual" value={fmtDateTime(trade.selected_at)} />
           <Detail label="Entrada" value={brl.format(Number(trade.entry_price))} />
+            {trade.status === "open" && price && <Detail label="Último fechamento recebido" value={`${brl.format(price.close)} · ${fmtDateTime(new Date(Date.parse(price.ts) + BAR_MS).toISOString())}`} />}
+            {trade.status === "open" && !price && <Detail label="Acompanhamento" value="Aguardando candle posterior à entrada; não há preço atual confirmado." />}
            {trade.ranking_details?.entry_quote_ts && <Detail label="Preço observado até" value={fmtDateTime(new Date(Date.parse(trade.ranking_details.entry_quote_ts) + 15 * 60_000).toISOString())} />}
            {trade.status === "cancelled" && <Detail label="Motivo da anulação" value={trade.ranking_details?.cancellation_reason ?? "Operação anulada sem resultado"} />}
           <Detail label="Saída planejada" value={`${trade.stop_price === null ? "—" : brl.format(Number(trade.stop_price))} a ${trade.target_price === null ? "—" : brl.format(Number(trade.target_price))}`} />
@@ -283,7 +321,7 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
   );
 }
 
-function PortfolioSection({ portfolioKey, name, explanation, rows }: { portfolioKey: PortfolioKey; name: string; explanation: string; rows: PortfolioTrade[] }) {
+function PortfolioSection({ portfolioKey, name, explanation, rows, prices }: { portfolioKey: PortfolioKey; name: string; explanation: string; rows: PortfolioTrade[]; prices: Record<string, ObservedPrice> }) {
   const totals = portfolioSummary(rows);
   const visibleRows = [...rows.filter((row) => row.status === "open"), ...rows.filter((row) => row.status === "cancelled"), ...rows.filter((row) => row.status === "closed").slice(0, 5)];
   const resultTone = totals.result > 0 ? "text-wallet-gain" : totals.result < 0 ? "text-wallet-loss" : "text-wallet-ink";
@@ -307,7 +345,7 @@ function PortfolioSection({ portfolioKey, name, explanation, rows }: { portfolio
       <div aria-label={`Operações da ${name}`}>
         {visibleRows.length === 0
           ? <p className="px-6 py-10 text-center text-sm text-wallet-muted">Nenhuma operação registrada nesta carteira.</p>
-          : visibleRows.map((trade) => <SimpleTradeRow key={`${portfolioKey}-${trade.id}`} trade={trade} />)}
+           : visibleRows.map((trade) => <SimpleTradeRow key={`${portfolioKey}-${trade.id}`} trade={trade} price={prices[trade.id]} />)}
       </div>
     </section>
   );
@@ -315,7 +353,7 @@ function PortfolioSection({ portfolioKey, name, explanation, rows }: { portfolio
 
 function Agora() {
   const queryClient = useQueryClient();
-  const { data = [], dataUpdatedAt, isPending, error } = useQuery({
+  const { data, dataUpdatedAt, isPending, error } = useQuery({
     queryKey: ["virtual-portfolios"],
     queryFn: loadPortfolios,
     refetchInterval: 30_000,
@@ -354,17 +392,18 @@ function Agora() {
                     portfolioKey={portfolio.key}
                     name={portfolio.name}
                     explanation={portfolio.explanation}
-                    rows={data.filter((row) => row.portfolio_key === portfolio.key)}
+                    rows={(data?.trades ?? []).filter((row) => row.portfolio_key === portfolio.key)}
+                    prices={data?.prices ?? {}}
                   />
                 ))}
               </div>
-              <DailySummarySection rows={data} />
+               <DailySummarySection rows={data?.trades ?? []} />
             </>
           )}
 
           <aside className="mt-6 flex items-start gap-3 rounded-lg border border-wallet-line bg-wallet-soft p-4 text-sm text-wallet-muted">
             <Info className="mt-0.5 size-5 shrink-0 text-wallet-gain" />
-             <p><strong className="text-wallet-ink">Isto é uma simulação.</strong> Não usa dinheiro real e não é uma recomendação de investimento. Entradas novas usam o último fechamento de 15 minutos recebido, que pode estar atrasado e não é preço de execução garantido. Saídas são avaliadas com candles fechados; não há negociação instantânea. Resultados concluídos descontam custo estimado de 0,26%.</p>
+              <p><strong className="text-wallet-ink">Isto é uma simulação.</strong> Não usa dinheiro real e não é uma recomendação de investimento. Entradas novas usam o último fechamento de 15 minutos recebido, que pode estar atrasado e não é preço de execução garantido. Enquanto aberta, a operação mostra estimativa com o último fechamento posterior à entrada, incluindo 0,26% de custos estimados; não é uma cotação instantânea nem resultado realizado. Saídas são avaliadas com candles fechados.</p>
           </aside>
         </div>
       </div>
