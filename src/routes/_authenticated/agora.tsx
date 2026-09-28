@@ -88,7 +88,7 @@ async function loadPortfolios(): Promise<PortfolioTrade[]> {
 function portfolioSummary(rows: PortfolioTrade[]) {
   const completed = rows.filter((row) => row.status === "closed");
   return {
-    applied: rows.reduce((sum, row) => sum + Number(row.capital), 0),
+    applied: rows.filter((row) => row.status !== "cancelled").reduce((sum, row) => sum + Number(row.capital), 0),
     result: completed.reduce((sum, row) => sum + Number(row.net_result ?? 0), 0),
     open: rows.filter((row) => row.status === "open").length,
     completed: completed.length,
@@ -219,7 +219,8 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
       ) : (
         <div className="space-y-3">
           {summaries.map((summary) => {
-            const applied = summary.started.reduce((sum, row) => sum + Number(row.capital), 0);
+             const activeStarts = summary.started.filter((row) => row.status !== "cancelled");
+             const applied = activeStarts.reduce((sum, row) => sum + Number(row.capital), 0);
             const result = summary.closed.reduce((sum, row) => sum + Number(row.net_result ?? 0), 0);
             const gains = summary.closed.filter((row) => Number(row.net_result ?? 0) > 0).length;
             const losses = summary.closed.filter((row) => Number(row.net_result ?? 0) < 0).length;
@@ -244,7 +245,7 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
                   <div className="rounded-lg border border-wallet-invest/20 bg-wallet-invest-soft p-4">
                     <div className="flex items-center gap-2 text-wallet-invest"><CircleDollarSign className="size-4" /><p className="text-xs font-semibold uppercase">Valor aplicado</p></div>
                     <p className="mt-2 font-wallet-heading text-lg font-semibold text-wallet-ink">{brl.format(applied)}</p>
-                    <p className="mt-1 text-xs text-wallet-invest">{summary.started.length} {summary.started.length === 1 ? "aplicação" : "aplicações"}</p>
+                     <p className="mt-1 text-xs text-wallet-invest">{activeStarts.length} {activeStarts.length === 1 ? "aplicação" : "aplicações"}</p>
                   </div>
                   <div className="rounded-lg border border-wallet-gain/20 bg-wallet-gain-soft p-4">
                     <div className="flex items-center gap-2 text-wallet-gain"><TrendingUp className="size-4" /><p className="text-xs font-semibold uppercase">Ganhos</p></div>
@@ -262,11 +263,11 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
                     <p className="mt-1 text-xs text-wallet-wait-ink">ainda sem resultado</p>
                   </div>
                 </div>
-                {summary.started.length > 0 && (
+                 {activeStarts.length > 0 && (
                   <div className="border-t border-wallet-line bg-wallet-soft px-4 py-4 sm:px-6">
                     <p className="text-xs font-semibold text-wallet-muted">O que foi feito</p>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {summary.started.map((trade) => {
+                       {activeStarts.map((trade) => {
                         const portfolio = PORTFOLIOS.find((item) => item.key === trade.portfolio_key)?.name ?? "Carteira";
                         return <span key={`${summary.dateKey}-${trade.id}`} className="rounded-full border border-wallet-line bg-wallet-card px-3 py-1.5 text-xs text-wallet-ink">{portfolio} · {trade.assets?.symbol ?? "Ativo"} · {brl.format(Number(trade.capital))}</span>;
                       })}
