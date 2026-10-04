@@ -215,6 +215,7 @@ function Detail({ label, value }: { label: string; value: string }) {
 
 type DailySummary = {
   dateKey: string;
+  portfolioKey: PortfolioKey;
   started: PortfolioTrade[];
   closed: PortfolioTrade[];
 };
@@ -225,22 +226,28 @@ function dateKey(value: string) {
 
 function dailySummaries(rows: PortfolioTrade[]): DailySummary[] {
   const days = new Map<string, DailySummary>();
-  const getDay = (key: string) => {
+  const getDay = (date: string, portfolioKey: PortfolioKey) => {
+    const key = `${date}|${portfolioKey}`;
     const existing = days.get(key);
     if (existing) return existing;
-    const created = { dateKey: key, started: [], closed: [] };
+    const created: DailySummary = { dateKey: date, portfolioKey, started: [], closed: [] };
     days.set(key, created);
     return created;
   };
 
   rows.forEach((row) => {
-    getDay(dateKey(row.selected_at)).started.push(row);
+    getDay(dateKey(row.selected_at), row.portfolio_key).started.push(row);
     if (row.status === "closed" && row.closed_at) {
-      getDay(dateKey(row.closed_at)).closed.push(row);
+      getDay(dateKey(row.closed_at), row.portfolio_key).closed.push(row);
     }
   });
 
-  return [...days.values()].sort((a, b) => b.dateKey.localeCompare(a.dateKey)).slice(0, 7);
+  const recentDates = [...new Set([...days.values()].map((day) => day.dateKey))]
+    .sort((a, b) => b.localeCompare(a)).slice(0, 7);
+  return recentDates.flatMap((date) => PORTFOLIOS.flatMap((portfolio) => {
+    const summary = days.get(`${date}|${portfolio.key}`);
+    return summary ? [summary] : [];
+  }));
 }
 
 function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
@@ -252,8 +259,8 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
       <div className="mb-4 flex items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-sm font-medium text-wallet-gain"><CalendarDays className="size-4" /> Fechamento diário</div>
-          <h2 id="daily-summary-title" className="mt-1 font-wallet-heading text-2xl font-semibold text-wallet-ink">Resumo de cada dia</h2>
-          <p className="mt-1 text-sm text-wallet-muted">Aplicações e resultados registrados automaticamente no horário de Brasília.</p>
+          <h2 id="daily-summary-title" className="mt-1 font-wallet-heading text-2xl font-semibold text-wallet-ink">Resumo diário por carteira</h2>
+          <p className="mt-1 text-sm text-wallet-muted">Aplicações e resultados de cada carteira, no horário de Brasília.</p>
         </div>
       </div>
 
@@ -275,13 +282,15 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
             const open = summary.started.filter((row) => row.status === "open").length;
             const resultTone = result > 0 ? "text-wallet-gain" : result < 0 ? "text-wallet-loss" : "text-wallet-ink";
             const dayLabel = friendlyDate.format(new Date(`${summary.dateKey}T12:00:00-03:00`));
+            const portfolio = PORTFOLIOS.find((item) => item.key === summary.portfolioKey);
 
             return (
-              <article key={summary.dateKey} className="overflow-hidden rounded-lg border border-wallet-line bg-wallet-card shadow-wallet">
+              <article key={`${summary.dateKey}-${summary.portfolioKey}`} className="overflow-hidden rounded-lg border border-wallet-line bg-wallet-card shadow-wallet">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-wallet-line px-4 py-5 sm:px-6">
                   <div>
-                    <h3 className="font-wallet-heading text-lg font-semibold capitalize text-wallet-ink">{dayLabel}</h3>
-                    <p className="mt-2 text-xs text-wallet-muted">Resultado líquido do dia</p>
+                    <h3 className="font-wallet-heading text-lg font-semibold text-wallet-ink">{portfolio?.name ?? "Carteira"}</h3>
+                    <p className="mt-0.5 text-sm capitalize text-wallet-muted">{dayLabel}</p>
+                    <p className="mt-2 text-xs text-wallet-muted">Resultado líquido da carteira no dia</p>
                     <p className={`mt-0.5 font-wallet-heading text-2xl font-semibold ${resultTone}`}>{result > 0 ? "+ " : ""}{brl.format(result)}</p>
                   </div>
                   {summary.dateKey === todayKey && <span className="rounded-full bg-wallet-wait px-3 py-1 text-xs font-semibold text-wallet-wait-ink">Dia em andamento</span>}
@@ -313,8 +322,7 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
                     <p className="text-xs font-semibold text-wallet-muted">O que foi feito</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                        {activeStarts.map((trade) => {
-                        const portfolio = PORTFOLIOS.find((item) => item.key === trade.portfolio_key)?.name ?? "Carteira";
-                        return <span key={`${summary.dateKey}-${trade.id}`} className="rounded-full border border-wallet-line bg-wallet-card px-3 py-1.5 text-xs text-wallet-ink">{portfolio} · {trade.assets?.symbol ?? "Ativo"} · {brl.format(Number(trade.capital))}</span>;
+                        return <span key={`${summary.dateKey}-${trade.id}`} className="rounded-full border border-wallet-line bg-wallet-card px-3 py-1.5 text-xs text-wallet-ink">{trade.assets?.symbol ?? "Ativo"} · {brl.format(Number(trade.capital))}</span>;
                       })}
                     </div>
                   </div>
