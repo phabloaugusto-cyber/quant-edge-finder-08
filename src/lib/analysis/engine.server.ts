@@ -27,6 +27,8 @@ const BARS_PER_YEAR: Record<string, number> = { "5m": 252 * 80, "15m": 252 * 27,
 const HISTORY_LIMIT = 900;
 const INDICATOR_PERSIST_BARS = 120;
 const BENCHMARK_SYMBOL = "BOVA11";
+const US_BENCHMARK_SYMBOL = "SPY";
+export const US_ANALYSIS_MODE = "us_forward_validation";
 
 export type CandidateStatus = CoreCandidateStatus;
 
@@ -106,11 +108,15 @@ interface SeriesContext {
   bias: { bias: TimeframeBias; detail: string };
 }
 
-export async function runAnalysis(options: { trigger?: string; symbols?: string[]; timeframes?: string[] } = {}): Promise<AnalysisRunResult> {
+export async function runAnalysis(options: { trigger?: string; symbols?: string[]; timeframes?: string[]; market?: "B3" | "US" } = {}): Promise<AnalysisRunResult> {
+  // US = universo experimental SPY/QQQ (ativos inativos no ciclo B3). Mesmo
+  // núcleo de decisão; muda apenas a seleção de dados e o rótulo do registro.
+  const market = options.market ?? "B3";
+  const isUs = market === "US";
   const trigger = options.trigger ?? "manual";
   const startedAt = new Date();
 
-  const universe = options.symbols?.length ? options.symbols : await readSetting<string[]>("data.ingestion_universe", []);
+  const universe = isUs ? ["SPY", "QQQ"] : options.symbols?.length ? options.symbols : await readSetting<string[]>("data.ingestion_universe", []);
   const timeframes = (options.timeframes?.length ? options.timeframes : await readSetting<string[]>("data.timeframes", DEFAULT_TIMEFRAMES)) as string[];
   const weights = await readSetting<Record<string, number>>("score_weights", {});
   const protectionWeights = await readSetting<Record<string, number>>("protection_weights", {});
@@ -162,12 +168,12 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
     .single();
   const runId = run?.id ?? null;
 
-  const { data: assets } = await supabaseAdmin
+  const assetQuery = supabaseAdmin
     .from("assets")
     .select("id, symbol, name, market")
-    .eq("is_active", true)
-    .eq("market", "B3")
+    .eq("market", market)
     .in("symbol", universe);
+  const { data: assets } = isUs ? await assetQuery : await assetQuery.eq("is_active", true);
 
   const { data: setupRows } = await supabaseAdmin.from("setups").select("id, code, allowed_regimes, is_active, status");
   const setupsByCode = new Map((setupRows ?? []).map((s) => [s.code, s]));
@@ -210,7 +216,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
   const decisionRunAt = new Date().toISOString();
 
   // Contexto do índice de referência (mercado geral).
-  const benchmark = (assets ?? []).find((a) => a.symbol === BENCHMARK_SYMBOL);
+  const benchmark = (assets ?? []).find((a) => a.symbol === (isUs ? US_BENCHMARK_SYMBOL : BENCHMARK_SYMBOL));
   let marketBias: { bias: TimeframeBias; detail: string } | null = null;
   if (benchmark) {
     const bcandles = await loadCandles(benchmark.id, "1d");
@@ -377,7 +383,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
         stop_price: stopPrice,
         target_price: targetPrice,
         risk_reward: riskReward,
-        analysis_mode: "forward_validation" as const,
+        analysis_mode: isUs ? US_ANALYSIS_MODE : "forward_validation",
       };
 
       if (verdict === "REJEITADO" || verdict === "DADOS INSUFICIENTES") {
@@ -402,7 +408,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
               engine_version: ENGINE_VERSION,
               strategy_version_id: strategyVersion?.id ?? null,
               analysis_run_id: runId,
-              analysis_mode: "forward_validation",
+              analysis_mode: isUs ? US_ANALYSIS_MODE : "forward_validation",
               timeframe: timeframe as IngestTimeframe,
               generated_at: generatedAt,
               price: snap.close,
@@ -466,7 +472,8 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
         // reprocessamentos). Nesse caso resolvemos o id existente para que uma
         // falha anterior de automação seja corrigida de forma idempotente,
         // sempre preservando timestamp e preços originais da decisão.
-        if (gateDecision === "approved") {
+        // Paper trades legados pertencem só à B3; o US usa sua própria simulação.
+        if (gateDecision === "approved" && !isUs) {
           let signalId = signal?.id ?? null;
           if (!signalId) {
             const { data: existing } = await supabaseAdmin
@@ -561,7 +568,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
         finished_at: new Date().toISOString(),
         status: "success",
         ...funnel,
-        details: { candidates, insufficient_data: insufficientData, params: paramsSnapshot } as unknown as Json,
+        details: { candidates, insufficient_data: insufficientData, params: paramsSnapshot, market } as unknown as Json,
       })
       .eq("id", runId);
   }
