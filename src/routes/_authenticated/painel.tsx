@@ -69,6 +69,7 @@ async function loadDashboard() {
       .select(
         "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, created_at, price, risk_reward, timeframe, regime, risk_gate_decision, gate_reasons, indicators_snapshot, assets(symbol, name)",
       )
+      .neq("analysis_mode", "us_forward_validation")
       .order("generated_at", { ascending: false })
       .limit(40),
     supabase.from("paper_trades").select("*, assets(symbol)").eq("status", "open").limit(20),
@@ -81,11 +82,13 @@ async function loadDashboard() {
     supabase
       .from("analysis_runs")
       .select("*")
+      .not("trigger", "like", "us_%")
       .order("started_at", { ascending: false })
       .limit(1),
     supabase
       .from("rejected_candidates")
       .select("id, created_at")
+      .neq("analysis_mode", "us_forward_validation")
       .gte("generated_at", new Date(Date.now() - 7 * 864e5).toISOString()),
     supabase
       .from("asset_data_status")
