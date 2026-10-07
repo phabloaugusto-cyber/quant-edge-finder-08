@@ -88,6 +88,7 @@ async function loadPortfolios(): Promise<PortfolioSnapshot> {
   const { data, error } = await supabase
     .from("virtual_portfolio_trades")
     .select("*, assets(symbol, name)")
+    .in("portfolio_key", ["opportunity_score", "transparent_ranking", "engine_approved"])
     .order("selected_at", { ascending: false })
     .limit(200);
   if (error) throw error;

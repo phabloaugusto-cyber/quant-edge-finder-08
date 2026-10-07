@@ -124,6 +124,7 @@ function Auditoria() {
       const { data } = await supabase
         .from("analysis_runs")
         .select("id, started_at, finished_at, engine_version, status, combinations_analyzed, technical_signals, valid_setups, statistical_edge, regime_compatible, risk_accepted, high_confidence, approved, details")
+        .not("trigger", "like", "us_%")
         .order("started_at", { ascending: false })
         .limit(20);
       return (data ?? []) as AuditRunReport[];

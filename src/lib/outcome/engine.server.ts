@@ -106,6 +106,7 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
       .select(
         "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, verdict, risk_gate_decision, direction, generated_at, created_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, regime, indicators_snapshot",
       )
+      .neq("analysis_mode", "us_forward_validation")
       .order("generated_at", { ascending: false })
       .limit(3000),
     supabaseAdmin
@@ -113,6 +114,7 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
       .select(
         "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, rejected_stage, direction, generated_at, created_at, price, stop_price, target_price, opportunity_score, protection_score, confidence_grade, sample_size, regime, indicators_snapshot",
       )
+      .neq("analysis_mode", "us_forward_validation")
       .order("generated_at", { ascending: false })
       .limit(3000),
     forwardValidationStartedAt(),

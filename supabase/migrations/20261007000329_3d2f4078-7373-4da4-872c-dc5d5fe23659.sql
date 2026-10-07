@@ -1,0 +1,2 @@
+ALTER TABLE public.virtual_portfolio_trades DROP CONSTRAINT IF EXISTS virtual_portfolio_trades_portfolio_key_check;
+ALTER TABLE public.virtual_portfolio_trades ADD CONSTRAINT virtual_portfolio_trades_portfolio_key_check CHECK (portfolio_key = ANY (ARRAY['opportunity_score'::text, 'transparent_ranking'::text, 'engine_approved'::text, 'us_engine_approved'::text]));

@@ -30,7 +30,7 @@ function Saude() {
     queryFn: async () => {
       const [candle, signal, logs, providers, staleAssets] = await Promise.all([
         supabase.from("candles").select("ts, created_at").order("ts", { ascending: false }).limit(1),
-        supabase.from("signals").select("generated_at").order("generated_at", { ascending: false }).limit(1),
+        supabase.from("signals").select("generated_at").neq("analysis_mode", "us_forward_validation").order("generated_at", { ascending: false }).limit(1),
         supabase
           .from("system_logs")
           .select("id, level, source, message, created_at")
