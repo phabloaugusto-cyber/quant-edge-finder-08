@@ -29,7 +29,17 @@ export const Route = createFileRoute("/api/public/cron/cycle")({
           const { runOutcomeEngine } = await import("@/lib/outcome/engine.server");
           const outcomes = await runOutcomeEngine();
 
-          return Response.json({ ok: true, ingestion, dayTrades, analysis, virtualPortfolios, outcomes });
+          // Agora — US ETFs roda DEPOIS da B3 e isolado: uma falha americana
+          // nunca interrompe nem altera o ciclo brasileiro.
+          let usEtfs: unknown = null;
+          try {
+            const { runUsCycle } = await import("@/lib/us-research/live.server");
+            usEtfs = await runUsCycle();
+          } catch (e) {
+            usEtfs = { ok: false, error: e instanceof Error ? e.message : String(e) };
+          }
+
+          return Response.json({ ok: true, ingestion, dayTrades, analysis, virtualPortfolios, outcomes, usEtfs });
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);
           return Response.json({ ok: false, error: message }, { status: 500 });
