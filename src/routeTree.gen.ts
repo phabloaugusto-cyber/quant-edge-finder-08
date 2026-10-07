@@ -33,6 +33,7 @@ import { Route as ApiPublicCronIngestCandlesRouteImport } from './routes/api/pub
 import { Route as ApiPublicCronRunAnalysisRouteImport } from './routes/api/public/cron/run-analysis'
 import { Route as ApiPublicCronRunOutcomesRouteImport } from './routes/api/public/cron/run-outcomes'
 import { Route as ApiPublicCronSettleDaytradesRouteImport } from './routes/api/public/cron/settle-daytrades'
+import { Route as ApiPublicCronUsCycleRouteImport } from './routes/api/public/cron/us-cycle'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -160,6 +161,11 @@ const ApiPublicCronSettleDaytradesRoute =
     path: '/api/public/cron/settle-daytrades',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronUsCycleRoute = ApiPublicCronUsCycleRouteImport.update({
+  id: '/api/public/cron/us-cycle',
+  path: '/api/public/cron/us-cycle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/run-analysis': typeof ApiPublicCronRunAnalysisRoute
   '/api/public/cron/run-outcomes': typeof ApiPublicCronRunOutcomesRoute
   '/api/public/cron/settle-daytrades': typeof ApiPublicCronSettleDaytradesRoute
+  '/api/public/cron/us-cycle': typeof ApiPublicCronUsCycleRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -210,6 +217,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/run-analysis': typeof ApiPublicCronRunAnalysisRoute
   '/api/public/cron/run-outcomes': typeof ApiPublicCronRunOutcomesRoute
   '/api/public/cron/settle-daytrades': typeof ApiPublicCronSettleDaytradesRoute
+  '/api/public/cron/us-cycle': typeof ApiPublicCronUsCycleRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -237,6 +245,7 @@ export interface FileRoutesById {
   '/api/public/cron/run-analysis': typeof ApiPublicCronRunAnalysisRoute
   '/api/public/cron/run-outcomes': typeof ApiPublicCronRunOutcomesRoute
   '/api/public/cron/settle-daytrades': typeof ApiPublicCronSettleDaytradesRoute
+  '/api/public/cron/us-cycle': typeof ApiPublicCronUsCycleRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -264,6 +273,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/run-analysis'
     | '/api/public/cron/run-outcomes'
     | '/api/public/cron/settle-daytrades'
+    | '/api/public/cron/us-cycle'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -289,6 +299,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/run-analysis'
     | '/api/public/cron/run-outcomes'
     | '/api/public/cron/settle-daytrades'
+    | '/api/public/cron/us-cycle'
   id:
     | '__root__'
     | '/'
@@ -315,6 +326,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/run-analysis'
     | '/api/public/cron/run-outcomes'
     | '/api/public/cron/settle-daytrades'
+    | '/api/public/cron/us-cycle'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -326,6 +338,7 @@ export interface RootRouteChildren {
   ApiPublicCronRunAnalysisRoute: typeof ApiPublicCronRunAnalysisRoute
   ApiPublicCronRunOutcomesRoute: typeof ApiPublicCronRunOutcomesRoute
   ApiPublicCronSettleDaytradesRoute: typeof ApiPublicCronSettleDaytradesRoute
+  ApiPublicCronUsCycleRoute: typeof ApiPublicCronUsCycleRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -498,6 +511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronSettleDaytradesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/us-cycle': {
+      id: '/api/public/cron/us-cycle'
+      path: '/api/public/cron/us-cycle'
+      fullPath: '/api/public/cron/us-cycle'
+      preLoaderRoute: typeof ApiPublicCronUsCycleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -551,6 +571,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronRunAnalysisRoute: ApiPublicCronRunAnalysisRoute,
   ApiPublicCronRunOutcomesRoute: ApiPublicCronRunOutcomesRoute,
   ApiPublicCronSettleDaytradesRoute: ApiPublicCronSettleDaytradesRoute,
+  ApiPublicCronUsCycleRoute: ApiPublicCronUsCycleRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
