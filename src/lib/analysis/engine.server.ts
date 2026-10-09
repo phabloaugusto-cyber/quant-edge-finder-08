@@ -19,7 +19,7 @@ import { REGIME_CALC_VERSION, classifyRegime, timeframeBias, type RegimeResult, 
 import { SETUP_CALC_VERSION, SETUPS, detectSetups, evaluateSetupsHistory, type Direction, type SetupStats } from "./setups";
 import { ENGINE_VERSION, SCORE_CALC_VERSION } from "./scoring";
 import { type ConfidenceGrade, type ConfidenceRules } from "@/lib/decision";
-import { freezeEngineVersion } from "@/lib/engine-registry.server";
+import { freezeEngineVersion, loadFrozenEngineConfig } from "@/lib/engine-registry.server";
 import { decideCandidate, type CandidateStatus as CoreCandidateStatus } from "./decision-core";
 
 const DEFAULT_TIMEFRAMES: IngestTimeframe[] = ["15m", "1h", "1d"];
@@ -67,7 +67,7 @@ export function closedCandles(rows: Candle[], timeframe: string, now = Date.now(
   return rows.filter((c) => new Date(c.ts).getTime() + stepMs <= now);
 }
 
-async function loadCandles(assetId: string, timeframe: string): Promise<Candle[]> {
+async function loadCandles(assetId: string, timeframe: string, closeTimestamp = false): Promise<Candle[]> {
   const { data } = await supabaseAdmin
     .from("candles")
     .select("ts, open, high, low, close, volume")
@@ -84,7 +84,7 @@ async function loadCandles(assetId: string, timeframe: string): Promise<Candle[]
     volume: Number(c.volume),
   }));
   rows.reverse();
-  return closedCandles(rows, timeframe);
+  return closeTimestamp ? rows.filter((c) => Date.parse(c.ts) <= Date.now()) : closedCandles(rows, timeframe);
 }
 
 /** Snapshots dos últimos N candles, cada um usando somente o passado. */
@@ -126,6 +126,18 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
   const engineCfg = await readSetting<{ min_candles: number; min_score_to_signal: number }>("engine", { min_candles: 120, min_score_to_signal: 55 });
   const tradeDefaults = await readSetting<{ stop_atr_mult: number; target_atr_mult: number }>("trade_defaults", { stop_atr_mult: 1.5, target_atr_mult: 3 });
   const confidenceRules = await readSetting<ConfidenceRules | null>("confidence_rules", null);
+  const frozen = isUs ? await loadFrozenEngineConfig("1.0") : null;
+  if (isUs && !frozen) throw new Error("Configuração congelada do Engine 1.0 indisponível.");
+  const decisionConfig = isUs ? {
+    weights: (frozen?.["score_weights"] as typeof weights) ?? weights,
+    protectionWeights: (frozen?.["protection_weights"] as typeof protectionWeights) ?? protectionWeights,
+    protectionThresholds: (frozen?.["protection_thresholds"] as typeof protectionThresholds) ?? protectionThresholds,
+    riskLimits: (frozen?.["risk_limits"] as typeof riskLimits) ?? riskLimits,
+    bands: (frozen?.["score_bands"] as typeof bands) ?? bands,
+    engineCfg: (frozen?.["engine"] as typeof engineCfg) ?? engineCfg,
+    tradeDefaults: (frozen?.["trade_defaults"] as typeof tradeDefaults) ?? tradeDefaults,
+    confidenceRules: (frozen?.["confidence_rules"] as typeof confidenceRules) ?? confidenceRules,
+  } : { weights, protectionWeights, protectionThresholds, riskLimits, bands, engineCfg, tradeDefaults, confidenceRules };
 
   const paramsSnapshot = {
     engine_version: ENGINE_VERSION,
@@ -219,7 +231,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
   const benchmark = (assets ?? []).find((a) => a.symbol === (isUs ? US_BENCHMARK_SYMBOL : BENCHMARK_SYMBOL));
   let marketBias: { bias: TimeframeBias; detail: string } | null = null;
   if (benchmark) {
-    const bcandles = await loadCandles(benchmark.id, "1d");
+    const bcandles = await loadCandles(benchmark.id, "1d", isUs);
     const bsnap = bcandles.length >= MIN_CANDLES ? computeSnapshot(bcandles, BARS_PER_YEAR["1d"]!) : null;
     marketBias = timeframeBias(bsnap);
   }
@@ -228,7 +240,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
     const series = new Map<string, SeriesContext>();
 
     for (const timeframe of timeframes) {
-      const candles = await loadCandles(asset.id, timeframe);
+      const candles = await loadCandles(asset.id, timeframe, isUs);
       const barsPerYear = BARS_PER_YEAR[timeframe] ?? 252;
       const snapshots = candles.length >= MIN_CANDLES ? snapshotsTail(candles, INDICATOR_PERSIST_BARS, barsPerYear) : [];
       const snap = snapshots[snapshots.length - 1] ?? null;
@@ -265,7 +277,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
       const ctx = series.get(timeframe)!;
       funnel.combinations_analyzed += 1;
 
-      const minCandles = Math.max(MIN_CANDLES, Number(engineCfg.min_candles ?? MIN_CANDLES) / 2);
+      const minCandles = Math.max(MIN_CANDLES, Number(decisionConfig.engineCfg.min_candles ?? MIN_CANDLES) / 2);
       if (!ctx.snap || ctx.candles.length < minCandles) {
         insufficientData += 1;
         candidates.push({
@@ -292,8 +304,8 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
       // Estatística histórica real do ativo/timeframe (sem usar o presente).
       const horizon = timeframe === "1d" ? 10 : 20;
       const history = evaluateSetupsHistory(ctx.candles, {
-        stopAtrMult: Number(tradeDefaults.stop_atr_mult ?? 1.5),
-        targetAtrMult: Number(tradeDefaults.target_atr_mult ?? 3),
+        stopAtrMult: Number(decisionConfig.tradeDefaults.stop_atr_mult ?? 1.5),
+        targetAtrMult: Number(decisionConfig.tradeDefaults.target_atr_mult ?? 3),
         horizonBars: horizon,
         maxEntryIndex: ctx.candles.length - horizon - 1,
       });
@@ -310,16 +322,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
         marketBias,
         upcomingEvents: eventRows ?? [],
         hasEventCalendar,
-        config: {
-          weights,
-          protectionWeights,
-          protectionThresholds,
-          riskLimits,
-          bands,
-          engineCfg,
-          tradeDefaults,
-          confidenceRules,
-        },
+        config: decisionConfig,
       });
       if (!decision) continue;
 

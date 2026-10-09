@@ -16,6 +16,7 @@
 - [x] Tela Analytics Audit: candles → indicadores → regime → setup → score → decisão, para inspeção manual.
 
 ## Próximas etapas
+- [ ] Agora US isolado: coleta SPY/QQQ, Engine 1.0 congelado, carteira C em USD, página e verificação completa; automação publicada depende de publicação pelo usuário.
 - [x] Entradas virtuais B3 passam a usar fechamento recente já recebido, sem reutilizar preço da decisão antiga; uma entrada por ativo/carteira no pregão e transparência sobre atraso do preço.
 - [x] Encerramento automático das carteiras virtuais B3 no pregão regular, sem alterar o desfecho causal do Engine nem reescrever decisões históricas.
 - [x] Saída ativa das simulações virtuais B3: stop/alvo e proteção progressiva de lucro a partir de +1R observado em candles fechados, preservando o encerramento até o fim do pregão e os resultados passados.

@@ -4,6 +4,7 @@ import { Menu, X } from "lucide-react";
 
 const NAV = [
   { to: "/agora", label: "Agora" },
+  { to: "/agora-us", label: "Agora US" },
   { to: "/prontidao", label: "Prontidão" },
   { to: "/painel", label: "Painel" },
   { to: "/ativos", label: "Ativos" },
@@ -33,12 +34,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="size-2 rounded-full bg-primary" />
             <span className="num text-sm font-semibold tracking-tight">QUANT TERMINAL</span>
           </Link>
-          <nav className="ml-4 hidden items-center gap-1 md:flex">
+          <nav className="ml-4 hidden min-w-0 items-center gap-1 overflow-x-auto md:flex">
             {NAV.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
-                className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                className={`shrink-0 rounded-md px-3 py-1.5 text-sm transition-colors ${
                   pathname.startsWith(item.to)
                     ? "bg-secondary text-foreground"
                     : "text-muted-foreground hover:text-foreground"
