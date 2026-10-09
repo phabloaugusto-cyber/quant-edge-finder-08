@@ -95,7 +95,9 @@ export async function ingestUsLive(now = Date.now()) {
       const expected = Math.min(4, (CLOSE_MIN - start) / 15);
       if (group.length !== expected) continue; // janela incompleta não vira barra
       group.sort((a, b) => a.ts.localeCompare(b.ts));
-      h1.push({ ts: new Date(nyInstant(day!, Math.min(start + 60, CLOSE_MIN))).toISOString(), open: group[0]!.open, high: Math.max(...group.map((g) => g.high)), low: Math.min(...group.map((g) => g.low)), close: group[group.length - 1]!.close, volume: group.reduce((t, g) => t + g.volume, 0) });
+      const first = group[0], last = group[group.length - 1];
+      if (!day || !first || !last) continue;
+      h1.push({ ts: new Date(nyInstant(day, Math.min(start + 60, CLOSE_MIN))).toISOString(), open: first.open, high: Math.max(...group.map((g) => g.high)), low: Math.min(...group.map((g) => g.low)), close: last.close, volume: group.reduce((t, g) => t + g.volume, 0) });
     }
     const d1: RawCandle[] = [];
     for (const b of await fetchYahoo(asset.symbol, "1d", "2y")) {
@@ -129,7 +131,7 @@ export async function selectUsTrades(runId: string | null, now = Date.now()) {
   const today = ny(now).day;
   const { data: signals, error } = await supabaseAdmin.from("signals")
     .select("id, analysis_run_id, asset_id, setup_id, engine_version, timeframe, direction, verdict, generated_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, risk_reward")
-    .eq("analysis_run_id", runId).eq("engine_version", "1.0").in("timeframe", ["15m", "1h"]);
+    .eq("analysis_run_id", runId).eq("engine_version", "1.0").eq("analysis_mode", "us_forward_validation").eq("timeframe", "15m").in("verdict", ["APROVADO", "APROVADO COM RESSALVAS"]);
   if (error) throw new Error(error.message);
   const candidates = (signals ?? []).filter((s) => (s.direction === "long" || s.direction === "short") && s.stop_price !== null && s.target_price !== null && ny(Date.parse(s.generated_at)).day === today && now - Date.parse(s.generated_at) <= MAX_QUOTE_AGE_MS + 60 * 60_000);
   if (!candidates.length) return { considered: 0, selected: 0 };
@@ -141,7 +143,7 @@ export async function selectUsTrades(runId: string | null, now = Date.now()) {
     if (occupied.has(c.asset_id)) continue;
     // Entrada = último fechamento 15m recebido, posterior à decisão (ts = fim da barra).
     const { data: quote } = await supabaseAdmin.from("candles").select("ts, close, ingested_at").eq("asset_id", c.asset_id).eq("timeframe", "15m").gte("ts", c.generated_at).lte("ts", new Date(now).toISOString()).order("ts", { ascending: false }).limit(1).maybeSingle();
-    if (!quote || now - Date.parse(quote.ts) > MAX_QUOTE_AGE_MS) continue;
+     if (!quote || Date.parse(quote.ingested_at) > now || now - Date.parse(quote.ts) > MAX_QUOTE_AGE_MS) continue;
     const entry = Number(quote.close), stop = Number(c.stop_price), target = Number(c.target_price);
     const valid = c.direction === "long" ? stop < entry && entry < target : target < entry && entry < stop;
     if (!valid) continue;
@@ -168,7 +170,9 @@ export async function settleUsTrades(now = Date.now()) {
     const from = String(details["entry_quote_ts"] ?? t.selected_at);
     const day = ny(Date.parse(from)).day;
     const closeAt = nyInstant(day, CLOSE_MIN);
-    const { data: bars } = await supabaseAdmin.from("candles").select("ts, open, high, low, close").eq("asset_id", t.asset_id).eq("timeframe", "15m").gt("ts", from).lte("ts", new Date(Math.min(closeAt, now)).toISOString()).order("ts").limit(40);
+    const firstEnd = Math.ceil(Date.parse(t.selected_at) / M15) * M15 + M15;
+    const { data: bars, error: barsError } = await supabaseAdmin.from("candles").select("ts, open, high, low, close").eq("asset_id", t.asset_id).eq("timeframe", "15m").gte("ts", new Date(firstEnd).toISOString()).lte("ts", new Date(Math.min(closeAt, now)).toISOString()).lte("ingested_at", new Date(now).toISOString()).order("ts").limit(40);
+    if (barsError) throw new Error(barsError.message);
     if (!bars?.length) continue;
     // evaluateDayTradeExit usa ts = início da barra; convertemos a partir do fim.
     const exit = evaluateDayTradeExit({
