@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAgoraRouteImport } from './routes/_authenticated/agora'
+import { Route as AuthenticatedAgoraUsRouteImport } from './routes/_authenticated/agora-us'
 import { Route as AuthenticatedAtivosRouteImport } from './routes/_authenticated/ativos'
 import { Route as AuthenticatedAuditoriaRouteImport } from './routes/_authenticated/auditoria'
 import { Route as AuthenticatedBacktestRouteImport } from './routes/_authenticated/backtest'
@@ -57,6 +58,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
 const AuthenticatedAgoraRoute = AuthenticatedAgoraRouteImport.update({
   id: '/agora',
   path: '/agora',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAgoraUsRoute = AuthenticatedAgoraUsRouteImport.update({
+  id: '/agora-us',
+  path: '/agora-us',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAtivosRoute = AuthenticatedAtivosRouteImport.update({
@@ -172,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/agora': typeof AuthenticatedAgoraRoute
+  '/agora-us': typeof AuthenticatedAgoraUsRoute
   '/ativos': typeof AuthenticatedAtivosRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/backtest': typeof AuthenticatedBacktestRoute
@@ -198,6 +205,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/agora': typeof AuthenticatedAgoraRoute
+  '/agora-us': typeof AuthenticatedAgoraUsRoute
   '/ativos': typeof AuthenticatedAtivosRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/backtest': typeof AuthenticatedBacktestRoute
@@ -226,6 +234,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/agora': typeof AuthenticatedAgoraRoute
+  '/_authenticated/agora-us': typeof AuthenticatedAgoraUsRoute
   '/_authenticated/ativos': typeof AuthenticatedAtivosRoute
   '/_authenticated/auditoria': typeof AuthenticatedAuditoriaRoute
   '/_authenticated/backtest': typeof AuthenticatedBacktestRoute
@@ -254,6 +263,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/admin'
     | '/agora'
+    | '/agora-us'
     | '/ativos'
     | '/auditoria'
     | '/backtest'
@@ -280,6 +290,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/admin'
     | '/agora'
+    | '/agora-us'
     | '/ativos'
     | '/auditoria'
     | '/backtest'
@@ -307,6 +318,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/admin'
     | '/_authenticated/agora'
+    | '/_authenticated/agora-us'
     | '/_authenticated/ativos'
     | '/_authenticated/auditoria'
     | '/_authenticated/backtest'
@@ -376,6 +388,13 @@ declare module '@tanstack/react-router' {
       path: '/agora'
       fullPath: '/agora'
       preLoaderRoute: typeof AuthenticatedAgoraRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/agora-us': {
+      id: '/_authenticated/agora-us'
+      path: '/agora-us'
+      fullPath: '/agora-us'
+      preLoaderRoute: typeof AuthenticatedAgoraUsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ativos': {
@@ -524,6 +543,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAgoraRoute: typeof AuthenticatedAgoraRoute
+  AuthenticatedAgoraUsRoute: typeof AuthenticatedAgoraUsRoute
   AuthenticatedAtivosRoute: typeof AuthenticatedAtivosRoute
   AuthenticatedAuditoriaRoute: typeof AuthenticatedAuditoriaRoute
   AuthenticatedBacktestRoute: typeof AuthenticatedBacktestRoute
@@ -543,6 +563,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAgoraRoute: AuthenticatedAgoraRoute,
+  AuthenticatedAgoraUsRoute: AuthenticatedAgoraUsRoute,
   AuthenticatedAtivosRoute: AuthenticatedAtivosRoute,
   AuthenticatedAuditoriaRoute: AuthenticatedAuditoriaRoute,
   AuthenticatedBacktestRoute: AuthenticatedBacktestRoute,
