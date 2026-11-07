@@ -5,6 +5,7 @@ import { Activity, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 
 type Trade = {
   id: string; asset_id: string; selected_at: string; generated_at: string; closed_at: string | null;
@@ -121,7 +122,6 @@ function AgoraUs() {
     {filtered.length > (page + 1) * 50 && <More onClick={() => setPage((v) => v + 1)} />}
   </AppShell>;
 }
-import { Button } from "@/components/ui/button";
 function More({ onClick }: { onClick: () => void }) { return <Button variant="outline" onClick={onClick}>Mais operações</Button>; }
 function Metric({ label, value, note, color = "text-foreground" }: { label: string; value: string; note?: string; color?: string }) { return <div><p className="text-sm text-muted-foreground">{label}</p><p className={`mt-2 text-2xl font-semibold ${color}`}>{value}</p>{note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}</div>; }
 function Detail({ label, value }: { label: string; value: string }) { return <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words">{value}</dd></div>; }
