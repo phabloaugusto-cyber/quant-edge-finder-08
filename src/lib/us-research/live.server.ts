@@ -6,23 +6,15 @@ import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { evaluateDayTradeExit } from "@/lib/virtual-daytrade-exit";
 import type { RawCandle } from "@/lib/market-data/types";
+import { US_CAPITAL as CAPITAL, US_COST_RATE as COST_RATE, US_OPEN_MIN as OPEN_MIN, US_CLOSE_MIN as CLOSE_MIN, usClock as ny, isUsEntryTime, eligibleUsSignal, firstUsPostEntryBarEnd } from "./live-policy";
 
 export const US_PORTFOLIO_KEY = "us_engine_approved";
 const SYMBOLS = ["SPY", "QQQ"] as const;
 const PROVIDER = "yahoo_finance_us";
-const CAPITAL = 100;
-const COST_RATE = 0.0003 * 2 + 0.001 + 0.001; // mesmo custo da carteira C, para comparação
 const M15 = 15 * 60_000;
-const OPEN_MIN = 570; // 09:30 Nova York
-const CLOSE_MIN = 960; // 16:00 Nova York
 const MAX_QUOTE_AGE_MS = 45 * 60_000;
 
 // Convenção já usada pelos dados US importados: ts = FIM da barra.
-function ny(ms: number) {
-  const f = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date(ms));
-  const g = (t: string) => f.find((p) => p.type === t)?.value ?? "";
-  return { day: `${g("year")}-${g("month")}-${g("day")}`, minute: (Number(g("hour")) % 24) * 60 + Number(g("minute")), weekday: g("weekday") };
-}
 
 /** Instante UTC de um horário local de Nova York (lida com horário de verão). */
 function nyInstant(day: string, minute: number) {
@@ -120,10 +112,6 @@ export async function ingestUsLive(now = Date.now()) {
   return result;
 }
 
-function isUsEntryTime(ms: number) {
-  const p = ny(ms);
-  return p.weekday !== "Sat" && p.weekday !== "Sun" && p.minute >= OPEN_MIN && p.minute < CLOSE_MIN - 30;
-}
 
 /** Carteira C americana: somente aprovadas pelo Engine 1.0, uma por ETF por pregão. */
 export async function selectUsTrades(runId: string | null, now = Date.now()) {
@@ -133,7 +121,7 @@ export async function selectUsTrades(runId: string | null, now = Date.now()) {
     .select("id, analysis_run_id, asset_id, setup_id, engine_version, timeframe, direction, verdict, generated_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, risk_reward")
     .eq("analysis_run_id", runId).eq("engine_version", "1.0").eq("analysis_mode", "us_forward_validation").eq("timeframe", "15m").in("verdict", ["APROVADO", "APROVADO COM RESSALVAS"]);
   if (error) throw new Error(error.message);
-  const candidates = (signals ?? []).filter((s) => (s.direction === "long" || s.direction === "short") && s.stop_price !== null && s.target_price !== null && ny(Date.parse(s.generated_at)).day === today && now - Date.parse(s.generated_at) <= MAX_QUOTE_AGE_MS + 60 * 60_000);
+  const candidates = (signals ?? []).filter((s) => eligibleUsSignal(s.timeframe, s.verdict ?? "") && (s.direction === "long" || s.direction === "short") && s.stop_price !== null && s.target_price !== null && ny(Date.parse(s.generated_at)).day === today && now - Date.parse(s.generated_at) <= MAX_QUOTE_AGE_MS + 60 * 60_000);
   if (!candidates.length) return { considered: 0, selected: 0 };
   const { data: existing } = await supabaseAdmin.from("virtual_portfolio_trades").select("asset_id").eq("portfolio_key", US_PORTFOLIO_KEY).gte("selected_at", new Date(nyInstant(today, 0)).toISOString());
   const occupied = new Set((existing ?? []).map((r) => r.asset_id));
@@ -170,7 +158,7 @@ export async function settleUsTrades(now = Date.now()) {
     const from = String(details["entry_quote_ts"] ?? t.selected_at);
     const day = ny(Date.parse(from)).day;
     const closeAt = nyInstant(day, CLOSE_MIN);
-    const firstEnd = Math.ceil(Date.parse(t.selected_at) / M15) * M15 + M15;
+    const firstEnd = firstUsPostEntryBarEnd(t.selected_at);
     const { data: bars, error: barsError } = await supabaseAdmin.from("candles").select("ts, open, high, low, close").eq("asset_id", t.asset_id).eq("timeframe", "15m").gte("ts", new Date(firstEnd).toISOString()).lte("ts", new Date(Math.min(closeAt, now)).toISOString()).lte("ingested_at", new Date(now).toISOString()).order("ts").limit(40);
     if (barsError) throw new Error(barsError.message);
     if (!bars?.length) continue;
