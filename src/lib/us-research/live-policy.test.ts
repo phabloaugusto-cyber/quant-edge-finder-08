@@ -1,4 +1,3 @@
-/// <reference types="bun" />
 import { describe, test, expect } from "bun:test";
 import { US_CAPITAL, US_COST_RATE, US_CLOSE_MIN, eligibleUsSignal, isUsEntryTime, firstUsPostEntryBarEnd } from "./live-policy";
 import { evaluateDayTradeExit } from "../virtual-daytrade-exit";
