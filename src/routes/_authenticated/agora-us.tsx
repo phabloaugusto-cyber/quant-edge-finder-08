@@ -5,6 +5,7 @@ import { Activity, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 
 type Trade = {
   id: string; asset_id: string; selected_at: string; generated_at: string; closed_at: string | null;
@@ -89,7 +90,7 @@ function AgoraUs() {
       <Metric label="Encerradas / anuladas" value={`${closed.length} / ${data.trades.filter((t) => t.status === "cancelled").length}`} note={`${closed.filter((t) => Number(t.net_result) > 0).length} com lucro · ${closed.filter((t) => Number(t.net_result) < 0).length} com prejuízo`} />
     </div>
     <div className="my-5 flex flex-wrap gap-5 text-sm text-muted-foreground"><span>Retorno sobre aplicações: {applied ? ((realized + unrealized) / applied * 100).toFixed(2) : "0,00"}%</span><span>Maior queda acumulada realizada: {usd(drawdown)}</span><span>Custos estimados: 0,26% por operação</span></div>
-    <div className="grid gap-4 border-b border-border pb-5 sm:grid-cols-2">{data.assets.map((a) => <div key={a.id} className="flex justify-between gap-3"><strong>{a.symbol}</strong><span className="text-sm text-muted-foreground">{data.quotes[a.id] ? `${usd(data.quotes[a.id].close)} · ${time(data.quotes[a.id].ts)} NY` : "Aguardando preços recentes"}</span></div>)}</div>
+    <div className="grid gap-4 border-b border-border pb-5 sm:grid-cols-2">{data.assets.map((a) => { const quote = data.quotes[a.id]; return <div key={a.id} className="flex justify-between gap-3"><strong>{a.symbol}</strong><span className="text-sm text-muted-foreground">{quote ? `${usd(quote.close)} · ${time(quote.ts)} NY` : "Aguardando preços recentes"}</span></div>; })}</div>
     <p className="my-5 text-sm text-muted-foreground">Preços gratuitos com atraso; entradas e resultados indicativos, sem garantia de execução ou lucro.</p>
     <h2 className="mb-3 text-lg font-semibold">Resumo por carteira no dia</h2>
     {!days.length && <p className="border-y border-border py-6 text-muted-foreground">Nenhuma operação US registrada. A simulação aguarda uma aprovação elegível do Engine 1.0.</p>}
@@ -121,7 +122,6 @@ function AgoraUs() {
     {filtered.length > (page + 1) * 50 && <More onClick={() => setPage((v) => v + 1)} />}
   </AppShell>;
 }
-import { Button } from "@/components/ui/button";
 function More({ onClick }: { onClick: () => void }) { return <Button variant="outline" onClick={onClick}>Mais operações</Button>; }
 function Metric({ label, value, note, color = "text-foreground" }: { label: string; value: string; note?: string; color?: string }) { return <div><p className="text-sm text-muted-foreground">{label}</p><p className={`mt-2 text-2xl font-semibold ${color}`}>{value}</p>{note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}</div>; }
 function Detail({ label, value }: { label: string; value: string }) { return <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words">{value}</dd></div>; }
