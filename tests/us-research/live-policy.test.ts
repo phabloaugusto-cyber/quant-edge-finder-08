@@ -1,6 +1,6 @@
 import { describe, test, expect } from "bun:test";
-import { US_CAPITAL, US_COST_RATE, US_CLOSE_MIN, eligibleUsSignal, isUsEntryTime, firstUsPostEntryBarEnd } from "./live-policy";
-import { evaluateDayTradeExit } from "../virtual-daytrade-exit";
+import { US_CAPITAL, US_COST_RATE, US_CLOSE_MIN, eligibleUsSignal, isUsEntryTime, firstUsPostEntryBarEnd } from "../../src/lib/us-research/live-policy";
+import { evaluateDayTradeExit } from "../../src/lib/virtual-daytrade-exit";
 describe("US paper C rules", () => {
   test("100 USD per position with fractional ETF quantity", () => {
     expect(US_CAPITAL).toBe(100);
