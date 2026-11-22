@@ -119,7 +119,7 @@ export async function selectUsTrades(runId: string | null, now = Date.now()) {
   const today = ny(now).day;
   const { data: signals, error } = await supabaseAdmin.from("signals")
     .select("id, analysis_run_id, asset_id, setup_id, engine_version, timeframe, direction, verdict, generated_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, risk_reward")
-    .eq("analysis_run_id", runId).eq("engine_version", "1.0").eq("analysis_mode", "us_forward_validation").eq("timeframe", "15m").in("verdict", ["APROVADO", "APROVADO COM RESSALVAS"]);
+    .eq("analysis_run_id", runId).eq("engine_version", "1.0").eq("analysis_mode", "us_forward_validation").eq("timeframe", "15m").eq("verdict", "APROVADO");
   if (error) throw new Error(error.message);
   const candidates = (signals ?? []).filter((s) => eligibleUsSignal(s.timeframe, s.verdict ?? "") && (s.direction === "long" || s.direction === "short") && s.stop_price !== null && s.target_price !== null && ny(Date.parse(s.generated_at)).day === today && now - Date.parse(s.generated_at) <= MAX_QUOTE_AGE_MS + 60 * 60_000);
   if (!candidates.length) return { considered: 0, selected: 0 };
@@ -141,7 +141,7 @@ export async function selectUsTrades(runId: string | null, now = Date.now()) {
       generated_at: c.generated_at, entry_price: entry, stop_price: stop, target_price: target, capital: CAPITAL, quantity: CAPITAL / entry,
       opportunity_score: c.score, protection_score: c.protection_score, confidence_grade: c.confidence_grade, sample_size: c.sample_size ?? 0,
       risk_reward: c.risk_reward, ranking_score: Number(c.score), rank_in_asset: 1, rank_in_cycle: 1,
-      ranking_details: { version: "us-engine-approved-v1", market: "US", currency: "USD", approved_signal_only: true, entry_price_source: "último fechamento 15m recebido (fonte gratuita com atraso); preço indicativo", entry_quote_ts: quote.ts, decision_price: Number(c.price), uses_future_outcomes: false } as Json,
+      ranking_details: { version: "us-engine-approved-full-v2", market: "US", currency: "USD", approved_signal_only: true, cost_rate_round_trip: COST_RATE, entry_price_source: "último fechamento 15m recebido (fonte gratuita com atraso); preço indicativo", entry_quote_ts: quote.ts, decision_price: Number(c.price), uses_future_outcomes: false } as Json,
     });
     if (!insertError) { selected++; occupied.add(c.asset_id); } else if (insertError.code !== "23505") throw new Error(insertError.message);
   }

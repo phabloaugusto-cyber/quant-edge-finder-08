@@ -16,6 +16,10 @@
 - [x] Tela Analytics Audit: candles → indicadores → regime → setup → score → decisão, para inspeção manual.
 
 ## Próximas etapas
+- [ ] Corrigir custos ida e volta B3 0,05% / US 0,01% e recalcular relatórios preservando registros originais.
+- [ ] Restringir novas entradas da carteira C a APROVADO, sem apagar operações com ressalvas já feitas.
+- [ ] Testar saída alternativa em shadow isolado e comparar com day trade original.
+- [ ] Conectar fonte US Alpaca e fonte B3 em tempo real — depende de credenciais e disponibilidade da corretora.
 - [x] Agora US isolado: coleta SPY/QQQ, Engine 1.0 congelado, carteira C em USD, página e testes de capital/horários/aprovação/saída.
 - [ ] Ativar o Agora US agendado no endereço publicado — depende de publicação autorizada pelo usuário.
 - [x] Entradas virtuais B3 passam a usar fechamento recente já recebido, sem reutilizar preço da decisão antiga; uma entrada por ativo/carteira no pregão e transparência sobre atraso do preço.

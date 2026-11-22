@@ -1,6 +1,7 @@
 // Currency/session adaptations of the virtual C portfolio; not Engine rules.
+import { approvedC } from "../simulation-policy";
+export { US_COST_RATE } from "../simulation-policy";
 export const US_CAPITAL = 100;
-export const US_COST_RATE = 0.0026;
 export const US_OPEN_MIN = 570;
 export const US_CLOSE_MIN = 960;
 export function usClock(ms: number) {
@@ -13,7 +14,7 @@ export function isUsEntryTime(ms: number) {
   return p.weekday !== "Sat" && p.weekday !== "Sun" && p.minute >= US_OPEN_MIN && p.minute < US_CLOSE_MIN - 30;
 }
 export function eligibleUsSignal(timeframe: string, verdict: string) {
-  return timeframe === "15m" && (verdict === "APROVADO" || verdict === "APROVADO COM RESSALVAS");
+  return timeframe === "15m" && approvedC(verdict);
 }
 // Never evaluate an intrabar range that began before the virtual registration.
 export function firstUsPostEntryBarEnd(selectedAt: string) {

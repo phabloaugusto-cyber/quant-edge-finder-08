@@ -15,3 +15,5 @@
 - Keep US_ETF_RESEARCH on inactive US assets and market-scoped backtest runs; protect CSV imports with a server-validated CPF/password session while leaving research reads public, because the B3 live cycle and frozen Engine 1.0 decisions must remain untouched.
 - Keep first-run US status and own-ETF comparisons read-only in the historical-test view, with paged outcome/candle reads; this avoids the API's 1,000-row ceiling without changing frozen decisions or historical data.
 - Keep US forward simulation in `us-research/live.server.ts` and `/agora-us`, scoped by its own portfolio key and analysis mode; use US close-timestamp candles and frozen configuration so B3 decisions, collection, outcomes and totals remain unchanged.
+- Centralize execution assumptions in `simulation-policy.ts`; reprice historical UI projections from recorded gross results without overwriting original trades, so cost comparisons remain auditable.
+- Keep alternative exits in read-only `simulation-shadow.ts` research using frozen decision snapshots and separate historical/forward data windows; never feed exploratory results back into the Engine or live exits.

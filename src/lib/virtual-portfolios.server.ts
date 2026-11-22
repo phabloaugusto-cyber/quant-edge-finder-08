@@ -1,9 +1,10 @@
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isB3DayTradeEntryTime } from "@/lib/virtual-daytrade.server";
+import { B3_COST_RATE, approvedC } from "@/lib/simulation-policy";
 
 const CAPITAL = 100;
-const COST_RATE = 0.0003 * 2 + 0.001 + 0.001;
+const COST_RATE = B3_COST_RATE;
 const BAR_MS = 15 * 60_000;
 const MAX_QUOTE_AGE_MS = 30 * 60_000;
 const TIMEFRAME_MS: Record<Candidate["timeframe"], number> = {
@@ -276,10 +277,10 @@ export async function selectVirtualPortfolioTrades(runId: string | null) {
     },
     {
       key: "engine_approved",
-      eligible: (candidate: Candidate) => candidate.sourceType === "signal" && candidate.engineVersion === "1.0",
+      eligible: (candidate: Candidate) => candidate.sourceType === "signal" && candidate.engineVersion === "1.0" && approvedC(candidate.decisionStatus),
       score: (candidate: Candidate) => candidate.opportunityScore ?? 0,
       details: (candidate: Candidate) => ({
-        version: "engine-approved-v1",
+        version: "engine-approved-full-v2",
         engine_version: candidate.engineVersion,
         approved_signal_only: true,
         opportunity_score: candidate.opportunityScore,
@@ -336,6 +337,7 @@ export async function selectVirtualPortfolioTrades(runId: string | null) {
           entry_quote_ingested_at: quote.ingested_at,
           decision_price: candidate.entryPrice,
           entry_policy_version: "2",
+          cost_rate_round_trip: COST_RATE,
         } as Json,
       });
       if (!error) {

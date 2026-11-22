@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getInvestmentSimulation } from "@/lib/investment-simulation.functions";
+import { B3_COST_RATE } from "@/lib/simulation-policy";
 
 export const Route = createFileRoute("/_authenticated/simulacao")({
   head: () => ({
@@ -119,9 +120,9 @@ function InvestmentSimulationPage() {
   const [group, setGroup] = useState<GroupChoice>("approved");
   const [split, setSplit] = useState<SplitChoice>("all");
   const [brokerage, setBrokerage] = useState("0");
-  const [exchangeFee, setExchangeFee] = useState("0,03");
-  const [spread, setSpread] = useState("0,10");
-  const [slippage, setSlippage] = useState("0,10");
+  const [exchangeFee, setExchangeFee] = useState(String(B3_COST_RATE * 100 / 2).replace(".", ","));
+  const [spread, setSpread] = useState("0");
+  const [slippage, setSlippage] = useState("0");
   const [researchOpen, setResearchOpen] = useState(true);
 
   const { data, isPending, error } = useQuery({
@@ -244,7 +245,7 @@ function InvestmentSimulationPage() {
           <CostField id="spread" label="Spread total" value={spread} onChange={setSpread} suffix="%" />
           <CostField id="slippage" label="Diferença de execução" value={slippage} onChange={setSlippage} suffix="%" />
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">Premissa inicial conservadora: corretagem zero, taxas em cada lado e custos estimados de spread e execução na operação completa. Você pode ajustar todos os valores.</p>
+        <p className="mt-3 text-xs text-muted-foreground">Premissa B3: 0,05% total na ida e volta, sem impostos; não é uma taxa de corretora verificada. Spread e diferença de execução adicionais começam em zero e podem ser ajustados.</p>
       </Panel>
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

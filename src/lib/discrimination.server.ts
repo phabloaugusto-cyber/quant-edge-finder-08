@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { B3_COST_RATE } from "@/lib/simulation-policy";
 import type {
   DiagnosticGroup,
   DiagnosticMetrics,
@@ -16,7 +17,7 @@ const RUN_ID = "4623b899-01e0-477e-9d52-f0c0898c19ae";
 const MIN_INTERPRETABLE_N = 30;
 const RESEARCH_LOOKBACK_BARS = 20;
 const RESEARCH_REGISTERED_AT = "2026-09-18T01:31:00.000Z";
-const INTRADAY_COST_PCT = 0.26;
+const INTRADAY_COST_PCT = B3_COST_RATE * 100;
 const CAPITAL_PER_OCCURRENCE = 100;
 
 type JsonObject = Record<string, unknown>;

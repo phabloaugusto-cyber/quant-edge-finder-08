@@ -15,6 +15,7 @@ const NAV = [
   { to: "/backtest", label: "Teste Histórico" },
   { to: "/us-etfs", label: "US ETFs" },
   { to: "/simulacao", label: "Simulação" },
+  { to: "/experimentos", label: "Custos e Shadow" },
   { to: "/discriminacao", label: "Discriminação" },
   { to: "/performance", label: "Performance" },
   { to: "/saude", label: "System Health" },

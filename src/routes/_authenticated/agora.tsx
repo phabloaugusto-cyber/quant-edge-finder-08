@@ -5,6 +5,7 @@ import { CalendarDays, ChevronDown, CircleDollarSign, Clock, Info, TrendingDown,
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { fmtDateTime } from "@/lib/quant";
+import { B3_COST_RATE, repricedTrade } from "@/lib/simulation-policy";
 
 export const Route = createFileRoute("/_authenticated/agora")({
   head: () => ({
@@ -42,6 +43,9 @@ type PortfolioTrade = {
   protection_score: number | null;
   confidence_grade: string | null;
   net_result: number | null;
+  gross_result: number | null;
+  estimated_costs: number | null;
+  decision_status: string;
   final_value: number | null;
   outcome: string | null;
   ranking_details: { daytrade_exit?: string; entry_quote_ts?: string; entry_price_source?: string; cancellation_reason?: string } | null;
@@ -62,13 +66,13 @@ const PORTFOLIOS: { key: PortfolioKey; name: string; explanation: string }[] = [
   {
     key: "engine_approved",
     name: "Carteira C",
-    explanation: "Só investe quando o Engine 1.0 aprova a oportunidade.",
+    explanation: "Novas entradas: somente Aprovado, sem ressalvas. Histórico anterior preservado.",
   },
 ];
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const BAR_MS = 15 * 60_000;
-const ESTIMATED_COST_RATE = 0.0026;
+const ESTIMATED_COST_RATE = B3_COST_RATE;
 type ObservedPrice = { ts: string; close: number; ingested_at: string };
 type PortfolioSnapshot = { trades: PortfolioTrade[]; prices: Record<string, ObservedPrice> };
 const brasiliaDate = new Intl.DateTimeFormat("en-CA", {
@@ -85,14 +89,16 @@ const friendlyDate = new Intl.DateTimeFormat("pt-BR", {
 });
 
 async function loadPortfolios(): Promise<PortfolioSnapshot> {
-  const { data, error } = await supabase
-    .from("virtual_portfolio_trades")
-    .select("*, assets(symbol, name)")
-    .in("portfolio_key", ["opportunity_score", "transparent_ranking", "engine_approved"])
-    .order("selected_at", { ascending: false })
-    .limit(200);
-  if (error) throw error;
-  const trades = (data ?? []) as unknown as PortfolioTrade[];
+  const trades: PortfolioTrade[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase.from("virtual_portfolio_trades")
+      .select("*, assets(symbol, name)")
+      .in("portfolio_key", ["opportunity_score", "transparent_ranking", "engine_approved"])
+      .order("selected_at", { ascending: false }).order("id").range(offset, offset + 499);
+    if (error) throw error;
+    trades.push(...((data ?? []) as unknown as PortfolioTrade[]).map((trade) => repricedTrade(trade, "B3")));
+    if ((data?.length ?? 0) < 500) break;
+  }
   const open = trades.filter((trade) => trade.status === "open");
   if (!open.length) return { trades, prices: {} };
   const now = Date.now();
@@ -196,7 +202,7 @@ function SimpleTradeRow({ trade, price }: { trade: PortfolioTrade; price: Observ
             {trade.status === "open" && price && <Detail label="Último fechamento recebido" value={`${brl.format(price.close)} · ${fmtDateTime(new Date(Date.parse(price.ts) + BAR_MS).toISOString())}`} />}
             {trade.status === "open" && !price && <Detail label="Acompanhamento" value="Aguardando candle posterior à entrada; não há preço atual confirmado." />}
             {trade.status === "open" && price && <Detail label="Situação do preço" value={Date.now() - (Date.parse(price.ts) + BAR_MS) > 30 * 60_000 ? "Atrasado · resultado estimado com último dado disponível" : "Fechamento recente recebido; não é cotação em tempo real"} />}
-            <Detail label="Decisão registrada" value={`${trade.source_type === "signal" ? "Aprovada" : "Não aprovada"} · ${trade.timeframe}`} />
+            <Detail label="Decisão registrada" value={`${trade.decision_status} · ${trade.timeframe}`} />
             {trade.opportunity_score !== null && <Detail label="Nota de oportunidade" value={Number(trade.opportunity_score).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} />}
             {trade.protection_score !== null && <Detail label="Nota de proteção" value={Number(trade.protection_score).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} />}
            {trade.ranking_details?.entry_quote_ts && <Detail label="Preço observado até" value={fmtDateTime(new Date(Date.parse(trade.ranking_details.entry_quote_ts) + 15 * 60_000).toISOString())} />}
@@ -419,7 +425,7 @@ function Agora() {
 
           <aside className="mt-6 flex items-start gap-3 rounded-lg border border-wallet-line bg-wallet-soft p-4 text-sm text-wallet-muted">
             <Info className="mt-0.5 size-5 shrink-0 text-wallet-gain" />
-              <p><strong className="text-wallet-ink">Isto é uma simulação.</strong> Não usa dinheiro real e não é uma recomendação de investimento. Entradas novas usam o último fechamento de 15 minutos recebido, que pode estar atrasado e não é preço de execução garantido. Enquanto aberta, a operação mostra estimativa com o último fechamento posterior à entrada, incluindo 0,26% de custos estimados; não é uma cotação instantânea nem resultado realizado. Saídas são avaliadas com candles fechados.</p>
+              <p><strong className="text-wallet-ink">Isto é uma simulação.</strong> Custos estimados de 0,05% na ida e volta, sem impostos. Resultados antigos exibidos recalculados com essa premissa, sem apagar os registros originais. Entradas e saídas indicativas com candles de 15 minutos recebidos; preços atrasados não comprovam execução. Não é recomendação de investimento.</p>
           </aside>
         </div>
       </div>

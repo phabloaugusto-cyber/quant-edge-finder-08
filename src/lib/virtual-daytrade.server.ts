@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { evaluateDayTradeExit } from "@/lib/virtual-daytrade-exit";
+import { B3_COST_RATE } from "@/lib/simulation-policy";
 
 // A carteira virtual é day trade; o Outcome Engine permanece inalterado.
 // 15m é a menor série intradiária B3 disponível. O último candle regular
@@ -8,7 +9,7 @@ const BRT_MS = 3 * 60 * 60_000;
 const OPEN_MIN = 10 * 60;
 const CLOSE_MIN = 17 * 60;
 const BAR_MS = 15 * 60_000;
-const COST_RATE = 0.0003 * 2 + 0.001 + 0.001;
+const COST_RATE = B3_COST_RATE;
 
 function brtDay(iso: string) {
   return new Date(Date.parse(iso) - BRT_MS).toISOString().slice(0, 10);

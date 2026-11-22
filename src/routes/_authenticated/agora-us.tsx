@@ -6,12 +6,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { US_COST_RATE, repricedTrade } from "@/lib/simulation-policy";
 
 type Trade = {
   id: string; asset_id: string; selected_at: string; generated_at: string; closed_at: string | null;
   status: string; direction: string; timeframe: string; decision_status: string;
   capital: number; quantity: number; entry_price: number; stop_price: number | null; target_price: number | null;
   exit_price: number | null; net_result: number | null; estimated_costs: number | null; result_r: number | null;
+  gross_result: number | null;
   opportunity_score: number | null; protection_score: number | null; signal_id: string | null; analysis_run_id: string | null;
   ranking_details: { exit_reason?: string; entry_quote_ts?: string } | null; assets: { symbol: string } | null;
 };
@@ -26,7 +28,7 @@ const options = queryOptions({
     for (let offset = 0; ; offset += 500) {
       const { data, error } = await supabase.from("virtual_portfolio_trades").select("*, assets(symbol)").eq("portfolio_key", "us_engine_approved").order("selected_at", { ascending: false }).order("id").range(offset, offset + 499);
       if (error) throw error;
-      trades.push(...(data ?? []) as unknown as Trade[]);
+      trades.push(...((data ?? []) as unknown as Trade[]).map((trade) => repricedTrade(trade, "US")));
       if ((data?.length ?? 0) < 500) break;
     }
     const { data: assets, error: ae } = await supabase.from("assets").select("id, symbol").eq("market", "US").in("symbol", ["SPY", "QQQ"]);
@@ -65,7 +67,7 @@ function AgoraUs() {
   function estimate(t: Trade): number | null {
     const q = data.quotes[t.asset_id];
     if (!q || Date.parse(q.ts) <= Date.parse(t.selected_at)) return null;
-    return Number(t.quantity) * (t.direction === "short" ? Number(t.entry_price) - q.close : q.close - Number(t.entry_price)) - Number(t.capital) * 0.0026;
+    return Number(t.quantity) * (t.direction === "short" ? Number(t.entry_price) - q.close : q.close - Number(t.entry_price)) - Number(t.capital) * US_COST_RATE;
   }
   const unrealized = open.reduce((n, t) => n + (estimate(t) ?? 0), 0);
   const pending = open.filter((t) => estimate(t) === null).length;
@@ -80,7 +82,7 @@ function AgoraUs() {
   return <AppShell>
     <PageHeader title="Agora — US ETFs" subtitle="US ETFs — SIMULAÇÃO · Paper Trading / Sem execução real" />
     <div className="mb-6 flex flex-wrap gap-x-6 gap-y-2 border-y border-border py-3 text-sm text-muted-foreground">
-      <span>Carteira C · Engine 1.0</span><span>US$ 100 por operação · 15m</span><span>09:30–16:00 · Nova York</span>
+      <span>Carteira C · somente Aprovado nas novas entradas</span><span>US$ 100 por operação · 15m</span><span>09:30–16:00 · Nova York</span>
       <span className="flex items-center gap-2"><Activity className="size-4" />{data.run ? `Última análise: ${time(data.run.started_at)} · ${data.run.status}` : "Aguardando primeira análise americana"}</span>
     </div>
     <div className="grid grid-cols-2 gap-5 border-b border-border pb-6 lg:grid-cols-4">
@@ -89,9 +91,9 @@ function AgoraUs() {
       <Metric label="Capital aplicado acumulado" value={usd(applied)} note="US$ 100 por operação; não é conta única" />
       <Metric label="Encerradas / anuladas" value={`${closed.length} / ${data.trades.filter((t) => t.status === "cancelled").length}`} note={`${closed.filter((t) => Number(t.net_result) > 0).length} com lucro · ${closed.filter((t) => Number(t.net_result) < 0).length} com prejuízo`} />
     </div>
-    <div className="my-5 flex flex-wrap gap-5 text-sm text-muted-foreground"><span>Retorno sobre aplicações: {applied ? ((realized + unrealized) / applied * 100).toFixed(2) : "0,00"}%</span><span>Maior queda acumulada realizada: {usd(drawdown)}</span><span>Custos estimados: 0,26% por operação</span></div>
+    <div className="my-5 flex flex-wrap gap-5 text-sm text-muted-foreground"><span>Retorno sobre aplicações: {applied ? ((realized + unrealized) / applied * 100).toFixed(2) : "0,00"}%</span><span>Maior queda acumulada realizada: {usd(drawdown)}</span><span>Custos estimados: 0,01% ida e volta, sem impostos</span></div>
     <div className="grid gap-4 border-b border-border pb-5 sm:grid-cols-2">{data.assets.map((a) => { const quote = data.quotes[a.id]; return <div key={a.id} className="flex justify-between gap-3"><strong>{a.symbol}</strong><span className="text-sm text-muted-foreground">{quote ? `${usd(quote.close)} · ${time(quote.ts)} NY` : "Aguardando preços recentes"}</span></div>; })}</div>
-    <p className="my-5 text-sm text-muted-foreground">Preços gratuitos com atraso; entradas e resultados indicativos, sem garantia de execução ou lucro.</p>
+    <p className="my-5 text-sm text-muted-foreground">Histórico recalculado com 0,01%, preservando registros originais e operações antigas com ressalvas. Preços gratuitos com atraso; resultados indicativos, sem garantia de execução ou lucro.</p>
     <h2 className="mb-3 text-lg font-semibold">Resumo por carteira no dia</h2>
     {!days.length && <p className="border-y border-border py-6 text-muted-foreground">Nenhuma operação US registrada. A simulação aguarda uma aprovação elegível do Engine 1.0.</p>}
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{days.map((day) => {

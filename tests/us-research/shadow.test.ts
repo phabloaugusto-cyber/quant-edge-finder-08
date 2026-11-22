@@ -1,0 +1,11 @@
+import { describe, expect, test } from "bun:test";
+import { shadowExit, researchSessionClose, type ShadowInput } from "../../src/lib/simulation-shadow";
+const base: ShadowInput = { bars: [{ ts: "2026-11-06T20:45:00Z", open:100, high:100.4, low:99.9, close:100.2 }, { ts:"2026-11-09T14:30:00Z", open:100.5,high:103.2,low:100.5,close:103 }], direction:"long",entry:100,decisionPrice:100,stop:98.5,target:103,atr:1,closeAt:"2026-11-06T21:00:00.000Z",capital:100,market:"US" };
+describe("isolated shadow exits", () => {
+  test("swing removes forced session close and retains original 3 ATR target", () => { expect(shadowExit(base, "daytrade").exit?.price).toBe(100.2); expect(shadowExit(base, "swing").exit?.price).toBe(103); expect(base.target).toBe(103); });
+  test("2 ATR target remains daytrade and does not change original stop", () => { const input = { ...base, bars:[{ts:"2026-11-06T20:45:00Z",open:100,high:102.2,low:99.9,close:102}] }; expect(shadowExit(input,"target_2atr").exit?.price).toBe(102); expect(input.stop).toBe(98.5); expect(input.target).toBe(103); });
+  test("unknown ATR is not guessed", () => { expect(shadowExit({...base,atr:null},"target_2atr").status).toBe("missing_atr"); });
+  test("unresolved swing remains open, never counted as zero-profit closed trade", () => { expect(shadowExit({...base,bars:base.bars.slice(0,1)},"swing").status).toBe("unresolved"); expect(shadowExit({...base,bars:base.bars.slice(0,1)},"swing").net).toBeNull(); });
+  test("overnight gap stop takes first observable opening price", () => { const input = {...base,bars:[{ts:"2026-11-09T14:30:00Z",open:97,high:98,low:96,close:97}]}; expect(shadowExit(input,"swing").exit?.price).toBe(97); });
+  test("US and B3 closing clocks remain separate", () => { expect(researchSessionClose("2026-11-06","US")).toBe("2026-11-06T21:00:00.000Z"); expect(researchSessionClose("2026-07-06","US")).toBe("2026-07-06T20:00:00.000Z"); expect(researchSessionClose("2026-11-06","B3")).toBe("2026-11-06T20:00:00.000Z"); });
+});
