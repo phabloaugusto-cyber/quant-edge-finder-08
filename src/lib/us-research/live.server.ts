@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { evaluateDayTradeExit } from "@/lib/virtual-daytrade-exit";
 import type { RawCandle } from "@/lib/market-data/types";
 import { US_CAPITAL as CAPITAL, US_COST_RATE as COST_RATE, US_OPEN_MIN as OPEN_MIN, US_CLOSE_MIN as CLOSE_MIN, usClock as ny, isUsEntryTime, eligibleUsSignal, firstUsPostEntryBarEnd } from "./live-policy";
+import { executionEntryPrice, validExecutionQuote } from "./execution-policy";
 
 export const US_PORTFOLIO_KEY = "us_engine_approved";
 const SYMBOLS = ["SPY", "QQQ"] as const;
@@ -130,7 +131,20 @@ export async function selectUsTrades(runId: string | null, now = Date.now()) {
   for (const c of candidates) {
     if (occupied.has(c.asset_id)) continue;
     // Entrada = último fechamento 15m recebido, posterior à decisão (ts = fim da barra).
-    const { data: quote } = await supabaseAdmin.from("candles").select("ts, close, ingested_at").eq("asset_id", c.asset_id).eq("timeframe", "15m").gte("ts", c.generated_at).lte("ts", new Date(now).toISOString()).order("ts", { ascending: false }).limit(1).maybeSingle();
+    const alpacaConfigured=Boolean(process.env['ALPACA_API_KEY_ID']&&process.env['ALPACA_API_SECRET_KEY']);
+    let quote: {ts:string;close:number;ingested_at:string}|null=null;
+    let executionSource="yahoo_finance_us";
+    if(alpacaConfigured){
+      const {data:q,error:qe}=await supabaseAdmin.from("us_execution_quotes").select("bid,ask,quote_at,received_at").eq("asset_id",c.asset_id).gte("quote_at",c.generated_at).order("quote_at",{ascending:false}).limit(1).maybeSingle();
+      if(qe)throw qe;
+      if(q&&validExecutionQuote({bid:Number(q.bid),ask:Number(q.ask),at:q.quote_at,receivedAt:q.received_at},now)){
+        quote={ts:q.quote_at,close:executionEntryPrice({bid:Number(q.bid),ask:Number(q.ask),at:q.quote_at,receivedAt:q.received_at},c.direction),ingested_at:q.received_at}; executionSource="alpaca_iex";
+      }
+      // Never silently create a delayed-price entry if configured real-time quotes fail.
+    }else{
+      const {data:q,error:qe}=await supabaseAdmin.from("candles").select("ts,close,ingested_at").eq("asset_id",c.asset_id).eq("timeframe","15m").gte("ts",c.generated_at).lte("ts",new Date(now).toISOString()).order("ts",{ascending:false}).limit(1).maybeSingle();
+      if(qe)throw qe;if(q)quote={...q,close:Number(q.close)};
+    }
      if (!quote || Date.parse(quote.ingested_at) > now || now - Date.parse(quote.ts) > MAX_QUOTE_AGE_MS) continue;
     const entry = Number(quote.close), stop = Number(c.stop_price), target = Number(c.target_price);
     const valid = c.direction === "long" ? stop < entry && entry < target : target < entry && entry < stop;
@@ -141,7 +155,7 @@ export async function selectUsTrades(runId: string | null, now = Date.now()) {
       generated_at: c.generated_at, entry_price: entry, stop_price: stop, target_price: target, capital: CAPITAL, quantity: CAPITAL / entry,
       opportunity_score: c.score, protection_score: c.protection_score, confidence_grade: c.confidence_grade, sample_size: c.sample_size ?? 0,
       risk_reward: c.risk_reward, ranking_score: Number(c.score), rank_in_asset: 1, rank_in_cycle: 1,
-      ranking_details: { version: "us-engine-approved-full-v2", market: "US", currency: "USD", approved_signal_only: true, cost_rate_round_trip: COST_RATE, entry_price_source: "último fechamento 15m recebido (fonte gratuita com atraso); preço indicativo", entry_quote_ts: quote.ts, decision_price: Number(c.price), uses_future_outcomes: false } as Json,
+      ranking_details: { version: "us-engine-approved-full-v2", market: "US", currency: "USD", approved_signal_only: true, cost_rate_round_trip: COST_RATE, execution_source:executionSource, entry_price_source: executionSource==="alpaca_iex"?"Alpaca IEX · ask/bid recebido · execução simulada indicativa":"último fechamento 15m recebido (fonte gratuita com atraso); preço indicativo", entry_quote_ts: quote.ts, entry_quote_received_at:quote.ingested_at, decision_price: Number(c.price), uses_future_outcomes: false } as Json,
     });
     if (!insertError) { selected++; occupied.add(c.asset_id); } else if (insertError.code !== "23505") throw new Error(insertError.message);
   }
@@ -155,6 +169,7 @@ export async function settleUsTrades(now = Date.now()) {
   let closed = 0;
   for (const t of open ?? []) {
     const details = (t.ranking_details ?? {}) as Record<string, unknown>;
+    if(details["execution_source"]==="alpaca_iex")continue;
     const from = String(details["entry_quote_ts"] ?? t.selected_at);
     const day = ny(Date.parse(from)).day;
     const closeAt = nyInstant(day, CLOSE_MIN);
@@ -186,10 +201,13 @@ export async function settleUsTrades(now = Date.now()) {
 
 export async function runUsCycle(trigger = "us_cron") {
   const ingestion = await ingestUsLive();
+  const {receiveAlpacaQuotes,settleAlpacaPositions}=await import("./alpaca.server");
+  const executionQuotes=await receiveAlpacaQuotes();
+  const executionSettled=await settleAlpacaPositions();
   const settledBefore = await settleUsTrades();
   const { runAnalysis } = await import("@/lib/analysis/engine.server");
   const analysis = await runAnalysis({ trigger, market: "US", timeframes: ["15m", "1h", "1d"] });
   const selection = await selectUsTrades(analysis.runId);
   const settled = await settleUsTrades();
-  return { ingestion, settledBefore, runId: analysis.runId, funnel: analysis.funnel, selection, settled };
+  return { ingestion, executionQuotes,executionSettled,settledBefore, runId: analysis.runId, funnel: analysis.funnel, selection, settled };
 }

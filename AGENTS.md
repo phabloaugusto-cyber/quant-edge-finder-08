@@ -17,3 +17,4 @@
 - Keep US forward simulation in `us-research/live.server.ts` and `/agora-us`, scoped by its own portfolio key and analysis mode; use US close-timestamp candles and frozen configuration so B3 decisions, collection, outcomes and totals remain unchanged.
 - Centralize execution assumptions in `simulation-policy.ts`; reprice historical UI projections from recorded gross results without overwriting original trades, so cost comparisons remain auditable.
 - Keep alternative exits in read-only `simulation-shadow.ts` research using frozen decision snapshots and separate historical/forward data windows; never feed exploratory results back into the Engine or live exits.
+- Store sampled Alpaca IEX bid/ask quotes in `us_execution_quotes`, separate from Engine candles; only new quote-backed US trades use sampled execution exits, and never submit broker orders. This preserves historical data while making provider coverage and remaining signal latency auditable.

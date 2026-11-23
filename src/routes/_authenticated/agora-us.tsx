@@ -15,7 +15,7 @@ type Trade = {
   exit_price: number | null; net_result: number | null; estimated_costs: number | null; result_r: number | null;
   gross_result: number | null;
   opportunity_score: number | null; protection_score: number | null; signal_id: string | null; analysis_run_id: string | null;
-  ranking_details: { exit_reason?: string; entry_quote_ts?: string } | null; assets: { symbol: string } | null;
+  ranking_details: { exit_reason?: string; entry_quote_ts?: string; execution_source?:string; entry_price_source?:string } | null; assets: { symbol: string } | null;
 };
 const usd = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" }).format(n);
 const nyDay = (s: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(s));
@@ -33,11 +33,14 @@ const options = queryOptions({
     }
     const { data: assets, error: ae } = await supabase.from("assets").select("id, symbol").eq("market", "US").in("symbol", ["SPY", "QQQ"]);
     if (ae) throw ae;
-    const quotes: Record<string, { close: number; ts: string }> = {};
+    const quotes: Record<string, { close: number; ts: string; bid?:number;ask?:number }> = {};
     for (const asset of assets ?? []) {
       const { data, error } = await supabase.from("candles").select("close, ts").eq("asset_id", asset.id).eq("timeframe", "15m").eq("provider", "yahoo_finance_us").lte("ts", new Date().toISOString()).order("ts", { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
       if (data) quotes[asset.id] = { close: Number(data.close), ts: data.ts };
+      const {data:q,error:qe}=await supabase.from("us_execution_quotes").select("bid,ask,quote_at").eq("asset_id",asset.id).order("quote_at",{ascending:false}).limit(1).maybeSingle();
+      if(qe)throw qe;
+      if(q&&Date.parse(q.quote_at)>=Date.parse(data?.ts??"1970-01-01"))quotes[asset.id]={close:(Number(q.bid)+Number(q.ask))/2,ts:q.quote_at,bid:Number(q.bid),ask:Number(q.ask)};
     }
     const { data: run, error: re } = await supabase.from("analysis_runs").select("id, started_at, status, details").like("trigger", "us_%").order("started_at", { ascending: false }).limit(1).maybeSingle();
     if (re) throw re;
@@ -67,7 +70,8 @@ function AgoraUs() {
   function estimate(t: Trade): number | null {
     const q = data.quotes[t.asset_id];
     if (!q || Date.parse(q.ts) <= Date.parse(t.selected_at)) return null;
-    return Number(t.quantity) * (t.direction === "short" ? Number(t.entry_price) - q.close : q.close - Number(t.entry_price)) - Number(t.capital) * US_COST_RATE;
+    const price=t.direction==="short"?(q.ask??q.close):(q.bid??q.close);
+    return Number(t.quantity) * (t.direction === "short" ? Number(t.entry_price) - price : price - Number(t.entry_price)) - Number(t.capital) * US_COST_RATE;
   }
   const unrealized = open.reduce((n, t) => n + (estimate(t) ?? 0), 0);
   const pending = open.filter((t) => estimate(t) === null).length;
@@ -93,7 +97,7 @@ function AgoraUs() {
     </div>
     <div className="my-5 flex flex-wrap gap-5 text-sm text-muted-foreground"><span>Retorno sobre aplicações: {applied ? ((realized + unrealized) / applied * 100).toFixed(2) : "0,00"}%</span><span>Maior queda acumulada realizada: {usd(drawdown)}</span><span>Custos estimados: 0,01% ida e volta, sem impostos</span></div>
     <div className="grid gap-4 border-b border-border pb-5 sm:grid-cols-2">{data.assets.map((a) => { const quote = data.quotes[a.id]; return <div key={a.id} className="flex justify-between gap-3"><strong>{a.symbol}</strong><span className="text-sm text-muted-foreground">{quote ? `${usd(quote.close)} · ${time(quote.ts)} NY` : "Aguardando preços recentes"}</span></div>; })}</div>
-    <p className="my-5 text-sm text-muted-foreground">Histórico recalculado com 0,01%, preservando registros originais e operações antigas com ressalvas. Preços gratuitos com atraso; resultados indicativos, sem garantia de execução ou lucro.</p>
+    <p className="my-5 text-sm text-muted-foreground">Histórico recalculado com 0,01%, preservando registros originais e operações antigas com ressalvas. Novas entradas: bid/ask Alpaca IEX, acompanhamento a cada minuto. IEX cobre parte do mercado; sinais do Engine continuam usando candles 15m da fonte anterior, que pode chegar atrasada. Resultados indicativos, sem ordens reais.</p>
     <h2 className="mb-3 text-lg font-semibold">Resumo por carteira no dia</h2>
     {!days.length && <p className="border-y border-border py-6 text-muted-foreground">Nenhuma operação US registrada. A simulação aguarda uma aprovação elegível do Engine 1.0.</p>}
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{days.map((day) => {
@@ -115,6 +119,7 @@ function AgoraUs() {
         <div className="flex items-center justify-between gap-4"><div><h3 className="font-semibold">{t.assets?.symbol} · {t.direction === "short" ? "Venda" : "Compra"}</h3><p className="text-sm text-muted-foreground">{time(t.selected_at)} NY · {t.timeframe} · {usd(Number(t.capital))}</p></div><div className="text-right"><p className={`font-semibold ${pl === null ? "text-muted-foreground" : tone(pl)}`}>{pl === null ? "Sem resultado confirmado" : usd(pl)}</p><p className="text-xs text-muted-foreground">{t.status === "open" ? "Em andamento · estimado" : t.status === "closed" ? "Encerrada" : "Anulada"}</p></div></div>
         <details className="mt-3"><summary className="flex cursor-pointer items-center gap-1 text-xs text-muted-foreground">Detalhes <ChevronDown className="size-3" /></summary><dl className="mt-3 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
           <Detail label="Decisão" value={`${t.decision_status} · ${time(t.generated_at)} NY`} /><Detail label="Entrada indicativa" value={usd(Number(t.entry_price))} /><Detail label="Quantidade fracionária" value={Number(t.quantity).toFixed(6)} /><Detail label="Stop / alvo congelados" value={`${usd(Number(t.stop_price))} / ${usd(Number(t.target_price))}`} />
+          <Detail label="Fonte da entrada" value={t.ranking_details?.entry_price_source??"Fechamento 15m atrasado · histórico"}/>
           <Detail label="Oportunidade / proteção" value={`${t.opportunity_score ?? "—"} / ${t.protection_score ?? "—"}`} /><Detail label="R atual / final" value={t.status === "closed" ? String(t.result_r ?? "—") : pl !== null && q && risk ? ((t.direction === "short" ? Number(t.entry_price) - q.close : q.close - Number(t.entry_price)) / risk).toFixed(2) : "—"} />
           {t.status === "closed" && <><Detail label="Saída" value={`${usd(Number(t.exit_price))} · ${t.ranking_details?.exit_reason ?? "—"}`} /><Detail label="Encerramento NY" value={t.closed_at ? time(t.closed_at) : "—"} /></>}
           <Detail label="Decisão / execução da análise" value={`${t.signal_id ?? "—"} / ${t.analysis_run_id ?? "—"}`} /><Detail label="Registro virtual" value={t.id} />

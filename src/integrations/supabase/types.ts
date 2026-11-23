@@ -2176,6 +2176,44 @@ export type Database = {
           },
         ]
       }
+      us_execution_quotes: {
+        Row: {
+          ask: number
+          asset_id: string
+          bid: number
+          id: number
+          quote_at: string
+          received_at: string
+          source: string
+        }
+        Insert: {
+          ask: number
+          asset_id: string
+          bid: number
+          id?: never
+          quote_at: string
+          received_at?: string
+          source?: string
+        }
+        Update: {
+          ask?: number
+          asset_id?: string
+          bid?: number
+          id?: never
+          quote_at?: string
+          received_at?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "us_execution_quotes_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
