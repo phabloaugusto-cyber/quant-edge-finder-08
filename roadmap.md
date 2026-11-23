@@ -16,10 +16,12 @@
 - [x] Tela Analytics Audit: candles → indicadores → regime → setup → score → decisão, para inspeção manual.
 
 ## Próximas etapas
-- [ ] Corrigir custos ida e volta B3 0,05% / US 0,01% e recalcular relatórios preservando registros originais.
-- [ ] Restringir novas entradas da carteira C a APROVADO, sem apagar operações com ressalvas já feitas.
-- [ ] Testar saída alternativa em shadow isolado e comparar com day trade original.
-- [ ] Conectar Alpaca Paper para preços US; chaves verificadas. B3 bloqueada: Alpaca escolhida pelo usuário não cobre ações brasileiras.
+- [x] Corrigir custos ida e volta B3 0,05% / US 0,01% e recalcular relatórios preservando registros originais.
+- [x] Restringir novas entradas da carteira C a APROVADO, sem apagar operações com ressalvas já feitas.
+- [x] Testar saída alternativa em shadow isolado e comparar com day trade original.
+- [x] Integrar Alpaca IEX para preços US; acesso validado, sem ordens reais. Candles do Engine permanecem na fonte anterior.
+- [ ] Ativar acompanhamento Alpaca por minuto no publicado — depende da publicação desta versão; verificar primeira entrada no próximo pregão.
+- [ ] Conectar dados B3 em tempo real — Alpaca escolhida não cobre ações brasileiras; depende de outro provedor.
 - [x] Agora US isolado: coleta SPY/QQQ, Engine 1.0 congelado, carteira C em USD, página e testes de capital/horários/aprovação/saída.
 - [ ] Ativar o Agora US agendado no endereço publicado — depende de publicação autorizada pelo usuário.
 - [x] Entradas virtuais B3 passam a usar fechamento recente já recebido, sem reutilizar preço da decisão antiga; uma entrada por ativo/carteira no pregão e transparência sobre atraso do preço.
