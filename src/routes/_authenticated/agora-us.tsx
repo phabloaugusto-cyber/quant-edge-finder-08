@@ -21,6 +21,14 @@ const usd = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", c
 const nyDay = (s: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(s));
 const time = (s: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/New_York", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(s));
 const tone = (n: number) => n > 0 ? "text-wallet-gain" : n < 0 ? "text-wallet-loss" : "text-foreground";
+// Instant of a New York calendar day's 00:00, resolved in UTC across DST offsets.
+function nyMidnightUtc(day: string) {
+  for (const offset of [3, 4, 5]) {
+    const ms = Date.parse(`${day}T00:00:00Z`) + offset * 3600_000;
+    if (nyDay(new Date(ms).toISOString()) === day) return ms;
+  }
+  return Date.parse(`${day}T00:00:00Z`);
+}
 const options = queryOptions({
   queryKey: ["agora-us"], staleTime: 20_000, refetchInterval: 60_000,
   queryFn: async () => {
@@ -34,17 +42,24 @@ const options = queryOptions({
     const { data: assets, error: ae } = await supabase.from("assets").select("id, symbol").eq("market", "US").in("symbol", ["SPY", "QQQ"]);
     if (ae) throw ae;
     const quotes: Record<string, { close: number; ts: string; bid?:number;ask?:number }> = {};
+    const alpaca: Record<string, { bid: number; ask: number; ts: string }> = {};
     for (const asset of assets ?? []) {
       const { data, error } = await supabase.from("candles").select("close, ts").eq("asset_id", asset.id).eq("timeframe", "15m").eq("provider", "yahoo_finance_us").lte("ts", new Date().toISOString()).order("ts", { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
       if (data) quotes[asset.id] = { close: Number(data.close), ts: data.ts };
       const {data:q,error:qe}=await supabase.from("us_execution_quotes").select("bid,ask,quote_at").eq("asset_id",asset.id).order("quote_at",{ascending:false}).limit(1).maybeSingle();
       if(qe)throw qe;
+      if(q)alpaca[asset.id]={bid:Number(q.bid),ask:Number(q.ask),ts:q.quote_at};
       if(q&&Date.parse(q.quote_at)>=Date.parse(data?.ts??"1970-01-01"))quotes[asset.id]={close:(Number(q.bid)+Number(q.ask))/2,ts:q.quote_at,bid:Number(q.bid),ask:Number(q.ask)};
     }
+    const todayNy = nyDay(new Date().toISOString());
+    const { data: todays, error: te } = await supabase.from("us_execution_quotes").select("asset_id, quote_at").gte("quote_at", new Date(nyMidnightUtc(todayNy)).toISOString());
+    if (te) throw te;
+    const alpacaToday: Record<string, number> = {};
+    for (const r of todays ?? []) alpacaToday[r.asset_id] = (alpacaToday[r.asset_id] ?? 0) + 1;
     const { data: run, error: re } = await supabase.from("analysis_runs").select("id, started_at, status, details").like("trigger", "us_%").order("started_at", { ascending: false }).limit(1).maybeSingle();
     if (re) throw re;
-    return { trades, quotes, assets: assets ?? [], run };
+    return { trades, quotes, alpaca, alpacaToday, assets: assets ?? [], run };
   },
 });
 export const Route = createFileRoute("/_authenticated/agora-us")({
@@ -83,7 +98,8 @@ function AgoraUs() {
   }
   const filtered = data.trades.filter((t) => (filter === "all" || t.status === filter) && (assetFilter === "all" || t.assets?.symbol === assetFilter));
   const days = [...new Set(data.trades.map((t) => nyDay(t.selected_at)))];
-  return <AppShell>
+    const totalQuotes = Object.values(data.alpacaToday).reduce((n, v) => n + v, 0);
+    return <AppShell>
     <PageHeader title="Agora — US ETFs" subtitle="US ETFs — SIMULAÇÃO · Paper Trading / Sem execução real" />
     <div className="mb-6 flex flex-wrap gap-x-6 gap-y-2 border-y border-border py-3 text-sm text-muted-foreground">
       <span>Carteira C · somente Aprovado nas novas entradas</span><span>US$ 100 por operação · 15m</span><span>09:30–16:00 · Nova York</span>
@@ -96,7 +112,22 @@ function AgoraUs() {
       <Metric label="Encerradas / anuladas" value={`${closed.length} / ${data.trades.filter((t) => t.status === "cancelled").length}`} note={`${closed.filter((t) => Number(t.net_result) > 0).length} com lucro · ${closed.filter((t) => Number(t.net_result) < 0).length} com prejuízo`} />
     </div>
     <div className="my-5 flex flex-wrap gap-5 text-sm text-muted-foreground"><span>Retorno sobre aplicações: {applied ? ((realized + unrealized) / applied * 100).toFixed(2) : "0,00"}%</span><span>Maior queda acumulada realizada: {usd(drawdown)}</span><span>Custos estimados: 0,01% ida e volta, sem impostos</span></div>
-    <div className="grid gap-4 border-b border-border pb-5 sm:grid-cols-2">{data.assets.map((a) => { const quote = data.quotes[a.id]; return <div key={a.id} className="flex justify-between gap-3"><strong>{a.symbol}</strong><span className="text-sm text-muted-foreground">{quote ? `${usd(quote.close)} · ${time(quote.ts)} NY` : "Aguardando preços recentes"}</span></div>; })}</div>
+    <section className="mb-5 rounded-lg border border-border bg-card p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">Fonte de execução · Alpaca IEX</h2>
+        <span className="text-xs text-muted-foreground">{totalQuotes ? `${totalQuotes} cotações recebidas hoje · acompanhamento a cada minuto` : "Nenhuma cotação recebida hoje · aguardando o pregão de Nova York"}</span>
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">{data.assets.map((a) => {
+        const q = data.alpaca[a.id];
+        const n = data.alpacaToday[a.id] ?? 0;
+        return <div key={a.id} className="rounded-md border border-border px-3 py-2">
+          <div className="flex items-center justify-between gap-3"><strong>{a.symbol}</strong><span className={`text-xs ${q ? "text-wallet-gain" : "text-muted-foreground"}`}>{q ? "Cotação recebida" : "Sem cotação ainda"}</span></div>
+          <p className="mt-1 text-sm text-muted-foreground">{q ? `bid ${usd(q.bid)} · ask ${usd(q.ask)} · ${time(q.ts)} NY` : "Aguardando o próximo pregão"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{n} cotações hoje · spread {q ? `${((q.ask - q.bid) / q.bid * 100).toFixed(3)}%` : "—"}</p>
+        </div>;
+      })}</div>
+      <p className="mt-3 text-xs text-muted-foreground">Os preços de execução vêm da Alpaca (IEX, que cobre parte do mercado) e servem apenas para simular entrada e saída. O Engine continua decidindo com candles de 15m da fonte anterior, que pode chegar atrasada. Nenhuma ordem real é enviada.</p>
+    </section>
     <p className="my-5 text-sm text-muted-foreground">Histórico recalculado com 0,01%, preservando registros originais e operações antigas com ressalvas. Novas entradas: bid/ask Alpaca IEX, acompanhamento a cada minuto. IEX cobre parte do mercado; sinais do Engine continuam usando candles 15m da fonte anterior, que pode chegar atrasada. Resultados indicativos, sem ordens reais.</p>
     <h2 className="mb-3 text-lg font-semibold">Resumo por carteira no dia</h2>
     {!days.length && <p className="border-y border-border py-6 text-muted-foreground">Nenhuma operação US registrada. A simulação aguarda uma aprovação elegível do Engine 1.0.</p>}
