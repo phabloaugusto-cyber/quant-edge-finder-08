@@ -20,7 +20,8 @@
 - [x] Restringir novas entradas da carteira C a APROVADO, sem apagar operações com ressalvas já feitas.
 - [x] Testar saída alternativa em shadow isolado e comparar com day trade original.
 - [x] Integrar Alpaca IEX para preços US; acesso validado, sem ordens reais. Candles do Engine permanecem na fonte anterior.
-- [ ] Verificar o acompanhamento Alpaca por minuto no próximo pregão — agendamento `us-alpaca-execution` ativo; depende da publicação desta versão.
+- [x] Auditar e corrigir o acompanhamento Alpaca de 23/11: disparo a cada minuto durante todo o pregão, consulta conjunta de SPY/QQQ, tolerância de 5 s para relógio da fonte e registro persistente de falhas, retornos vazios e cotações descartadas.
+- [ ] Validar gravações reais e os novos logs durante o próximo pregão — depende da publicação desta versão e da abertura de Nova York.
 - [ ] Conectar dados B3 em tempo real — Alpaca escolhida não cobre ações brasileiras; depende de outro provedor.
 - [x] Agora US isolado: coleta SPY/QQQ, Engine 1.0 congelado, carteira C em USD, página e testes de capital/horários/aprovação/saída.
 - [ ] Ativar o Agora US agendado no endereço publicado — depende de publicação autorizada pelo usuário.
