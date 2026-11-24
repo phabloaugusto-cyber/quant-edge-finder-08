@@ -4,7 +4,6 @@ import { usClock } from "./live-policy";
 import {
   executionQuoteRejections,
   executionExitPrice,
-  validExecutionQuote,
 } from "./execution-policy";
 import { simulationCosts } from "../simulation-policy";
 import { researchSessionClose } from "../simulation-shadow";

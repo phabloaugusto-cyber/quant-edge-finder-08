@@ -201,9 +201,15 @@ export async function settleUsTrades(now = Date.now()) {
 
 export async function runUsCycle(trigger = "us_cron") {
   const ingestion = await ingestUsLive();
-  const {receiveAlpacaQuotes,settleAlpacaPositions}=await import("./alpaca.server");
+  const {receiveAlpacaQuotes,settleAlpacaPositions,recordAlpacaExecutionError}=await import("./alpaca.server");
   const executionQuotes=await receiveAlpacaQuotes();
-  const executionSettled=await settleAlpacaPositions();
+  let executionSettled: { closed: number };
+  try {
+    executionSettled = await settleAlpacaPositions();
+  } catch (error) {
+    await recordAlpacaExecutionError(error);
+    throw error;
+  }
   const settledBefore = await settleUsTrades();
   const { runAnalysis } = await import("@/lib/analysis/engine.server");
   const analysis = await runAnalysis({ trigger, market: "US", timeframes: ["15m", "1h", "1d"] });
