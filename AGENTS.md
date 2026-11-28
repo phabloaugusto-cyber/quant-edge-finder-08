@@ -18,3 +18,5 @@
 - Centralize execution assumptions in `simulation-policy.ts`; reprice historical UI projections from recorded gross results without overwriting original trades, so cost comparisons remain auditable.
 - Keep alternative exits in read-only `simulation-shadow.ts` research using frozen decision snapshots and separate historical/forward data windows; never feed exploratory results back into the Engine or live exits.
 - Store sampled Alpaca IEX bid/ask quotes in `us_execution_quotes`, separate from Engine candles; only new quote-backed US trades use sampled execution exits, and never submit broker orders. This preserves historical data while making provider coverage and remaining signal latency auditable.
+- Gate US Alpaca collection with Alpaca's official `/v2/calendar` (`market-calendar.ts`), falling back to 09:30–16:00 with a warning if unavailable; holidays and early closes must not create false System Health errors.
+- Keep time-of-day shadow scenarios in read-only `us-research/hour-shadow.ts` over recorded trades; official entries stay unchanged.

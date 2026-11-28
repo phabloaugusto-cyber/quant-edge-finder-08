@@ -7,6 +7,7 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { US_COST_RATE, repricedTrade } from "@/lib/simulation-policy";
+import { hourShadowSummary } from "@/lib/us-research/hour-shadow";
 
 type Trade = {
   id: string; asset_id: string; selected_at: string; generated_at: string; closed_at: string | null;
@@ -112,6 +113,15 @@ function AgoraUs() {
       <Metric label="Encerradas / anuladas" value={`${closed.length} / ${data.trades.filter((t) => t.status === "cancelled").length}`} note={`${closed.filter((t) => Number(t.net_result) > 0).length} com lucro · ${closed.filter((t) => Number(t.net_result) < 0).length} com prejuízo`} />
     </div>
     <div className="my-5 flex flex-wrap gap-5 text-sm text-muted-foreground"><span>Retorno sobre aplicações: {applied ? ((realized + unrealized) / applied * 100).toFixed(2) : "0,00"}%</span><span>Maior queda acumulada realizada: {usd(drawdown)}</span><span>Custos estimados: 0,01% ida e volta, sem impostos</span></div>
+    <section className="mb-5 rounded-lg border border-border bg-card p-4">
+      <h2 className="text-lg font-semibold">Shadow de horários · comparativo</h2>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">{hourShadowSummary(data.trades).map((s) => <div key={s.key} className="rounded-md border border-border px-3 py-2">
+        <p className="text-sm text-muted-foreground">{s.label}</p>
+        <p className={`mt-1 text-xl font-semibold ${tone(s.net)}`}>{usd(s.net)}</p>
+        <p className="text-xs text-muted-foreground">{s.trades} encerradas · {s.wins} lucros · {s.losses} prejuízos</p>
+      </div>)}</div>
+      <p className="mt-3 text-xs text-muted-foreground">Só leitura: filtra as operações oficiais já encerradas pelo horário de entrada em Nova York. A carteira oficial continua operando a partir das 09:45; os cenários shadow não abrem nem fecham operações.</p>
+    </section>
     <section className="mb-5 rounded-lg border border-border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">Fonte de execução · Alpaca IEX</h2>

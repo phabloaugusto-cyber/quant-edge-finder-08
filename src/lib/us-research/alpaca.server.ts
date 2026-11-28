@@ -5,6 +5,7 @@ import {
   executionQuoteRejections,
   executionExitPrice,
 } from "./execution-policy";
+import { calendarSession, type AlpacaCalendarDay } from "./market-calendar";
 import { simulationCosts } from "../simulation-policy";
 import { researchSessionClose } from "../simulation-shadow";
 
@@ -69,6 +70,35 @@ export async function recordAlpacaExecutionError(error: unknown) {
   });
 }
 
+const ALPACA_CALENDAR_ENDPOINT = "https://paper-api.alpaca.markets/v2/calendar";
+// Per-isolate cache of the official calendar day; refreshed when the NY date changes.
+const calendarCache = new Map<string, AlpacaCalendarDay[]>();
+
+// Returns null when the calendar is unavailable so collection keeps the default 09:30–16:00 window.
+async function alpacaCalendarSession(day: string, minute: number, key: string, secret: string) {
+  let days = calendarCache.get(day);
+  if (!days) {
+    try {
+      const res = await fetch(`${ALPACA_CALENDAR_ENDPOINT}?start=${day}&end=${day}`, {
+        headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret },
+        signal: AbortSignal.timeout(10_000),
+        redirect: "manual",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      days = (await res.json()) as AlpacaCalendarDay[];
+      calendarCache.clear();
+      calendarCache.set(day, days);
+    } catch (error) {
+      await writeAlpacaLog("warn", "Calendário oficial da Alpaca indisponível; usando horário padrão 09:30–16:00", {
+        stage: "calendar",
+        error: errorMessage(error),
+      });
+      return null;
+    }
+  }
+  return calendarSession(day, minute, days);
+}
+
 export async function receiveAlpacaQuotes(now = Date.now()) {
   const startedAt = Date.now();
   const clock = usClock(now);
@@ -82,6 +112,11 @@ export async function receiveAlpacaQuotes(now = Date.now()) {
   if (!key || !secret) {
     await writeAlpacaLog("error", "Credenciais da Alpaca não configuradas", { stage: "configuration" });
     return { configured: false, received: 0 };
+  }
+
+  const calendar = await alpacaCalendarSession(clock.day, clock.minute, key, secret);
+  if (calendar && !calendar.open) {
+    return { configured, received: 0, outsideSession: true as const, calendar: calendar.reason };
   }
 
   let response: Response;
