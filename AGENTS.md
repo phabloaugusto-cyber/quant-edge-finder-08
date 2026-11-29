@@ -20,3 +20,4 @@
 - Store sampled Alpaca IEX bid/ask quotes in `us_execution_quotes`, separate from Engine candles; only new quote-backed US trades use sampled execution exits, and never submit broker orders. This preserves historical data while making provider coverage and remaining signal latency auditable.
 - Gate US Alpaca collection with Alpaca's official `/v2/calendar` (`market-calendar.ts`), falling back to 09:30–16:00 with a warning if unavailable; holidays and early closes must not create false System Health errors.
 - Keep time-of-day shadow scenarios in read-only `us-research/hour-shadow.ts` over recorded trades; official entries stay unchanged.
+- Keep the B3 swing test (`b3-swing.ts`, `/swing-b3`) as a read-only replay of recorded 1h APROVADO decisions with its own 0.06% cost; it never writes trades or changes the Agora/Engine.

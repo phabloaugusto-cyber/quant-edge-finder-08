@@ -27,6 +27,7 @@ import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenti
 import { Route as AuthenticatedProntidaoRouteImport } from './routes/_authenticated/prontidao'
 import { Route as AuthenticatedSaudeRouteImport } from './routes/_authenticated/saude'
 import { Route as AuthenticatedSimulacaoRouteImport } from './routes/_authenticated/simulacao'
+import { Route as AuthenticatedSwingB3RouteImport } from './routes/_authenticated/swing-b3'
 import { Route as AuthenticatedUsEtfsRouteImport } from './routes/_authenticated/us-etfs'
 import { Route as AuthenticatedValidacaoRouteImport } from './routes/_authenticated/validacao'
 import { Route as AuthenticatedAtivosSymbolRouteImport } from './routes/_authenticated/ativos_.$symbol'
@@ -130,6 +131,11 @@ const AuthenticatedSimulacaoRoute = AuthenticatedSimulacaoRouteImport.update({
   path: '/simulacao',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSwingB3Route = AuthenticatedSwingB3RouteImport.update({
+  id: '/swing-b3',
+  path: '/swing-b3',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUsEtfsRoute = AuthenticatedUsEtfsRouteImport.update({
   id: '/us-etfs',
   path: '/us-etfs',
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/prontidao': typeof AuthenticatedProntidaoRoute
   '/saude': typeof AuthenticatedSaudeRoute
   '/simulacao': typeof AuthenticatedSimulacaoRoute
+  '/swing-b3': typeof AuthenticatedSwingB3Route
   '/us-etfs': typeof AuthenticatedUsEtfsRoute
   '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/prontidao': typeof AuthenticatedProntidaoRoute
   '/saude': typeof AuthenticatedSaudeRoute
   '/simulacao': typeof AuthenticatedSimulacaoRoute
+  '/swing-b3': typeof AuthenticatedSwingB3Route
   '/us-etfs': typeof AuthenticatedUsEtfsRoute
   '/validacao': typeof AuthenticatedValidacaoRoute
   '/ativos/$symbol': typeof AuthenticatedAtivosSymbolRoute
@@ -265,6 +273,7 @@ export interface FileRoutesById {
   '/_authenticated/prontidao': typeof AuthenticatedProntidaoRoute
   '/_authenticated/saude': typeof AuthenticatedSaudeRoute
   '/_authenticated/simulacao': typeof AuthenticatedSimulacaoRoute
+  '/_authenticated/swing-b3': typeof AuthenticatedSwingB3Route
   '/_authenticated/us-etfs': typeof AuthenticatedUsEtfsRoute
   '/_authenticated/validacao': typeof AuthenticatedValidacaoRoute
   '/_authenticated/ativos_/$symbol': typeof AuthenticatedAtivosSymbolRoute
@@ -296,6 +305,7 @@ export interface FileRouteTypes {
     | '/prontidao'
     | '/saude'
     | '/simulacao'
+    | '/swing-b3'
     | '/us-etfs'
     | '/validacao'
     | '/ativos/$symbol'
@@ -325,6 +335,7 @@ export interface FileRouteTypes {
     | '/prontidao'
     | '/saude'
     | '/simulacao'
+    | '/swing-b3'
     | '/us-etfs'
     | '/validacao'
     | '/ativos/$symbol'
@@ -355,6 +366,7 @@ export interface FileRouteTypes {
     | '/_authenticated/prontidao'
     | '/_authenticated/saude'
     | '/_authenticated/simulacao'
+    | '/_authenticated/swing-b3'
     | '/_authenticated/us-etfs'
     | '/_authenticated/validacao'
     | '/_authenticated/ativos_/$symbol'
@@ -508,6 +520,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSimulacaoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/swing-b3': {
+      id: '/_authenticated/swing-b3'
+      path: '/swing-b3'
+      fullPath: '/swing-b3'
+      preLoaderRoute: typeof AuthenticatedSwingB3RouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/us-etfs': {
       id: '/_authenticated/us-etfs'
       path: '/us-etfs'
@@ -597,6 +616,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProntidaoRoute: typeof AuthenticatedProntidaoRoute
   AuthenticatedSaudeRoute: typeof AuthenticatedSaudeRoute
   AuthenticatedSimulacaoRoute: typeof AuthenticatedSimulacaoRoute
+  AuthenticatedSwingB3Route: typeof AuthenticatedSwingB3Route
   AuthenticatedUsEtfsRoute: typeof AuthenticatedUsEtfsRoute
   AuthenticatedValidacaoRoute: typeof AuthenticatedValidacaoRoute
   AuthenticatedAtivosSymbolRoute: typeof AuthenticatedAtivosSymbolRoute
@@ -618,6 +638,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProntidaoRoute: AuthenticatedProntidaoRoute,
   AuthenticatedSaudeRoute: AuthenticatedSaudeRoute,
   AuthenticatedSimulacaoRoute: AuthenticatedSimulacaoRoute,
+  AuthenticatedSwingB3Route: AuthenticatedSwingB3Route,
   AuthenticatedUsEtfsRoute: AuthenticatedUsEtfsRoute,
   AuthenticatedValidacaoRoute: AuthenticatedValidacaoRoute,
   AuthenticatedAtivosSymbolRoute: AuthenticatedAtivosSymbolRoute,
