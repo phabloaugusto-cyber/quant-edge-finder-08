@@ -6,7 +6,7 @@ import { US_CAPITAL, US_CLOSE_MIN, usClock } from "./live-policy";
 
 export type E2Signal = { id: string; assetId: string; createdAt: string; direction: "long" | "short"; stop: number; target: number; setup: string | null };
 export type E2Quote = { quoteAt: string; bid: number; ask: number };
-export type E2Trade = { signalId: string; assetId: string; direction: "long" | "short"; setup: string | null; entryAt: string; entry: number; exitAt: string | null; exit: number | null; reason: string | null; net: number | null };
+export type E2Trade = { signalId: string; stop: number; assetId: string; direction: "long" | "short"; setup: string | null; entryAt: string; entry: number; exitAt: string | null; exit: number | null; reason: string | null; net: number | null };
 const FRESH_MS = 60 * 60_000;
 
 /** One trade per ETF per NY day; long buys at ask and exits at bid, short the reverse. */
@@ -31,7 +31,7 @@ export function simulateEngine2Us(signals: E2Signal[], quotesByAsset: Map<string
     const last = path[path.length - 1];
     if (!exit && sessionOver && last) exit = { price: last.close, at: last.ts, reason: "fim do pregão regular" };
     const gross = exit ? US_CAPITAL / entry * (long ? exit.price - entry : entry - exit.price) : null;
-    trades.push({ signalId: s.id, assetId: s.assetId, direction: s.direction, setup: s.setup, entryAt: q.quoteAt, entry, exitAt: exit?.at ?? null, exit: exit?.price ?? null, reason: exit?.reason ?? null, net: gross === null ? null : gross - simulationCosts(US_CAPITAL, "US") });
+    trades.push({ signalId: s.id, stop: s.stop, assetId: s.assetId, direction: s.direction, setup: s.setup, entryAt: q.quoteAt, entry, exitAt: exit?.at ?? null, exit: exit?.price ?? null, reason: exit?.reason ?? null, net: gross === null ? null : gross - simulationCosts(US_CAPITAL, "US") });
   }
   return trades;
 }

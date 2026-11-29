@@ -34,7 +34,7 @@ export async function loadEngine2B3() {
     assetsWithDecisions: [...new Set(all.map((d) => symbol.get(d.assetId) ?? ""))].sort(),
     intraday: { v1: { stats: shadowStats(intra1), excluded: 0 }, v2: { stats: shadowStats(intra2), excluded: 0 } },
     swing: { v1: sane(swing1), v2: sane(swing2) },
-    trades: swing2.concat(intra2).map((t) => ({ ...t, symbol: symbol.get(t.assetId) ?? "" })),
+    trades: swing2.concat(intra2).map((t) => { const d = v2.find((x) => x.id === t.decisionId); return { ...t, symbol: symbol.get(t.assetId) ?? "", direction: d?.direction ?? "long", stop: d?.stop ?? 0, setup: d?.setup ?? null }; }),
     computedAt: new Date(now).toISOString(),
   };
 }

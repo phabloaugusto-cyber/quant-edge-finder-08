@@ -23,3 +23,4 @@
 - Keep the B3 swing test (`b3-swing.ts`, `/swing-b3`) as a read-only replay with its own 0.06% cost: live 1h APROVADO signals on 15m bars, and for assets added later the recorded Engine 1.0 replay run on 1h bars until live history exists; it never writes trades or changes the Agora/Engine.
 - ELET3 is priced from Yahoo `AXIA3.SA` (Eletrobras ticker change); keep the app symbol so history stays linked.
 - Keep Engine 2.0 (Shadow) in read-only `engine2-shadow.ts` (+ `engine2-b3-research.ts`, `us-research/engine2-us.ts`): it filters frozen Engine 1.0 APROVADO decisions from 30/11/2026 (no trend continuation, US from 10:00 NY) and uses touch-activated +1R trailing; it never writes trades, so Engine 1.0, history and official portfolios stay intact.
+- Keep `/painel-simples` read-only (`simple-panel.ts`, rules in `simple-panel-rules.ts`) and free of jargon (no ATR, ADX, Profit Factor, Drawdown or Shadow on screen); it only reads existing portfolios and Engine 2.0 loaders.

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
 
 const NAV = [
+  { to: "/painel-simples", label: "Painel Simples" },
   { to: "/agora", label: "Agora" },
   { to: "/agora-us", label: "Agora US" },
   { to: "/prontidao", label: "Prontidão" },
