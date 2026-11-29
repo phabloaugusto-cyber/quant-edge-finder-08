@@ -1,5 +1,6 @@
 // Read-only B3 swing research. Consumes frozen Engine 1.0 decisions; never feeds back into the Engine or Agora.
 import { evaluateDayTradeExit, type TradeBar } from "./virtual-daytrade-exit";
+import { intrabarTrailExit } from "./engine2-shadow";
 import { researchDay, researchSessionClose } from "./simulation-shadow";
 
 export const SWING_B3_SYMBOLS = ["PETR4", "VALE3", "ITUB4", "BBAS3", "WEGE3", "PRIO3", "SUZB3", "RENT3", "ELET3", "SBSP3"] as const;
@@ -17,14 +18,14 @@ export type SwingStats = { n: number; closed: number; open: number; wins: number
 export function swingCosts(capital: number) { return capital * SWING_B3_COST_RATE; }
 
 /** Exit with no forced session close: stop, target, +1R trailing, or close of the Nth session (entry day = 1). */
-export function swingExit(input: { bars: TradeBar[]; direction: "long" | "short"; entry: number; stop: number; target: number; maxSessions?: number; barMs?: number }) {
+export function swingExit(input: { bars: TradeBar[]; direction: "long" | "short"; entry: number; stop: number; target: number; maxSessions?: number; barMs?: number; intrabar?: boolean }) {
   const BAR_MS = input.barMs ?? DEFAULT_BAR_MS;
   const max = input.maxSessions ?? SWING_MAX_SESSIONS;
   const days: string[] = [];
   for (const b of input.bars) { const d = researchDay(Date.parse(b.ts), "B3"); if (days[days.length - 1] !== d) days.push(d); }
   const allowed = new Set(days.slice(0, max));
   const window = input.bars.filter((b) => allowed.has(researchDay(Date.parse(b.ts), "B3")));
-  const hit = evaluateDayTradeExit({ bars: window, direction: input.direction, entry: input.entry, stop: input.stop, target: input.target, closeAt: "9999-12-31T00:00:00.000Z", barMs: BAR_MS });
+  const hit = (input.intrabar ? intrabarTrailExit : evaluateDayTradeExit)({ bars: window, direction: input.direction, entry: input.entry, stop: input.stop, target: input.target, closeAt: "9999-12-31T00:00:00.000Z", barMs: BAR_MS });
   if (hit) return { ...hit, sessions: new Set(window.filter((b) => Date.parse(b.ts) + BAR_MS <= Date.parse(hit.at)).map((b) => researchDay(Date.parse(b.ts), "B3"))).size };
   const last = window[window.length - 1];
   // Time limit only once the Nth session is complete (a later session exists in the data).
@@ -37,7 +38,7 @@ function validLevels(d: SwingDecision, entry: number) {
 }
 
 /** Causal entry: close of the first 15m bar after the 1h decision candle closes. One position per asset at a time. */
-export function simulateSwingB3(decisions: SwingDecision[], barsByAsset: Map<string, TradeBar[]>, mode: SwingMode, capital = SWING_CAPITAL, barMsByAsset: Map<string, number> = new Map()) {
+export function simulateSwingB3(decisions: SwingDecision[], barsByAsset: Map<string, TradeBar[]>, mode: SwingMode, capital = SWING_CAPITAL, barMsByAsset: Map<string, number> = new Map(), exitRule: "close" | "intrabar" = "close") {
   const trades: SwingTrade[] = []; let skipped = 0;
   const busyUntil = new Map<string, number>();
   for (const d of [...decisions].sort((a, b) => a.generatedAt.localeCompare(b.generatedAt) || a.id.localeCompare(b.id))) {
@@ -54,8 +55,8 @@ export function simulateSwingB3(decisions: SwingDecision[], barsByAsset: Map<str
     if (!validLevels(d, quote.close)) { skipped++; continue; }
     const post = bars.filter((b) => Date.parse(b.ts) >= entryAtMs);
     const exit = mode === "swing"
-      ? swingExit({ bars: post, direction: d.direction, entry: quote.close, stop: d.stop, target: d.target, barMs: BAR_MS })
-      : (() => { const e = evaluateDayTradeExit({ bars: post.filter((b) => Date.parse(b.ts) + BAR_MS <= Date.parse(closeAt)), direction: d.direction, entry: quote.close, stop: d.stop, target: d.target, closeAt, barMs: BAR_MS }); return e ? { ...e, sessions: 1 } : null; })();
+      ? swingExit({ bars: post, direction: d.direction, entry: quote.close, stop: d.stop, target: d.target, barMs: BAR_MS, intrabar: exitRule === "intrabar" })
+      : (() => { const e = (exitRule === "intrabar" ? intrabarTrailExit : evaluateDayTradeExit)({ bars: post.filter((b) => Date.parse(b.ts) + BAR_MS <= Date.parse(closeAt)), direction: d.direction, entry: quote.close, stop: d.stop, target: d.target, closeAt, barMs: BAR_MS }); return e ? { ...e, sessions: 1 } : null; })();
     const costs = swingCosts(capital);
     const gross = exit ? capital / quote.close * (d.direction === "long" ? exit.price - quote.close : quote.close - exit.price) : null;
     trades.push({ decisionId: d.id, assetId: d.assetId, mode, entryAt: new Date(entryAtMs).toISOString(), entry: quote.close, exitAt: exit?.at ?? null, exit: exit?.price ?? null, reason: exit?.reason ?? null, gross, costs, net: gross === null ? null : gross - costs, sessions: exit?.sessions ?? 0 });
