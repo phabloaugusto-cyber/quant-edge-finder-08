@@ -18,8 +18,10 @@ export function simulateEngine2Us(signals: E2Signal[], quotesByAsset: Map<string
     if (used.has(key)) continue;
     const quotes = (quotesByAsset.get(s.assetId) ?? []).filter((q) => usClock(Date.parse(q.quoteAt)).day === day);
     const q = quotes.find((x) => { const t = Date.parse(x.quoteAt), m = usClock(t).minute; return t >= Date.parse(s.createdAt) && m >= ENGINE2_US_FROM_MINUTE && m < US_CLOSE_MIN - 30; });
-    if (!q || Date.parse(q.quoteAt) - Date.parse(s.createdAt) > FRESH_MS && usClock(Date.parse(s.createdAt)).minute >= ENGINE2_US_FROM_MINUTE) continue;
-    if (Date.parse(q.quoteAt) - Date.parse(s.createdAt) > FRESH_MS + 30 * 60_000) continue;
+    if (!q) continue;
+    // Fresh decision: entry within 60 min of the signal, or of 10:00 NY for signals before 10:00.
+    const early = usClock(Date.parse(s.createdAt)).minute < ENGINE2_US_FROM_MINUTE;
+    if (early ? usClock(Date.parse(q.quoteAt)).minute >= ENGINE2_US_FROM_MINUTE + 60 : Date.parse(q.quoteAt) - Date.parse(s.createdAt) > FRESH_MS) continue;
     const long = s.direction === "long", entry = long ? q.ask : q.bid;
     if (!(long ? s.stop < entry && entry < s.target : s.target < entry && entry < s.stop)) continue;
     used.add(key);
@@ -34,3 +36,28 @@ export function simulateEngine2Us(signals: E2Signal[], quotesByAsset: Map<string
   return trades;
 }
 export { ENGINE2_START };
+
+/** Browser loader (public reads). Engine 1.0 side = official trades in the same window. */
+export async function loadEngine2Us() {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data: assets, error } = await supabase.from("assets").select("id,symbol").eq("market", "US").in("symbol", ["SPY", "QQQ"]);
+  if (error) throw error;
+  const ids = (assets ?? []).map((a) => a.id);
+  const { data: sig, error: e1 } = await supabase.from("signals").select("id,asset_id,created_at,direction,stop_price,target_price,setups(name)").in("asset_id", ids).eq("analysis_mode", "us_forward_validation").eq("timeframe", "15m").eq("verdict", "APROVADO").eq("engine_version", "1.0").gte("created_at", ENGINE2_START).order("created_at").limit(1000);
+  if (e1) throw e1;
+  const signals: E2Signal[] = (sig ?? []).filter((s) => s.stop_price !== null && s.target_price !== null && s.direction !== "none").map((s) => ({ id: s.id, assetId: s.asset_id, createdAt: s.created_at, direction: s.direction === "short" ? "short" : "long", stop: Number(s.stop_price), target: Number(s.target_price), setup: (s.setups as { name: string } | null)?.name ?? null }));
+  const quotes = new Map<string, E2Quote[]>();
+  for (const id of new Set(signals.map((s) => s.assetId))) {
+    const rows: E2Quote[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error: e } = await supabase.from("us_execution_quotes").select("quote_at,bid,ask").eq("asset_id", id).gte("quote_at", ENGINE2_START).order("quote_at").range(from, from + 999);
+      if (e) throw e;
+      rows.push(...(data ?? []).map((q) => ({ quoteAt: q.quote_at, bid: Number(q.bid), ask: Number(q.ask) })));
+      if ((data?.length ?? 0) < 1000) break;
+    }
+    quotes.set(id, rows);
+  }
+  const symbol = new Map((assets ?? []).map((a) => [a.id, a.symbol]));
+  const trades = simulateEngine2Us(signals, quotes).map((t) => ({ ...t, symbol: symbol.get(t.assetId) ?? "" }));
+  return { start: ENGINE2_START, signals: signals.length, blocked: signals.filter((s) => !engine2SetupAllowed(s.setup)).length, trades };
+}

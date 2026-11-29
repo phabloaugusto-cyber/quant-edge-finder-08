@@ -8,6 +8,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { US_COST_RATE, repricedTrade } from "@/lib/simulation-policy";
 import { hourShadowSummary } from "@/lib/us-research/hour-shadow";
+import { ENGINE2_START, loadEngine2Us } from "@/lib/us-research/engine2-us";
+import { shadowStats } from "@/lib/engine2-shadow";
+import { useQuery } from "@tanstack/react-query";
 
 type Trade = {
   id: string; asset_id: string; selected_at: string; generated_at: string; closed_at: string | null;
@@ -113,6 +116,7 @@ function AgoraUs() {
       <Metric label="Encerradas / anuladas" value={`${closed.length} / ${data.trades.filter((t) => t.status === "cancelled").length}`} note={`${closed.filter((t) => Number(t.net_result) > 0).length} com lucro · ${closed.filter((t) => Number(t.net_result) < 0).length} com prejuízo`} />
     </div>
     <div className="my-5 flex flex-wrap gap-5 text-sm text-muted-foreground"><span>Retorno sobre aplicações: {applied ? ((realized + unrealized) / applied * 100).toFixed(2) : "0,00"}%</span><span>Maior queda acumulada realizada: {usd(drawdown)}</span><span>Custos estimados: 0,01% ida e volta, sem impostos</span></div>
+    <Engine2Us trades={data.trades} />
     <section className="mb-5 rounded-lg border border-border bg-card p-4">
       <h2 className="text-lg font-semibold">Shadow de horários · comparativo</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">{hourShadowSummary(data.trades).map((s) => <div key={s.key} className="rounded-md border border-border px-3 py-2">
@@ -173,3 +177,24 @@ function AgoraUs() {
 function More({ onClick }: { onClick: () => void }) { return <Button variant="outline" onClick={onClick}>Mais operações</Button>; }
 function Metric({ label, value, note, color = "text-foreground" }: { label: string; value: string; note?: string; color?: string }) { return <div><p className="text-sm text-muted-foreground">{label}</p><p className={`mt-2 text-2xl font-semibold ${color}`}>{value}</p>{note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}</div>; }
 function Detail({ label, value }: { label: string; value: string }) { return <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words">{value}</dd></div>; }
+const e2options = queryOptions({ queryKey: ["engine2-us"], queryFn: loadEngine2Us, staleTime: 30_000, refetchInterval: 60_000 });
+function Engine2Us({ trades }: { trades: Trade[] }) {
+  const e2 = useQuery(e2options);
+  const v1 = shadowStats(trades.filter((t) => t.selected_at >= ENGINE2_START && t.status !== "cancelled").map((t) => ({ net: t.status === "closed" ? Number(t.net_result ?? 0) : null, exitAt: t.closed_at })));
+  const v2 = e2.data ? shadowStats(e2.data.trades) : null;
+  const card = (label: string, s: ReturnType<typeof shadowStats>) => <div className="rounded-md border border-border px-3 py-2">
+    <p className="text-sm text-muted-foreground">{label}</p>
+    <p className={`mt-1 text-xl font-semibold ${tone(s.net)}`}>{usd(s.net)}</p>
+    <p className="text-xs text-muted-foreground">{s.closed} encerradas · {s.open} abertas · acerto {s.closed ? (s.wins / s.closed * 100).toFixed(1) : "—"}% · PF {s.profitFactor === null ? "—" : s.profitFactor.toFixed(2)} · queda máx. {usd(-s.maxDrawdown)}</p>
+  </div>;
+  return <section className="mb-5 rounded-lg border border-border bg-card p-4">
+    <h2 className="text-lg font-semibold">Engine 1.0 × Engine 2.0 (Shadow) · desde 30/11</h2>
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      {card("Engine 1.0 · carteira oficial", v1)}
+      {v2 ? card("Engine 2.0 (Shadow)", v2) : <div className="rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">{e2.error ? "Falha ao calcular o Engine 2.0." : "Calculando…"}</div>}
+    </div>
+    {e2.data && e2.data.trades.length > 0 && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[720px] text-sm [&_td]:px-3 [&_th]:px-3 [&_td]:whitespace-nowrap"><thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="py-2">ETF</th><th>Setup</th><th>Lado</th><th>Entrada (NY)</th><th>Preço</th><th>Saída</th><th>Motivo</th><th>Líquido</th></tr></thead>
+      <tbody>{e2.data.trades.map((t) => <tr key={t.signalId} className="border-b border-border"><td className="py-2">{t.symbol}</td><td>{t.setup}</td><td>{t.direction === "long" ? "Compra" : "Venda"}</td><td>{time(t.entryAt)}</td><td className="num">{t.entry.toFixed(2)}</td><td>{t.exitAt ? time(t.exitAt) : "aberta"}</td><td>{t.reason ?? "—"}</td><td className={`num ${tone(t.net ?? 0)}`}>{t.net === null ? "—" : usd(t.net)}</td></tr>)}</tbody></table></div>}
+    <p className="mt-3 text-xs text-muted-foreground">{e2.data ? `${e2.data.signals} aprovações 15m desde 30/11 · ${e2.data.blocked} bloqueadas por serem Continuação de tendência. ` : ""}O 2.0 aceita só Aprovado fora de Continuação de tendência, entra a partir das 10:00 NY (uma por ETF/dia, compra no ask e venda no bid da cotação Alpaca de 1 minuto) e ativa a proteção +1R assim que a cotação de 1 minuto toca +1R. Só leitura: não abre operações oficiais nem altera o Engine 1.0.</p>
+  </section>;
+}
