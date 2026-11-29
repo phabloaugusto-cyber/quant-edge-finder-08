@@ -20,7 +20,8 @@ function SwingB3() {
       <h2 className="mb-3 text-lg font-semibold">Swing versus intraday</h2>
       <Stats rows={[{ label: "Swing · até 10 pregões", s: data.swing.stats }, { label: "Intraday · zera às 17h", s: data.intraday.stats }]} />
       <h2 className="mb-3 mt-7 text-lg font-semibold">Por ativo</h2>
-      <Stats rows={data.perSymbol.flatMap((p) => [{ label: `${p.symbol} · swing`, s: p.swing }, { label: `${p.symbol} · intraday`, s: p.intraday }])} />
+      <Stats rows={data.perSymbol.flatMap((p) => [{ label: `${p.symbol}${p.source === "replay" ? "*" : ""} · swing`, s: p.swing }, { label: `${p.symbol}${p.source === "replay" ? "*" : ""} · intraday`, s: p.intraday }])} />
+      <p className="my-4 text-sm text-muted-foreground">* Ativos adicionados em 29/11: decisões de um teste histórico gravado do Engine 1.0 desde junho e preços de candles de 1h, porque o app ainda não tem histórico de 15m para eles. Os demais usam as aprovações do acompanhamento diário e candles de 15m.</p>
       {data.missing.length > 0 && <p className="my-4 rounded-md border border-border p-3 text-sm">Sem decisões nem preços no app, ficaram fora do teste: {data.missing.join(", ")}.</p>}
       <h2 className="mb-3 mt-7 text-lg font-semibold">Operações swing</h2>
       <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm [&_td]:px-3 [&_th]:px-3 [&_td]:whitespace-nowrap"><thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="py-3">Ativo</th><th>Entrada</th><th>Preço</th><th>Saída</th><th>Preço</th><th>Motivo</th><th>Pregões</th><th>Líquido</th></tr></thead>

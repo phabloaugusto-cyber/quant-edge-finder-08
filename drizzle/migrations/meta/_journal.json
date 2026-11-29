@@ -8,6 +8,13 @@
       "when": 1795392536248,
       "tag": "0000_us_execution_quotes",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795983670923,
+      "tag": "0001_add_swing_b3_assets",
+      "breakpoints": true
     }
   ]
 }

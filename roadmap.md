@@ -35,7 +35,7 @@
 - [x] Resumo diário automático na tela Agora, separado por carteira em cada dia: aplicações, ativos, operações encerradas e resultado líquido no horário de Brasília.
 
 - [x] Carteira Swing B3 (teste paralelo, só leitura): Aprovado 1h, sem zeragem, limite 10 pregões, custo 0,06%, comparada ao intraday.
-- [ ] Incluir BBAS3, WEGE3, PRIO3, SUZB3, RENT3, ELET3, SBSP3 no Swing B3 — depende da decisão do usuário de adicioná-los à coleta.
+- [x] BBAS3, WEGE3, PRIO3, SUZB3, RENT3, ELET3 e SBSP3 adicionados à coleta B3, histórico baixado e Engine 1.0 rodado em teste histórico 1h.
 - [ ] Etapa 10 — Backtesting com métricas por ativo, horário, regime e faixa de score.
 - [ ] Etapa 11 — Dashboard de performance completo.
 - [ ] Etapa 12 — Automação por agendamento.

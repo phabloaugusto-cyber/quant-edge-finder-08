@@ -41,3 +41,8 @@ describe("Carteira Swing B3", () => {
     expect(s.profitFactor).toBe(1); expect(s.maxDrawdown).toBe(3); expect(s.net).toBe(0);
   });
 });
+test("1h bars: 10-session limit also works with hourly candles", () => {
+  const bars = Array.from({ length: 11 }, (_, i) => ({ ts: new Date(Date.parse("2026-11-02T19:00:00Z") + i * 86_400_000).toISOString(), open: 100, high: 100.1, low: 99.9, close: 100 }));
+  const e = swingExit({ bars, direction: "long", entry: 100, stop: 98.5, target: 103, barMs: 3_600_000 });
+  expect(e?.at).toBe("2026-11-11T20:00:00.000Z");
+});
