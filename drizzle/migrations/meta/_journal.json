@@ -15,6 +15,13 @@
       "when": 1795983670923,
       "tag": "0001_add_swing_b3_assets",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795986332559,
+      "tag": "0002_close_open_write_policies",
+      "breakpoints": true
     }
   ]
 }
