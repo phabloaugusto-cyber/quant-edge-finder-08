@@ -52,7 +52,7 @@ function PainelSimples() {
           <p className="mb-3 font-semibold">{m === "B3" ? "🇧🇷 Brasil (em R$)" : "🇺🇸 Estados Unidos (em US$)"}</p>
           <div className="grid gap-3 sm:grid-cols-2"><ScoreBox title="Modelo Novo 2.0" note="desde 30/11" s={data.scoreboard[m].v2} m={m} /><ScoreBox title="Modelo Antigo 1.0" note="desde o início" s={data.scoreboard[m].v1} m={m} /></div>
         </div>)}</div>
-        <p className="mt-2 text-xs text-muted-foreground">Dinheiro de simulação: cada operação usa R$ 100 ou US$ 100, já descontando custos estimados. Não é recomendação de investimento.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Todos os valores do placar são o resultado líquido: o ganho ou a perda depois de descontar os custos estimados de cada operação (Brasil: 0,05% no Modelo Antigo e 0,06% no Modelo Novo; EUA: 0,01% nos dois). Dinheiro de simulação: R$ 100 ou US$ 100 por operação. Não é recomendação de investimento.</p>
       </section>
 
       <section aria-labelledby="diario"><h2 id="diario" className="mb-3 text-lg font-semibold">O que o robô fez hoje</h2>
@@ -65,7 +65,7 @@ function PainelSimples() {
 }
 function ScoreBox({ title, note, s, m }: { title: string; note: string; s: Score; m: "B3" | "US" }) {
   return <div className="rounded-md border border-border p-3"><p className="text-sm font-medium">{title} <span className="text-xs text-muted-foreground">· {note}</span></p>
-    <p className="mt-2 text-xs text-muted-foreground">Hoje</p><p className={`text-lg font-semibold ${tone(s.today)}`}>{money(s.today, m)}</p>
-    <p className="mt-1 text-xs text-muted-foreground">Acumulado</p><p className={`text-2xl font-bold ${tone(s.total)}`}>{money(s.total, m)}</p>
+    <p className="mt-2 text-xs text-muted-foreground">Hoje · líquido</p><p className={`text-lg font-semibold ${tone(s.today)}`}>{money(s.today, m)}</p>
+    <p className="mt-1 text-xs text-muted-foreground">Acumulado · líquido</p><p className={`text-2xl font-bold ${tone(s.total)}`}>{money(s.total, m)}</p>
     <p className="mt-1 text-sm">{s.wins} {s.wins === 1 ? "vitória" : "vitórias"} de {s.trades} {s.trades === 1 ? "operação" : "operações"}</p></div>;
 }
