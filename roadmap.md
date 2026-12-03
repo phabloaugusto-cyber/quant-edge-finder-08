@@ -1,10 +1,10 @@
 # Roadmap — Quant Terminal
 
 ## Documentação técnica para integração Python
-- [ ] Levantar arquitetura, versões, rotas, provedores, agendamentos e variáveis sem expor segredos.
-- [ ] Extrair schema completo, RLS, regras dos engines, execução virtual, custos, métricas e limitações.
-- [ ] Incluir status das 44 séries e amostras reais de dados.
-- [ ] Gerar e revisar o Markdown final em Files.
+- [x] Levantar arquitetura, versões, rotas, provedores, agendamentos e variáveis sem expor segredos.
+- [x] Extrair schema completo, RLS, regras dos engines, execução virtual, custos, métricas e limitações.
+- [x] Incluir status das 44 séries e amostras reais de dados.
+- [x] Gerar e revisar o Markdown final em Files.
 
 ## Concluído
 - [x] Acesso direto sem login pelo endereço do Quant Terminal, conforme opção consciente por uso público.
