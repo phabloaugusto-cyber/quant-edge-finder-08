@@ -108,6 +108,9 @@ export async function ingestUsLive(now = Date.now()) {
       const { count } = await supabaseAdmin.from("candles").select("id", { count: "exact", head: true }).eq("asset_id", asset.id).eq("timeframe", timeframe);
       const { data: latest } = await supabaseAdmin.from("candles").select("ts").eq("asset_id", asset.id).eq("timeframe", timeframe).order("ts", { ascending: false }).limit(1).maybeSingle();
       await supabaseAdmin.from("asset_data_status").upsert({ asset_id: asset.id, timeframe, provider: PROVIDER, candles_total: count ?? 0, last_candle_ts: latest?.ts ?? null, last_ingested_at: new Date().toISOString(), last_success_at: new Date().toISOString(), quality: "ok", is_stale: false, last_error: null, consecutive_failures: 0 }, { onConflict: "asset_id,timeframe" });
+      // Gaps na série ARMAZENADA: rebaixa 'ok' -> 'gap' quando há buraco (ex.: SPY/QQQ 2023-09-29 -> 2024-11-07). Não altera is_stale.
+      const { error: gapScanError } = await supabaseAdmin.rpc("refresh_asset_data_status_gaps", { p_asset_id: asset.id, p_timeframe: timeframe });
+      if (gapScanError) await supabaseAdmin.from("system_logs").insert({ level: "warn", source: "us_live", message: `Falha ao varrer gaps da série armazenada ${asset.symbol} ${timeframe}: ${gapScanError.message}`, context: { asset: asset.symbol, timeframe } });
     }
   }
   return result;

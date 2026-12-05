@@ -141,6 +141,12 @@ export type Database = {
           provider: string | null
           quality: string
           staleness_minutes: number | null
+          stored_gap_details: Json | null
+          stored_gaps_checked_at: string | null
+          stored_gaps_count: number | null
+          stored_intrasession_gaps: number | null
+          stored_max_gap_days: number | null
+          stored_multiday_gaps: number | null
           timeframe: Database["public"]["Enums"]["timeframe"]
           updated_at: string
         }
@@ -161,6 +167,12 @@ export type Database = {
           provider?: string | null
           quality?: string
           staleness_minutes?: number | null
+          stored_gap_details?: Json | null
+          stored_gaps_checked_at?: string | null
+          stored_gaps_count?: number | null
+          stored_intrasession_gaps?: number | null
+          stored_max_gap_days?: number | null
+          stored_multiday_gaps?: number | null
           timeframe: Database["public"]["Enums"]["timeframe"]
           updated_at?: string
         }
@@ -180,6 +192,12 @@ export type Database = {
           provider?: string | null
           quality?: string
           staleness_minutes?: number | null
+          stored_gap_details?: Json | null
+          stored_gaps_checked_at?: string | null
+          stored_gaps_count?: number | null
+          stored_intrasession_gaps?: number | null
+          stored_max_gap_days?: number | null
+          stored_multiday_gaps?: number | null
           timeframe?: Database["public"]["Enums"]["timeframe"]
           updated_at?: string
         }
@@ -3056,6 +3074,20 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      refresh_asset_data_status_gaps: {
+        Args: {
+          p_asset_id: string
+          p_timeframe: Database["public"]["Enums"]["timeframe"]
+        }
+        Returns: Json
+      }
+      scan_stored_series_gaps: {
+        Args: {
+          p_asset_id: string
+          p_timeframe: Database["public"]["Enums"]["timeframe"]
+        }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "admin" | "analyst" | "user"

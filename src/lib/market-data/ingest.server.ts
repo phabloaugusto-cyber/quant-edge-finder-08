@@ -158,6 +158,21 @@ async function ingestOne(
       { onConflict: "asset_id,timeframe" },
     );
 
+    // Gaps na série ARMAZENADA (não só no lote buscado): preenche stored_* e rebaixa 'ok' -> 'gap'.
+    // Nunca altera is_stale nem candles; falha aqui só gera aviso, nunca interrompe a ingestão.
+    const { error: gapScanError } = await supabaseAdmin.rpc("refresh_asset_data_status_gaps", {
+      p_asset_id: asset.id,
+      p_timeframe: timeframe,
+    });
+    if (gapScanError) {
+      await supabaseAdmin.from("system_logs").insert({
+        level: "warn",
+        source: `ingest:${provider.code}`,
+        message: `Falha ao varrer gaps da série armazenada ${asset.symbol} ${timeframe}: ${gapScanError.message}`,
+        context: { asset: asset.symbol, timeframe },
+      });
+    }
+
     await finish({
       status: "success",
       candles_fetched: candles.length,
