@@ -27,6 +27,23 @@ export const OVERWRITE_LAST_BARS: Record<string, number> = {
 /** Idade máxima (desde ingested_at) de uma barra gravada para poder ser corrigida. */
 export const MAX_STORED_AGE_MIN = 360;
 
+// DIÁRIO US (2026-12-05). SPY/QQQ 1d (ts = 16:00 NY) entram no primeiro ciclo após o
+// fechamento, antes do leilão de fechamento e dos prints tardios: 8 barras de nov/2026
+// ficaram com close/high parciais (6–70 bps) e volume 10–25% menor que o final.
+// Regra: no diário do provedor US, as 2 últimas barras FECHADAS que já existem no banco,
+// do mesmo provedor e com OHLCV diferente, são reescritas por até 4 dias após a gravação
+// (cobre sexta → segunda). B3 1d NÃO entra: é gravado só no pregão seguinte e tem
+// 0 divergências de preço vs candles_history em 768 barras (set–dez/2026).
+export const DAILY_OVERWRITE_BY_PROVIDER: Record<string, { k: number; maxAgeMin: number }> = {
+  yahoo_finance_us: { k: 2, maxAgeMin: 4 * 24 * 60 },
+};
+
+/** K e idade máxima por timeframe/provedor. Intradiário: OVERWRITE_LAST_BARS e 6 h; diário: só provedores listados. */
+export function overwritePolicy(timeframe: string, provider: string): { k: number; maxAgeMin: number } {
+  if (timeframe === "1d") return DAILY_OVERWRITE_BY_PROVIDER[provider] ?? { k: 0, maxAgeMin: MAX_STORED_AGE_MIN };
+  return { k: OVERWRITE_LAST_BARS[timeframe] ?? 0, maxAgeMin: MAX_STORED_AGE_MIN };
+}
+
 export interface OhlcvBar {
   ts: string;
   open: number;
@@ -75,7 +92,7 @@ export function barChanged(fresh: OhlcvBar, stored: StoredBar): boolean {
  * (inserção é do insert normal), barra fora da cauda, nem barra gravada há
  * mais de MAX_STORED_AGE_MIN (não repara histórico).
  */
-export function planRecentOverwrite(fetched: OhlcvBar[], stored: StoredBar[], k: number, provider: string, nowMs: number): OhlcvBar[] {
+export function planRecentOverwrite(fetched: OhlcvBar[], stored: StoredBar[], k: number, provider: string, nowMs: number, maxAgeMin: number = MAX_STORED_AGE_MIN): OhlcvBar[] {
   const tail = recentTail(fetched, k);
   if (!tail.length) return [];
   const byTs = new Map(stored.map((s) => [tsKey(s.ts), s] as const));
@@ -83,7 +100,7 @@ export function planRecentOverwrite(fetched: OhlcvBar[], stored: StoredBar[], k:
     const s = byTs.get(tsKey(b.ts));
     if (!s || s.provider !== provider) return false;
     const age = nowMs - Date.parse(s.ingested_at);
-    if (!(age >= 0 && age <= MAX_STORED_AGE_MIN * 60_000)) return false;
+    if (!(age >= 0 && age <= maxAgeMin * 60_000)) return false;
     return barChanged(b, s);
   });
 }

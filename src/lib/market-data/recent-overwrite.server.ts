@@ -1,10 +1,11 @@
 // Aplica a regra de recent-overwrite.ts no banco. Só ATUALIZA barras já
 // existentes (mesmo asset/timeframe/ts e mesmo provedor) que mudaram; nunca
-// insere fora do fluxo normal nem apaga; só barras gravadas nas últimas 6 h.
+// insere fora do fluxo normal nem apaga; só barras gravadas nas últimas 6 h
+// (diário US: até 4 dias, ver DAILY_OVERWRITE_BY_PROVIDER).
 // Falha aqui não interrompe a ingestão.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { IngestTimeframe, RawCandle } from "./types";
-import { OVERWRITE_LAST_BARS, planRecentOverwrite, recentTail } from "./recent-overwrite";
+import { overwritePolicy, planRecentOverwrite, recentTail } from "./recent-overwrite";
 
 export async function overwriteRecentBars(
   assetId: string,
@@ -12,7 +13,7 @@ export async function overwriteRecentBars(
   providerCode: string,
   bars: RawCandle[],
 ): Promise<{ corrected: number; error: string | null }> {
-  const k = OVERWRITE_LAST_BARS[timeframe] ?? 0;
+  const { k, maxAgeMin } = overwritePolicy(timeframe, providerCode);
   const tail = recentTail(bars, k);
   if (!tail.length) return { corrected: 0, error: null };
   const { data: stored, error: readError } = await supabaseAdmin
@@ -23,7 +24,7 @@ export async function overwriteRecentBars(
     .in("ts", tail.map((b) => b.ts));
   if (readError) return { corrected: 0, error: readError.message };
   const nowMs = Date.now();
-  const changed = planRecentOverwrite(tail, stored ?? [], k, providerCode, nowMs);
+  const changed = planRecentOverwrite(tail, stored ?? [], k, providerCode, nowMs, maxAgeMin);
   if (!changed.length) return { corrected: 0, error: null };
   const now = new Date(nowMs).toISOString();
   const { error } = await supabaseAdmin.from("candles").upsert(
