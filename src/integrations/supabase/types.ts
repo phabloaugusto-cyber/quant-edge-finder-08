@@ -473,6 +473,7 @@ export type Database = {
           period_start: string
           progress: NonNullable<Json>
           quality_mode: string
+          replay_version: string | null
           stage: string
           status: string
           symbols: string[]
@@ -498,6 +499,7 @@ export type Database = {
           period_start: string
           progress?: NonNullable<Json>
           quality_mode?: string
+          replay_version?: string | null
           stage?: string
           status?: string
           symbols?: string[]
@@ -522,6 +524,7 @@ export type Database = {
           period_start?: string
           progress?: NonNullable<Json>
           quality_mode?: string
+          replay_version?: string | null
           stage?: string
           status?: string
           symbols?: string[]
@@ -2084,6 +2087,169 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      replay_outcomes: {
+        Row: {
+          analysis_mode: string
+          asset_id: string
+          backtest_run_id: string | null
+          bars_to_outcome: number | null
+          bars_tracked: number
+          confidence_grade: string | null
+          created_at: string
+          decision_created_at: string | null
+          decision_status: string
+          details: NonNullable<Json>
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version: string
+          entry_price: number
+          episode_id: string | null
+          episode_role: string
+          episode_seq: number
+          evaluated_at: string | null
+          exit_price: number | null
+          exit_ts: string | null
+          first_hit: string | null
+          gate_decision: string | null
+          generated_at: string
+          id: string
+          is_shadow: boolean
+          mae: number | null
+          mae_r: number | null
+          max_bars: number
+          mfe: number | null
+          mfe_r: number | null
+          minutes_to_outcome: number | null
+          observation_started_at: string | null
+          opportunity_score: number | null
+          outcome: string | null
+          protection_score: number | null
+          regime: Database["public"]["Enums"]["regime_type"] | null
+          rejected_candidate_id: string | null
+          replay_version: string
+          result_r: number | null
+          returns_by_horizon: NonNullable<Json>
+          risk_per_unit: number | null
+          sample_cohort: string
+          sample_size: number
+          setup_id: string | null
+          signal_candle_at: string | null
+          signal_id: string | null
+          source: string
+          status: string
+          stop_price: number | null
+          target_price: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis_mode?: string
+          asset_id: string
+          backtest_run_id?: string | null
+          bars_to_outcome?: number | null
+          bars_tracked?: number
+          confidence_grade?: string | null
+          created_at?: string
+          decision_created_at?: string | null
+          decision_status: string
+          details?: NonNullable<Json>
+          direction: Database["public"]["Enums"]["trade_direction"]
+          engine_version: string
+          entry_price: number
+          episode_id?: string | null
+          episode_role?: string
+          episode_seq?: number
+          evaluated_at?: string | null
+          exit_price?: number | null
+          exit_ts?: string | null
+          first_hit?: string | null
+          gate_decision?: string | null
+          generated_at: string
+          id?: string
+          is_shadow?: boolean
+          mae?: number | null
+          mae_r?: number | null
+          max_bars?: number
+          mfe?: number | null
+          mfe_r?: number | null
+          minutes_to_outcome?: number | null
+          observation_started_at?: string | null
+          opportunity_score?: number | null
+          outcome?: string | null
+          protection_score?: number | null
+          regime?: Database["public"]["Enums"]["regime_type"] | null
+          rejected_candidate_id?: string | null
+          replay_version?: string
+          result_r?: number | null
+          returns_by_horizon?: NonNullable<Json>
+          risk_per_unit?: number | null
+          sample_cohort?: string
+          sample_size?: number
+          setup_id?: string | null
+          signal_candle_at?: string | null
+          signal_id?: string | null
+          source: string
+          status?: string
+          stop_price?: number | null
+          target_price?: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          updated_at?: string
+        }
+        Update: {
+          analysis_mode?: string
+          asset_id?: string
+          backtest_run_id?: string | null
+          bars_to_outcome?: number | null
+          bars_tracked?: number
+          confidence_grade?: string | null
+          created_at?: string
+          decision_created_at?: string | null
+          decision_status?: string
+          details?: NonNullable<Json>
+          direction?: Database["public"]["Enums"]["trade_direction"]
+          engine_version?: string
+          entry_price?: number
+          episode_id?: string | null
+          episode_role?: string
+          episode_seq?: number
+          evaluated_at?: string | null
+          exit_price?: number | null
+          exit_ts?: string | null
+          first_hit?: string | null
+          gate_decision?: string | null
+          generated_at?: string
+          id?: string
+          is_shadow?: boolean
+          mae?: number | null
+          mae_r?: number | null
+          max_bars?: number
+          mfe?: number | null
+          mfe_r?: number | null
+          minutes_to_outcome?: number | null
+          observation_started_at?: string | null
+          opportunity_score?: number | null
+          outcome?: string | null
+          protection_score?: number | null
+          regime?: Database["public"]["Enums"]["regime_type"] | null
+          rejected_candidate_id?: string | null
+          replay_version?: string
+          result_r?: number | null
+          returns_by_horizon?: NonNullable<Json>
+          risk_per_unit?: number | null
+          sample_cohort?: string
+          sample_size?: number
+          setup_id?: string | null
+          signal_candle_at?: string | null
+          signal_id?: string | null
+          source?: string
+          status?: string
+          stop_price?: number | null
+          target_price?: number | null
+          timeframe?: Database["public"]["Enums"]["timeframe"]
+          updated_at?: string
+        }
+        Relationships: []
       }
       risk_analysis: {
         Row: {

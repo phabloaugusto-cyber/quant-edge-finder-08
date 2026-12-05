@@ -34,6 +34,16 @@ import { evaluateOutcome } from "@/lib/outcome/engine.server";
 import { computeDecisionFreshness } from "@/lib/analysis/freshness";
 import { loadFrozenEngineConfig } from "@/lib/engine-registry.server";
 import type { IngestTimeframe } from "@/lib/market-data/types";
+import {
+  REPLAY_V2,
+  REPLAY_V2_OUTPUT_TABLE,
+  barAvailableAtMs,
+  fetchAllPages,
+  lastAvailableIndex,
+  mergeCandleSources,
+  summarizeOutcomeRows,
+  windowedTradeRange,
+} from "./replay-v2";
 
 const HISTORY_WINDOW = 900; // mesma janela usada pelo ciclo ao vivo
 const CONTEXT_TIMEFRAMES = ["15m", "1h", "1d"];
@@ -54,7 +64,26 @@ export interface BacktestCell {
 
 // ---------------------------------------------------------------- utilidades
 
-async function loadCandlesUpTo(assetId: string, timeframe: string, endIso: string): Promise<Candle[]> {
+async function loadCandlesUpTo(assetId: string, timeframe: string, endIso: string, replayVersion: string | null = null): Promise<Candle[]> {
+  if (replayVersion === REPLAY_V2) {
+    // replay-v2: candles ∪ candles_history; candles prevalece no mesmo ts.
+    const read = (table: "candles" | "candles_history") =>
+      fetchAllPages<{ ts: string; open: number; high: number; low: number; close: number; volume: number }>((from, to) =>
+        supabaseAdmin.from(table)
+          .select("ts, open, high, low, close, volume")
+          .eq("asset_id", assetId).eq("timeframe", timeframe as IngestTimeframe)
+          .lte("ts", endIso).order("ts", { ascending: true }).range(from, to),
+      );
+    const merged = mergeCandleSources(await read("candles"), await read("candles_history"));
+    return merged.map((c) => ({
+      ts: c.ts,
+      open: Number(c.open),
+      high: Number(c.high),
+      low: Number(c.low),
+      close: Number(c.close),
+      volume: Number(c.volume),
+    }));
+  }
   const data: { ts: string; open: number; high: number; low: number; close: number; volume: number }[] = [];
   for (let offset = 0; ; offset += 1000) {
     const { data: page, error } = await supabaseAdmin.from("candles")
@@ -187,6 +216,19 @@ function asOfBias(
   return timeframeBias(null);
 }
 
+/** replay-v2: contexto só com barras já ENCERRADAS no instante da decisão (fim da barra). */
+function asOfBiasV2(
+  candles: Candle[],
+  snaps: (IndicatorSnapshot | null)[],
+  timeframe: string,
+  market: string,
+  decisionMs: number,
+): { bias: TimeframeBias; detail: string } {
+  const i = lastAvailableIndex(candles, timeframe, market, decisionMs);
+  if (i < 0) return timeframeBias(null);
+  return timeframeBias(snaps[i] ?? null);
+}
+
 // ------------------------------------------------------------------ execução
 
 interface RunRow {
@@ -198,6 +240,7 @@ interface RunRow {
   symbols: string[];
   timeframes: string[];
   quality_mode: string;
+  replay_version: string | null;
   progress: unknown;
   cells_total: number;
   cells_done: number;
@@ -256,7 +299,7 @@ export async function estimateBacktest(input: {
 export async function stepBacktest(runId: string): Promise<BacktestStepResult> {
   const { data: run } = await supabaseAdmin
     .from("backtest_runs")
-    .select("id, engine_version, period_start, period_end, oos_start, symbols, timeframes, quality_mode, progress, cells_total, cells_done, status")
+    .select("id, engine_version, period_start, period_end, oos_start, symbols, timeframes, quality_mode, replay_version, progress, cells_total, cells_done, status")
     .eq("id", runId)
     .maybeSingle();
   if (!run) throw new Error("Execução de teste histórico não encontrada.");
@@ -324,7 +367,7 @@ export async function stepBacktest(runId: string): Promise<BacktestStepResult> {
 
   const done = cells.filter((c) => c.done).length;
   const finished = done === cells.length;
-  const totals = finished ? await summarize(runId) : null;
+  const totals = finished ? await summarize(runId, r.replay_version) : null;
   await supabaseAdmin
     .from("backtest_runs")
     .update({
@@ -345,22 +388,18 @@ export async function stepBacktest(runId: string): Promise<BacktestStepResult> {
   };
 }
 
-async function summarize(runId: string) {
-  const { data } = await supabaseAdmin
-    .from("candidate_outcomes")
-    .select("is_shadow, episode_role, status, result_r")
-    .eq("backtest_run_id", runId)
-    .limit(20000);
-  const rows = data ?? [];
-  const primaries = rows.filter((x) => x.episode_role === "primary");
-  return {
-    raw_signals: rows.length,
-    independent_opportunities: primaries.length,
-    approved: primaries.filter((x) => !x.is_shadow).length,
-    rejected: primaries.filter((x) => x.is_shadow).length,
-    closed: primaries.filter((x) => x.status === "closed").length,
-    costs: "RESULTADO BRUTO — SEM CUSTOS DE EXECUÇÃO",
-  };
+async function summarize(runId: string, replayVersion: string | null = null) {
+  // Paginado: sem o teto de 1000 linhas do PostgREST (antes os totais saíam truncados).
+  const table = replayVersion === REPLAY_V2 ? REPLAY_V2_OUTPUT_TABLE : "candidate_outcomes";
+  const rows = await fetchAllPages<{ is_shadow: boolean | null; episode_role: string | null; status: string | null }>((from, to) =>
+    supabaseAdmin
+      .from(table as "candidate_outcomes")
+      .select("is_shadow, episode_role, status")
+      .eq("backtest_run_id", runId)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  return summarizeOutcomeRows(rows);
 }
 
 async function replayCell(run: RunRow, symbol: string, timeframe: string): Promise<{ decisions: number; skippedQuality: number }> {
@@ -392,7 +431,9 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
   const activeSetupCodes = (setupRows ?? []).filter((s) => s.is_active).map((s) => s.code);
 
   const endIso = run.period_end;
-  const candles = await loadCandlesUpTo(asset.id, timeframe, endIso);
+  const isV2 = run.replay_version === REPLAY_V2;
+  const rv = isV2 ? REPLAY_V2 : null;
+  const candles = await loadCandlesUpTo(asset.id, timeframe, endIso, rv);
   if (candles.length < MIN_CANDLES + 5) return { decisions: 0, skippedQuality: 0 };
 
   const barsPerYear = BARS_PER_YEAR[timeframe] ?? 252;
@@ -406,7 +447,7 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
       context[tf] = { candles, snaps };
       continue;
     }
-    const cs = await loadCandlesUpTo(asset.id, tf, endIso);
+    const cs = await loadCandlesUpTo(asset.id, tf, endIso, rv);
     context[tf] = { candles: cs, snaps: snapshotSeries(cs, BARS_PER_YEAR[tf] ?? 252) };
   }
 
@@ -418,7 +459,7 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
     else {
       const { data: spy } = await supabaseAdmin.from("assets").select("id").eq("symbol", "SPY").eq("market", "US").maybeSingle();
       if (spy) {
-        const bc = await loadCandlesUpTo(spy.id, "1d", endIso);
+        const bc = await loadCandlesUpTo(spy.id, "1d", endIso, rv);
         benchmark = { candles: bc, snaps: snapshotSeries(bc, 252) };
       }
     }
@@ -427,7 +468,7 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
   } else {
     const { data: bench } = await supabaseAdmin.from("assets").select("id").eq("symbol", BENCHMARK_SYMBOL).eq("market", "B3").maybeSingle();
     if (bench) {
-      const bc = await loadCandlesUpTo(bench.id, "1d", endIso);
+      const bc = await loadCandlesUpTo(bench.id, "1d", endIso, rv);
       benchmark = { candles: bc, snaps: snapshotSeries(bc, 252) };
     }
   }
@@ -466,6 +507,8 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
 
     const bar = candles[i]!;
     const tsMs = new Date(bar.ts).getTime();
+    // replay-v2: instante da decisão = FIM da barra (B3 grava ts = início).
+    const decisionMs = isV2 ? barAvailableAtMs(bar.ts, timeframe, asset.market) : tsMs;
     if (tsMs < startMs || tsMs > endMs) continue; // warm-up e fim do período
     const snap = snaps[i];
     if (!snap) continue;
@@ -487,14 +530,33 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
       activeSetupCodes,
       allowedRegimes: (code: string) => ((setupsByCode.get(code)?.allowed_regimes ?? []) as string[]),
       setupStats: (code: string, dir: Direction) => {
-        const b = acc.get(`${code}|${dir}`);
-        return b ? statsFrom(`${code}|${dir}`, b, histOpts) : null;
+        const key = `${code}|${dir}`;
+        if (isV2) {
+          // replay-v2: só operações nas últimas 900 barras (regra do ciclo ao vivo).
+          const [lo, hi] = windowedTradeRange(trades, i, horizon, MIN_CANDLES);
+          const b = { occ: 0, rs: [] as number[] };
+          for (let k = lo; k < hi; k++) {
+            const t = trades[k]!;
+            if (t.key !== key) continue;
+            b.occ += 1;
+            b.rs.push(t.resultR);
+          }
+          return b.occ ? statsFrom(key, b, histOpts) : null;
+        }
+        const b = acc.get(key);
+        return b ? statsFrom(key, b, histOpts) : null;
       },
       multiTimeframe: CONTEXT_TIMEFRAMES.filter((t) => t !== timeframe).map((t) => ({
         timeframe: t,
-        ...asOfBias(context[t]!.candles, context[t]!.snaps, tsMs),
+        ...(isV2
+          ? asOfBiasV2(context[t]!.candles, context[t]!.snaps, t, asset.market, decisionMs)
+          : asOfBias(context[t]!.candles, context[t]!.snaps, tsMs)),
       })),
-      marketBias: benchmark && benchmark.candles.length ? asOfBias(benchmark.candles, benchmark.snaps, tsMs) : null,
+      marketBias: benchmark && benchmark.candles.length
+        ? (isV2
+          ? asOfBiasV2(benchmark.candles, benchmark.snaps, "1d", asset.market, decisionMs)
+          : asOfBias(benchmark.candles, benchmark.snaps, tsMs))
+        : null,
       // Calendário econômico histórico não existe na base: componente
       // explicitamente NÃO AVALIADO no replay (nunca aproximado).
       upcomingEvents: [],
@@ -595,6 +657,17 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
       episode_seq: seq,
       details: {
         cohort: BACKTEST_COHORT,
+        ...(isV2
+          ? {
+              replay: {
+                version: REPLAY_V2,
+                decision_at: new Date(decisionMs).toISOString(),
+                context_rule: "barra de contexto encerrada até o fim da barra de decisão",
+                setup_stats_window_bars: 900,
+                sources: "candles ∪ candles_history (candles prevalece)",
+              },
+            }
+          : {}),
         out_of_sample: oosMs !== null && tsMs >= oosMs,
         costs: "RESULTADO BRUTO — SEM CUSTOS DE EXECUÇÃO",
         data_quality: {
@@ -631,8 +704,10 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
     });
   }
 
+  const outputTable = isV2 ? REPLAY_V2_OUTPUT_TABLE : "candidate_outcomes";
   for (let i = 0; i < rows.length; i += 500) {
-    const { error } = await supabaseAdmin.from("candidate_outcomes").insert(rows.slice(i, i + 500) as never);
+    const chunk = isV2 ? rows.slice(i, i + 500).map((r) => ({ ...r, replay_version: REPLAY_V2 })) : rows.slice(i, i + 500);
+    const { error } = await supabaseAdmin.from(outputTable as "candidate_outcomes").insert(chunk as never);
     if (error) throw new Error(error.message);
   }
 
