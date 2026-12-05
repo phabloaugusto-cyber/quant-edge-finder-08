@@ -545,17 +545,22 @@ export type Database = {
           id: string
           is_oos_engine2: boolean
           max_dd_pts: number | null
+          n_approved: number
+          n_assets: number
           n_closed: number
           n_crosses_boundary: number
           n_embargo_dropped: number
+          n_excluded: number
           n_independent: number
           n_raw: number
           net_policy_ci_hi_pct: number | null
           net_policy_ci_lo_pct: number | null
           net_policy_mean_pct: number | null
           net_policy_sd_pct: number | null
+          net_stress_ci_hi_pct: number | null
           net_stress_ci_lo_pct: number | null
           net_stress_mean_pct: number | null
+          net_stress_sd_pct: number | null
           profit_factor_net: number | null
           segment_id: number
           setup_id: string
@@ -576,17 +581,22 @@ export type Database = {
           id?: string
           is_oos_engine2?: boolean
           max_dd_pts?: number | null
+          n_approved?: number
+          n_assets?: number
           n_closed?: number
           n_crosses_boundary?: number
           n_embargo_dropped?: number
+          n_excluded?: number
           n_independent?: number
           n_raw?: number
           net_policy_ci_hi_pct?: number | null
           net_policy_ci_lo_pct?: number | null
           net_policy_mean_pct?: number | null
           net_policy_sd_pct?: number | null
+          net_stress_ci_hi_pct?: number | null
           net_stress_ci_lo_pct?: number | null
           net_stress_mean_pct?: number | null
+          net_stress_sd_pct?: number | null
           profit_factor_net?: number | null
           segment_id?: number
           setup_id: string
@@ -606,17 +616,22 @@ export type Database = {
           id?: string
           is_oos_engine2?: boolean
           max_dd_pts?: number | null
+          n_approved?: number
+          n_assets?: number
           n_closed?: number
           n_crosses_boundary?: number
           n_embargo_dropped?: number
+          n_excluded?: number
           n_independent?: number
           n_raw?: number
           net_policy_ci_hi_pct?: number | null
           net_policy_ci_lo_pct?: number | null
           net_policy_mean_pct?: number | null
           net_policy_sd_pct?: number | null
+          net_stress_ci_hi_pct?: number | null
           net_stress_ci_lo_pct?: number | null
           net_stress_mean_pct?: number | null
+          net_stress_sd_pct?: number | null
           profit_factor_net?: number | null
           segment_id?: number
           setup_id?: string
@@ -633,6 +648,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "setups"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "backtest_windows_wf_run_id_fkey"
+            columns: ["wf_run_id"]
+            isOneToOne: false
+            referencedRelation: "v_setup_maturity"
+            referencedColumns: ["wf_run_id"]
           },
           {
             foreignKeyName: "backtest_windows_wf_run_id_fkey"
@@ -3069,6 +3091,7 @@ export type Database = {
       }
       wf_runs: {
         Row: {
+          cost_model: Json | null
           created_at: string
           data_segments: Json | null
           embargo_bars: number
@@ -3077,6 +3100,7 @@ export type Database = {
           label: string
           market: string
           n_min_window: number
+          params: Json | null
           range_end: string
           range_start: string
           replay_version: string
@@ -3089,6 +3113,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cost_model?: Json | null
           created_at?: string
           data_segments?: Json | null
           embargo_bars?: number
@@ -3097,6 +3122,7 @@ export type Database = {
           label: string
           market: string
           n_min_window?: number
+          params?: Json | null
           range_end: string
           range_start: string
           replay_version: string
@@ -3108,6 +3134,7 @@ export type Database = {
           warmup_bars?: number
         }
         Update: {
+          cost_model?: Json | null
           created_at?: string
           data_segments?: Json | null
           embargo_bars?: number
@@ -3116,6 +3143,7 @@ export type Database = {
           label?: string
           market?: string
           n_min_window?: number
+          params?: Json | null
           range_end?: string
           range_start?: string
           replay_version?: string
@@ -3228,6 +3256,37 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      v_setup_maturity: {
+        Row: {
+          engine_version: string | null
+          fwd_net_ci_lo_pct: number | null
+          fwd_net_mean_pct: number | null
+          gate_flags: string[] | null
+          hist_net_ci_hi_pct: number | null
+          hist_net_ci_lo_pct: number | null
+          hist_net_mean_pct: number | null
+          hist_source: string | null
+          hist_stress_ci_hi_pct: number | null
+          hist_stress_ci_lo_pct: number | null
+          hist_stress_mean_pct: number | null
+          market: string | null
+          n_fwd: number | null
+          n_hist: number | null
+          setup_code: string | null
+          setup_id: string | null
+          stage_final: string | null
+          stage_historical: string | null
+          timeframe: string | null
+          wf_pct_windows_pos: number | null
+          wf_run_id: string | null
+          wf_windows: number | null
+          wf_windows_pos: number | null
+          wf_windows_pos_stress: number | null
+          wf_windows_valid: number | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
     }
     Functions: {

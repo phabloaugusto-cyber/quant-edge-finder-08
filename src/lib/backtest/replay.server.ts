@@ -306,7 +306,9 @@ export async function stepBacktest(runId: string): Promise<BacktestStepResult> {
   const r = run as unknown as RunRow;
   const { data: runAssets } = await supabaseAdmin.from("assets").select("symbol, market").in("symbol", r.symbols);
   if (!runAssets || runAssets.length !== r.symbols.length || new Set(runAssets.map((a) => a.market)).size !== 1) throw new Error("Execução contém ativos de mercados misturados ou desconhecidos.");
-  if (runAssets[0]?.market === "US" && (r.engine_version !== "1.0" || r.symbols.some((s) => !["SPY", "QQQ"].includes(s)) || r.timeframes.some((tf) => !["15m", "1h"].includes(tf)))) throw new Error("Pesquisa US limitada ao Engine 1.0 em SPY/QQQ 15m/1h.");
+  // replay-v2 (S5): libera US 1d (histórico diário completo via candles_history). replay-v1 inalterado.
+  const usTimeframes = r.replay_version === REPLAY_V2 ? ["15m", "1h", "1d"] : ["15m", "1h"];
+  if (runAssets[0]?.market === "US" && (r.engine_version !== "1.0" || r.symbols.some((s) => !["SPY", "QQQ"].includes(s)) || r.timeframes.some((tf) => !usTimeframes.includes(tf)))) throw new Error(`Pesquisa US limitada ao Engine 1.0 em SPY/QQQ ${usTimeframes.join("/")}.`);
   if (r.status === "done" || r.status === "error") {
     return { status: r.status, stage: "Concluído", cellsDone: r.cells_done, cellsTotal: r.cells_total, finished: true };
   }
