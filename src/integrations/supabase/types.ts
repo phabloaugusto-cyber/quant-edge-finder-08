@@ -2439,6 +2439,135 @@ export type Database = {
           },
         ]
       }
+      setup_holdout_results: {
+        Row: {
+          base_ci_hi_pct: number | null
+          base_ci_lo_pct: number | null
+          base_mean_pct: number | null
+          base_sd_pct: number | null
+          cells_tested: number
+          computed_at: string
+          cutoff_date: string
+          details: NonNullable<Json>
+          engine_version: string
+          h1_mean_pct: number | null
+          h1_n: number | null
+          h2_mean_pct: number | null
+          h2_n: number | null
+          half_split_date: string | null
+          holm_p_base: number | null
+          holm_p_stress: number | null
+          id: string
+          long_mean_pct: number | null
+          long_n: number | null
+          market: string
+          method_version: string
+          n: number
+          n_approved: number | null
+          p_one_sided_base: number | null
+          p_one_sided_stress: number | null
+          range_start: string
+          setup_code: string
+          setup_id: string
+          short_mean_pct: number | null
+          short_n: number | null
+          stress_ci_hi_pct: number | null
+          stress_ci_lo_pct: number | null
+          stress_mean_pct: number | null
+          stress_sd_pct: number | null
+          timeframe: string
+          windows_pos: number | null
+          windows_valid: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          base_ci_hi_pct?: number | null
+          base_ci_lo_pct?: number | null
+          base_mean_pct?: number | null
+          base_sd_pct?: number | null
+          cells_tested: number
+          computed_at?: string
+          cutoff_date: string
+          details?: NonNullable<Json>
+          engine_version: string
+          h1_mean_pct?: number | null
+          h1_n?: number | null
+          h2_mean_pct?: number | null
+          h2_n?: number | null
+          half_split_date?: string | null
+          holm_p_base?: number | null
+          holm_p_stress?: number | null
+          id?: string
+          long_mean_pct?: number | null
+          long_n?: number | null
+          market: string
+          method_version: string
+          n: number
+          n_approved?: number | null
+          p_one_sided_base?: number | null
+          p_one_sided_stress?: number | null
+          range_start: string
+          setup_code: string
+          setup_id: string
+          short_mean_pct?: number | null
+          short_n?: number | null
+          stress_ci_hi_pct?: number | null
+          stress_ci_lo_pct?: number | null
+          stress_mean_pct?: number | null
+          stress_sd_pct?: number | null
+          timeframe: string
+          windows_pos?: number | null
+          windows_valid?: number | null
+        }
+        Update: {
+          base_ci_hi_pct?: number | null
+          base_ci_lo_pct?: number | null
+          base_mean_pct?: number | null
+          base_sd_pct?: number | null
+          cells_tested?: number
+          computed_at?: string
+          cutoff_date?: string
+          details?: NonNullable<Json>
+          engine_version?: string
+          h1_mean_pct?: number | null
+          h1_n?: number | null
+          h2_mean_pct?: number | null
+          h2_n?: number | null
+          half_split_date?: string | null
+          holm_p_base?: number | null
+          holm_p_stress?: number | null
+          id?: string
+          long_mean_pct?: number | null
+          long_n?: number | null
+          market?: string
+          method_version?: string
+          n?: number
+          n_approved?: number | null
+          p_one_sided_base?: number | null
+          p_one_sided_stress?: number | null
+          range_start?: string
+          setup_code?: string
+          setup_id?: string
+          short_mean_pct?: number | null
+          short_n?: number | null
+          stress_ci_hi_pct?: number | null
+          stress_ci_lo_pct?: number | null
+          stress_mean_pct?: number | null
+          stress_sd_pct?: number | null
+          timeframe?: string
+          windows_pos?: number | null
+          windows_valid?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "setup_holdout_results_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       setup_maturity: {
         Row: {
           as_of_date: string
@@ -2561,6 +2690,95 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "setup_maturity_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      setup_usage_tiers: {
+        Row: {
+          as_of_date: string
+          computed_at: string
+          engine_version: string
+          fwd_progress: number
+          fwd_required: number
+          holdout_method_version: string | null
+          holdout_pass: boolean
+          id: string
+          market: string
+          maturity_id: string | null
+          maturity_run_id: string
+          posterior_lo_pct: number | null
+          posterior_mean_pct: number | null
+          reason: string
+          rules_version: string
+          setup_code: string
+          setup_id: string
+          timeframe: string
+          usage_tier: string
+        }
+        ComputedFields: never
+        Insert: {
+          as_of_date: string
+          computed_at?: string
+          engine_version: string
+          fwd_progress?: number
+          fwd_required?: number
+          holdout_method_version?: string | null
+          holdout_pass?: boolean
+          id?: string
+          market: string
+          maturity_id?: string | null
+          maturity_run_id: string
+          posterior_lo_pct?: number | null
+          posterior_mean_pct?: number | null
+          reason: string
+          rules_version: string
+          setup_code: string
+          setup_id: string
+          timeframe: string
+          usage_tier: string
+        }
+        Update: {
+          as_of_date?: string
+          computed_at?: string
+          engine_version?: string
+          fwd_progress?: number
+          fwd_required?: number
+          holdout_method_version?: string | null
+          holdout_pass?: boolean
+          id?: string
+          market?: string
+          maturity_id?: string | null
+          maturity_run_id?: string
+          posterior_lo_pct?: number | null
+          posterior_mean_pct?: number | null
+          reason?: string
+          rules_version?: string
+          setup_code?: string
+          setup_id?: string
+          timeframe?: string
+          usage_tier?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "setup_usage_tiers_maturity_id_fkey"
+            columns: ["maturity_id"]
+            isOneToOne: false
+            referencedRelation: "setup_maturity"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "setup_usage_tiers_maturity_id_fkey"
+            columns: ["maturity_id"]
+            isOneToOne: false
+            referencedRelation: "v_setup_maturity_latest"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "setup_usage_tiers_setup_id_fkey"
             columns: ["setup_id"]
             isOneToOne: false
             referencedRelation: "setups"
@@ -3725,6 +3943,95 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "setup_maturity_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_setup_usage_tier_latest: {
+        Row: {
+          as_of_date: string | null
+          computed_at: string | null
+          engine_version: string | null
+          fwd_progress: number | null
+          fwd_required: number | null
+          holdout_method_version: string | null
+          holdout_pass: boolean | null
+          id: string | null
+          market: string | null
+          maturity_id: string | null
+          maturity_run_id: string | null
+          posterior_lo_pct: number | null
+          posterior_mean_pct: number | null
+          reason: string | null
+          rules_version: string | null
+          setup_code: string | null
+          setup_id: string | null
+          timeframe: string | null
+          usage_tier: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          as_of_date?: string | null
+          computed_at?: string | null
+          engine_version?: string | null
+          fwd_progress?: number | null
+          fwd_required?: number | null
+          holdout_method_version?: string | null
+          holdout_pass?: boolean | null
+          id?: string | null
+          market?: string | null
+          maturity_id?: string | null
+          maturity_run_id?: string | null
+          posterior_lo_pct?: number | null
+          posterior_mean_pct?: number | null
+          reason?: string | null
+          rules_version?: string | null
+          setup_code?: string | null
+          setup_id?: string | null
+          timeframe?: string | null
+          usage_tier?: string | null
+        }
+        Update: {
+          as_of_date?: string | null
+          computed_at?: string | null
+          engine_version?: string | null
+          fwd_progress?: number | null
+          fwd_required?: number | null
+          holdout_method_version?: string | null
+          holdout_pass?: boolean | null
+          id?: string | null
+          market?: string | null
+          maturity_id?: string | null
+          maturity_run_id?: string | null
+          posterior_lo_pct?: number | null
+          posterior_mean_pct?: number | null
+          reason?: string | null
+          rules_version?: string | null
+          setup_code?: string | null
+          setup_id?: string | null
+          timeframe?: string | null
+          usage_tier?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "setup_usage_tiers_maturity_id_fkey"
+            columns: ["maturity_id"]
+            isOneToOne: false
+            referencedRelation: "setup_maturity"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "setup_usage_tiers_maturity_id_fkey"
+            columns: ["maturity_id"]
+            isOneToOne: false
+            referencedRelation: "v_setup_maturity_latest"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "setup_usage_tiers_setup_id_fkey"
             columns: ["setup_id"]
             isOneToOne: false
             referencedRelation: "setups"

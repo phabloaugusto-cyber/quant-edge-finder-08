@@ -8,11 +8,14 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { isProminent, sortMaturity, STAGE_META, summarizeEngine2 } from "@/lib/maturity/stage";
+import { TIER_META, tierKey, type UsageTier } from "@/lib/maturity/tier";
 import { fmtDateTime } from "@/lib/quant";
 
 type Maturity = Database["public"]["Views"]["v_setup_maturity_latest"]["Row"];
 type Quality = Database["public"]["Views"]["v_data_quality_latest"]["Row"];
 type E2 = Database["public"]["Tables"]["engine2_signal_results"]["Row"];
+type Tier = Database["public"]["Views"]["v_setup_usage_tier_latest"]["Row"];
+type Holdout = Database["public"]["Tables"]["setup_holdout_results"]["Row"];
 type ReadResult<T> = { rows: T[]; failed: boolean };
 async function readPages<T>(getPage: (offset: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<ReadResult<T>> {
   const rows: T[] = [];
@@ -28,12 +31,14 @@ async function readPages<T>(getPage: (offset: number) => PromiseLike<{ data: T[]
 const options = queryOptions({
   queryKey: ["maturity-page"], staleTime: 30_000, refetchInterval: 60_000,
   queryFn: async () => {
-    const [maturity, engine2, quality] = await Promise.all([
+    const [maturity, engine2, quality, tiers, holdout] = await Promise.all([
       readPages<Maturity>((o) => supabase.from("v_setup_maturity_latest").select("*").order("id").range(o, o + 499)),
       readPages<E2>((o) => supabase.from("engine2_signal_results").select("*").order("id").range(o, o + 499)),
       readPages<Quality>((o) => supabase.from("v_data_quality_latest").select("*").order("id").range(o, o + 499)),
+      readPages<Tier>((o) => supabase.from("v_setup_usage_tier_latest").select("*").order("id").range(o, o + 499)),
+      readPages<Holdout>((o) => supabase.from("setup_holdout_results").select("*").eq("method_version", "holdout-1").order("id").range(o, o + 499)),
     ]);
-    return { maturity, engine2, quality };
+    return { maturity, engine2, quality, tiers, holdout };
   },
 });
 export const Route = createFileRoute("/_authenticated/maturidade")({
@@ -54,6 +59,18 @@ const tableClass = "w-full text-sm [&_th]:px-3 [&_th]:py-3 [&_th]:text-left [&_t
 function Filter({ label, value, onChange, items }: { label: string; value: string; onChange: (v: string) => void; items: { value: string; label: string }[] }) {
   return <div className="min-w-36"><span className="mb-1 block text-xs text-muted-foreground">{label}</span><Select value={value} onValueChange={onChange}><SelectTrigger aria-label={label}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todos</SelectItem>{items.map((i) => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent></Select></div>;
 }
+const TIER_TONE: Record<UsageTier, string> = {
+  pleno: "border-success/40 bg-success/10 text-success",
+  piloto: "border-success/40 bg-success/10 text-success",
+  pre_piloto: "border-warning/40 bg-warning/10 text-warning",
+  pesquisa: "border-border bg-muted text-muted-foreground",
+};
+function TierBadge({ tier }: { tier: Tier | undefined }) {
+  const t = (tier?.usage_tier ?? "pesquisa") as UsageTier;
+  const meta = TIER_META[t] ?? TIER_META.pesquisa;
+  const label = t === "pre_piloto" ? `${meta.label} · ${tier?.fwd_progress ?? 0}/${tier?.fwd_required ?? 10}` : meta.label;
+  return <span title={tier?.reason ?? "Faixa de uso ainda não calculada."} className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${TIER_TONE[t] ?? TIER_TONE.pesquisa}`}>{label}</span>;
+}
 function ReadNotice({ failed, empty }: { failed: boolean; empty: boolean }) {
   return failed ? <p role="status" className="py-5 text-sm text-warning">Não foi possível ler os dados desta seção.</p> : empty ? <p className="py-5 text-sm text-muted-foreground">Nenhum registro disponível.</p> : null;
 }
@@ -61,8 +78,11 @@ function Maturidade() {
   const { data } = useSuspenseQuery(options);
   const [all, setAll] = useState(false);
   const [market, setMarket] = useState("all"), [tf, setTf] = useState("all"), [engine, setEngine] = useState("all"), [stage, setStage] = useState("all");
+  const tierBy = new Map(data.tiers.rows.map((t) => [tierKey(t.setup_id, t.engine_version, t.market, t.timeframe), t] as const));
+  const tierOf = (r: { setup_id: string | null; engine_version: string | null; market: string | null; timeframe: string | null }) => tierBy.get(tierKey(r.setup_id, r.engine_version, r.market, r.timeframe));
+  const usable = (t: Tier | undefined) => !!t && t.usage_tier !== "pesquisa";
   const rows = sortMaturity(data.maturity.rows.map((r) => ({ ...r, stage: r.stage ?? "", market: r.market ?? "", timeframe: r.timeframe ?? "", n_hist: r.n_hist == null ? null : Number(r.n_hist) })));
-  const filtered = rows.filter((r) => (all || isProminent(r.stage)) && (market === "all" || market === r.market) && (tf === "all" || tf === r.timeframe) && (engine === "all" || engine === r.engine_version) && (stage === "all" || stage === r.stage));
+  const filtered = rows.filter((r) => (all || isProminent(r.stage) || usable(tierOf(r))) && (market === "all" || market === r.market) && (tf === "all" || tf === r.timeframe) && (engine === "all" || engine === r.engine_version) && (stage === "all" || stage === r.stage));
   const meta = [...rows].sort((a, b) => (b.computed_at ?? "").localeCompare(a.computed_at ?? ""))[0];
   const summaries = summarizeEngine2(data.engine2.rows);
   const qualities = data.quality.rows;
@@ -74,7 +94,7 @@ function Maturidade() {
     <div className="mb-6 flex flex-wrap gap-x-6 gap-y-2 border-y border-border py-3 text-xs text-muted-foreground">
       <span>Data de referência: {meta?.as_of_date ?? "—"}</span><span>Calculado: {meta?.computed_at ? fmtDateTime(meta.computed_at) : "—"}</span><span>Origem: {meta?.trigger ?? "—"}</span>
     </div>
-    <div className="mb-6 grid gap-4 sm:grid-cols-3"><Stat label="Em destaque" value={String(rows.filter((r) => isProminent(r.stage)).length)} tone="text-success" /><Stat label="Em pesquisa" value={String(rows.filter((r) => !isProminent(r.stage)).length)} /><Stat label="Decisões comparadas" value={String(data.engine2.rows.length)} /></div>
+    <div className="mb-6 grid gap-4 sm:grid-cols-4"><Stat label="Em destaque" value={String(rows.filter((r) => isProminent(r.stage)).length)} tone="text-success" /><Stat label="Piloto / pré-piloto" value={`${data.tiers.rows.filter((t) => t.usage_tier === "piloto" || t.usage_tier === "pleno").length} / ${data.tiers.rows.filter((t) => t.usage_tier === "pre_piloto").length}`} tone="text-warning" /><Stat label="Em pesquisa" value={String(rows.filter((r) => !isProminent(r.stage)).length)} /><Stat label="Decisões comparadas" value={String(data.engine2.rows.length)} /></div>
     <Panel title="Maturidade dos setups" action={<div className="flex items-center gap-2 text-xs"><span>{all ? "Todas" : "Destaque"}</span><Switch aria-label="Todas" checked={all} onCheckedChange={setAll} /></div>}>
       <div className="mb-4 flex flex-wrap gap-3">
         <Filter label="Mercado" value={market} onChange={setMarket} items={choices(rows.map((r) => r.market))} />
@@ -84,12 +104,22 @@ function Maturidade() {
       </div>
       <ReadNotice failed={data.maturity.failed} empty={!rows.length} />
       {!data.maturity.failed && rows.length > 0 && !filtered.length && <p className="py-5 text-sm text-muted-foreground">Nenhum setup nos filtros selecionados.</p>}
-      {filtered.length > 0 && <div className="overflow-x-auto"><table aria-label="Maturidade dos setups" className={`${tableClass} min-w-[1800px]`}><thead><tr>{["Setup", "Engine", "Mercado", "TF", "Maturidade", "N hist.", "Média líquida hist.", "IC95 [lo; hi]", "Média stress", "Janelas pos./válidas", "N prospectivo", "Média líquida prospectiva", "dq_flags", "Motivo", "Testes múltiplos"].map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{filtered.map((r, i) => <tr key={r.id ?? i}>
-        <td className="font-mono font-semibold">{r.setup_code ?? "—"}</td><td>{r.engine_version}</td><td>{r.market}</td><td>{r.timeframe}</td><td><MaturityBadge stage={r.stage} reason={r.reason} /></td><td>{number(r.n_hist)}</td>
+      {filtered.length > 0 && <div className="overflow-x-auto"><table aria-label="Maturidade dos setups" className={`${tableClass} min-w-[2100px]`}><thead><tr>{["Setup", "Engine", "Mercado", "TF", "Uso", "Maturidade", "N hist.", "Média líquida hist.", "IC95 [lo; hi]", "Média stress", "Janelas pos./válidas", "N prospectivo", "Média líquida prospectiva", "dq_flags", "Motivo do uso", "Motivo", "Testes múltiplos"].map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{filtered.map((r, i) => <tr key={r.id ?? i}>
+        <td className="font-mono font-semibold">{r.setup_code ?? "—"}</td><td>{r.engine_version}</td><td>{r.market}</td><td>{r.timeframe}</td><td><TierBadge tier={tierOf(r)} /></td><td><MaturityBadge stage={r.stage} reason={r.reason} /></td><td>{number(r.n_hist)}</td>
         <td className={resultTone(r.hist_net_mean_pct)}>{pct(r.hist_net_mean_pct)}</td><td className="whitespace-nowrap">[{pct(r.hist_net_ci_lo_pct)}; {pct(r.hist_net_ci_hi_pct)}]</td><td className={resultTone(r.hist_stress_mean_pct)}>{pct(r.hist_stress_mean_pct)}</td>
-        <td>{number(r.wf_windows_pos)}/{number(r.wf_windows_valid)} · {pct(r.wf_pct_windows_pos)}</td><td>{number(r.n_fwd)}</td><td className={resultTone(r.fwd_net_mean_pct)}>{pct(r.fwd_net_mean_pct)}</td><td className="max-w-60 break-words">{r.dq_flags?.join(", ") || "—"}</td><td className="min-w-64 max-w-80 break-words">{r.reason ?? "—"}</td><td className="min-w-64 max-w-80 break-words">{r.multiple_testing_note ?? "—"}</td>
+        <td>{number(r.wf_windows_pos)}/{number(r.wf_windows_valid)} · {pct(r.wf_pct_windows_pos)}</td><td>{number(r.n_fwd)}</td><td className={resultTone(r.fwd_net_mean_pct)}>{pct(r.fwd_net_mean_pct)}</td><td className="max-w-60 break-words">{r.dq_flags?.join(", ") || "—"}</td><td className="min-w-64 max-w-80 break-words">{tierOf(r)?.reason ?? "Faixa de uso ainda não calculada."}</td><td className="min-w-64 max-w-80 break-words">{r.reason ?? "—"}</td><td className="min-w-64 max-w-80 break-words">{r.multiple_testing_note ?? "—"}</td>
       </tr>)}</tbody></table></div>}
     </Panel>
+    <div className="mt-6"><Panel title="Hold-out (histórico diário nunca visto no sistema)">
+      <p className="mb-3 text-xs text-muted-foreground">Sinais diários do Engine 1.0 antes da 1ª barra que já existiu no sistema (B3: 2024-09-02; EUA: 2022-09-30), após aquecimento de 900 barras. p unilateral da média líquida &gt; 0 com correção de Holm nas {data.holdout.rows[0]?.cells_tested ?? "—"} células. Piloto exige Holm &lt; 0,05, IC95 inferior sob estresse &gt; 0, as duas metades positivas e forward consistente (N ≥ 10).</p>
+      <ReadNotice failed={data.holdout.failed} empty={!data.holdout.rows.length} />
+      {data.holdout.rows.length > 0 && <div className="overflow-x-auto"><table aria-label="Hold-out" className={`${tableClass} min-w-[1200px]`}><thead><tr>{["Setup", "Mercado", "Período", "N", "Média base", "IC95 base", "p", "p Holm", "Média estresse", "IC95 estresse", "Janelas pos./válidas", "1ª / 2ª metade", "Compra / venda"].map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{[...data.holdout.rows].sort((a, b) => (a.market + a.setup_code).localeCompare(b.market + b.setup_code)).map((h) => <tr key={h.id}>
+        <td className="font-mono font-semibold">{h.setup_code}</td><td>{h.market} {h.timeframe}</td><td className="whitespace-nowrap">{h.range_start} → {h.cutoff_date}</td><td>{number(h.n)}</td>
+        <td className={resultTone(h.base_mean_pct)}>{pct(h.base_mean_pct)}</td><td className="whitespace-nowrap">[{pct(h.base_ci_lo_pct)}; {pct(h.base_ci_hi_pct)}]</td><td>{number(h.p_one_sided_base)}</td><td className={Number(h.holm_p_base) < 0.05 ? "text-success" : ""}>{number(h.holm_p_base)}</td>
+        <td className={resultTone(h.stress_mean_pct)}>{pct(h.stress_mean_pct)}</td><td className="whitespace-nowrap">[{pct(h.stress_ci_lo_pct)}; {pct(h.stress_ci_hi_pct)}]</td><td>{number(h.windows_pos)}/{number(h.windows_valid)}</td>
+        <td className="whitespace-nowrap">{pct(h.h1_mean_pct)} ({number(h.h1_n)}) / {pct(h.h2_mean_pct)} ({number(h.h2_n)})</td><td className="whitespace-nowrap">{pct(h.long_mean_pct)} ({number(h.long_n)}) / {pct(h.short_mean_pct)} ({number(h.short_n)})</td>
+      </tr>)}</tbody></table></div>}
+    </Panel></div>
     <div className="mt-6"><Panel title="Engine 1.0 × 2.0 (Shadow)">
       <ReadNotice failed={data.engine2.failed} empty={!summaries.length} />
       {summaries.map((s) => <section key={`${s.market}|${s.mode}`} className="border-t border-border py-4 first:border-t-0">

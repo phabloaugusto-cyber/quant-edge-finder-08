@@ -20,7 +20,16 @@ export async function runPostCycleJobs(nowMs = Date.now()) {
     if (!shouldRunDailyJobs(nowMs, last)) { out.daily = { ran: false, lastCronDate: last }; return out; }
     const dq = await supabaseAdmin.rpc("refresh_data_quality", { p_trigger: "cron" });
     const maturity = await supabaseAdmin.rpc("refresh_setup_maturity", { p_trigger: "cron" });
-    out.daily = { ran: true, dq: dq.error ? { error: dq.error.message } : dq.data, maturity: maturity.error ? { error: maturity.error.message } : maturity.data };
+    // Faixas de uso (tier-1.0) do mesmo recálculo; falha isolada, não afeta o resto.
+    let tiers: unknown = null;
+    const runId = !maturity.error && maturity.data && typeof maturity.data === "object" ? (maturity.data as Record<string, unknown>)["run_id"] : null;
+    if (typeof runId === "string") {
+      try {
+        const { applyUsageTiers } = await import("./tiers.server");
+        tiers = await applyUsageTiers(runId);
+      } catch (e) { tiers = { ok: false, error: msg(e) }; }
+    }
+    out.daily = { ran: true, dq: dq.error ? { error: dq.error.message } : dq.data, maturity: maturity.error ? { error: maturity.error.message } : maturity.data, tiers };
   } catch (e) { out.daily = { ran: false, error: msg(e) }; }
   return out;
 }
