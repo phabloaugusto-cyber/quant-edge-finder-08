@@ -22,6 +22,7 @@ import { Route as AuthenticatedDadosRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedDiscriminacaoRouteImport } from './routes/_authenticated/discriminacao'
 import { Route as AuthenticatedExperimentosRouteImport } from './routes/_authenticated/experimentos'
 import { Route as AuthenticatedFiltroRouteImport } from './routes/_authenticated/filtro'
+import { Route as AuthenticatedMaturidadeRouteImport } from './routes/_authenticated/maturidade'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthenticatedPainelSimplesRouteImport } from './routes/_authenticated/painel-simples'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
@@ -104,6 +105,11 @@ const AuthenticatedExperimentosRoute =
 const AuthenticatedFiltroRoute = AuthenticatedFiltroRouteImport.update({
   id: '/filtro',
   path: '/filtro',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMaturidadeRoute = AuthenticatedMaturidadeRouteImport.update({
+  id: '/maturidade',
+  path: '/maturidade',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
@@ -213,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/discriminacao': typeof AuthenticatedDiscriminacaoRoute
   '/experimentos': typeof AuthenticatedExperimentosRoute
   '/filtro': typeof AuthenticatedFiltroRoute
+  '/maturidade': typeof AuthenticatedMaturidadeRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/painel-simples': typeof AuthenticatedPainelSimplesRoute
   '/performance': typeof AuthenticatedPerformanceRoute
@@ -244,6 +251,7 @@ export interface FileRoutesByTo {
   '/discriminacao': typeof AuthenticatedDiscriminacaoRoute
   '/experimentos': typeof AuthenticatedExperimentosRoute
   '/filtro': typeof AuthenticatedFiltroRoute
+  '/maturidade': typeof AuthenticatedMaturidadeRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/painel-simples': typeof AuthenticatedPainelSimplesRoute
   '/performance': typeof AuthenticatedPerformanceRoute
@@ -277,6 +285,7 @@ export interface FileRoutesById {
   '/_authenticated/discriminacao': typeof AuthenticatedDiscriminacaoRoute
   '/_authenticated/experimentos': typeof AuthenticatedExperimentosRoute
   '/_authenticated/filtro': typeof AuthenticatedFiltroRoute
+  '/_authenticated/maturidade': typeof AuthenticatedMaturidadeRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/_authenticated/painel-simples': typeof AuthenticatedPainelSimplesRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
@@ -310,6 +319,7 @@ export interface FileRouteTypes {
     | '/discriminacao'
     | '/experimentos'
     | '/filtro'
+    | '/maturidade'
     | '/painel'
     | '/painel-simples'
     | '/performance'
@@ -341,6 +351,7 @@ export interface FileRouteTypes {
     | '/discriminacao'
     | '/experimentos'
     | '/filtro'
+    | '/maturidade'
     | '/painel'
     | '/painel-simples'
     | '/performance'
@@ -373,6 +384,7 @@ export interface FileRouteTypes {
     | '/_authenticated/discriminacao'
     | '/_authenticated/experimentos'
     | '/_authenticated/filtro'
+    | '/_authenticated/maturidade'
     | '/_authenticated/painel'
     | '/_authenticated/painel-simples'
     | '/_authenticated/performance'
@@ -496,6 +508,13 @@ declare module '@tanstack/react-router' {
       path: '/filtro'
       fullPath: '/filtro'
       preLoaderRoute: typeof AuthenticatedFiltroRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/maturidade': {
+      id: '/_authenticated/maturidade'
+      path: '/maturidade'
+      fullPath: '/maturidade'
+      preLoaderRoute: typeof AuthenticatedMaturidadeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/painel': {
@@ -631,6 +650,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDiscriminacaoRoute: typeof AuthenticatedDiscriminacaoRoute
   AuthenticatedExperimentosRoute: typeof AuthenticatedExperimentosRoute
   AuthenticatedFiltroRoute: typeof AuthenticatedFiltroRoute
+  AuthenticatedMaturidadeRoute: typeof AuthenticatedMaturidadeRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
   AuthenticatedPainelSimplesRoute: typeof AuthenticatedPainelSimplesRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
@@ -654,6 +674,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDiscriminacaoRoute: AuthenticatedDiscriminacaoRoute,
   AuthenticatedExperimentosRoute: AuthenticatedExperimentosRoute,
   AuthenticatedFiltroRoute: AuthenticatedFiltroRoute,
+  AuthenticatedMaturidadeRoute: AuthenticatedMaturidadeRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
   AuthenticatedPainelSimplesRoute: AuthenticatedPainelSimplesRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,

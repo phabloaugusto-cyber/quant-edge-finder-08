@@ -12,6 +12,7 @@ import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { OpportunityFunnel } from "@/components/opportunity-funnel";
 import { ValidationStatusCard } from "@/components/validation-status";
 import { InfoHint } from "@/components/info-hint";
+import { useMaturityBadges } from "@/components/maturity-badge";
 import { PartialScoreTag } from "@/components/partial-score-tag";
 import { confidenceTone, protectionTone, verdictTone, DEFAULT_CONFIDENCE_RULES } from "@/lib/decision";
 import { isSeriesStale, expectedLastClosedCandle } from "@/lib/market-data/session";
@@ -67,7 +68,7 @@ async function loadDashboard() {
     supabase
       .from("signals")
       .select(
-        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, created_at, price, risk_reward, timeframe, regime, risk_gate_decision, gate_reasons, indicators_snapshot, assets(symbol, name)",
+        "id, score, protection_score, confidence_grade, verdict, sample_size, direction, classification, generated_at, created_at, price, risk_reward, timeframe, regime, risk_gate_decision, gate_reasons, indicators_snapshot, setup_id, engine_version, assets(symbol, name, market)",
       )
       .neq("analysis_mode", "us_forward_validation")
       .order("generated_at", { ascending: false })
@@ -233,6 +234,7 @@ function CohortBadge({ forward }: { forward: boolean }) {
 }
 
 function Painel() {
+  const maturityBadge = useMaturityBadges();
   const { data, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboard });
 
   const bands = data?.bands ?? DEFAULT_BANDS;
@@ -447,6 +449,7 @@ function Painel() {
                           {s.assets?.symbol}
                         </Link>
                         <CohortBadge forward={isForward(s)} />
+                        {maturityBadge(s)}
                       </td>
                       <td className="py-2 text-[11px] text-muted-foreground">
                         <span className="num">{s.timeframe}</span> · {fmtDateTime(s.generated_at)}
@@ -517,6 +520,7 @@ function Painel() {
                       {s.assets?.symbol}
                       <span className="ml-1 text-xs text-muted-foreground">{s.timeframe}</span>
                       <CohortBadge forward={isForward(s)} />
+                        {maturityBadge(s)}
                     </Link>
                     <span className="inline-flex items-center gap-1 text-xs">
                       <GateTag value={s.risk_gate_decision} />
@@ -622,7 +626,7 @@ function Painel() {
               <ul className="space-y-2 text-sm">
                 {signals.slice(0, 6).map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-2">
-                    <span className="num">{s.assets?.symbol}</span>
+                    <span className="num flex flex-wrap items-center gap-2">{s.assets?.symbol}{maturityBadge(s)}</span>
                     <span className="text-xs text-muted-foreground">{fmtDateTime(s.generated_at)}</span>
                     <span className={`num ${scoreTone(Number(s.score), bands)}`}>
                       {fmtNum(Number(s.score), 0)}

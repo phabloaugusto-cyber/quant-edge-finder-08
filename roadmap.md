@@ -63,3 +63,8 @@
 - [x] Pesquisa inicial de sinais no Diagnóstico: força relativa causal contra BOVA11, volume anormal e interação pré-registrada, sem alterar os Engines.
 - [x] Simulação financeira: R$ 100 por oportunidade, custos ajustáveis e comparação com ativo/BOVA11, sem alterar os Engines.
 - [x] Pesquisa de viabilidade após custos na Simulação: três recortes pré-registrados de movimento, força relativa e volume, separados entre Desenvolvimento/OOS.
+
+## Maturidade — somente leitura
+- [x] Criar utilitários e testes de estágios.
+- [x] Acrescentar página, menu e selos informativos.
+- [x] Verificar testes completos, tipos e navegação com leituras reais e falhas isoladas.

@@ -3,6 +3,7 @@ import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Activity, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useMaturityBadges } from "@/components/maturity-badge";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -13,13 +14,14 @@ import { shadowStats } from "@/lib/engine2-shadow";
 import { useQuery } from "@tanstack/react-query";
 
 type Trade = {
+  setup_id: string | null; engine_version: string;
   id: string; asset_id: string; selected_at: string; generated_at: string; closed_at: string | null;
   status: string; direction: string; timeframe: string; decision_status: string;
   capital: number; quantity: number; entry_price: number; stop_price: number | null; target_price: number | null;
   exit_price: number | null; net_result: number | null; estimated_costs: number | null; result_r: number | null;
   gross_result: number | null;
   opportunity_score: number | null; protection_score: number | null; signal_id: string | null; analysis_run_id: string | null;
-  ranking_details: { exit_reason?: string; entry_quote_ts?: string; execution_source?:string; entry_price_source?:string } | null; assets: { symbol: string } | null;
+  ranking_details: { exit_reason?: string; entry_quote_ts?: string; execution_source?:string; entry_price_source?:string } | null; assets: { symbol: string; market: string } | null;
 };
 const usd = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" }).format(n);
 const nyDay = (s: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(s));
@@ -38,7 +40,7 @@ const options = queryOptions({
   queryFn: async () => {
     const trades: Trade[] = [];
     for (let offset = 0; ; offset += 500) {
-      const { data, error } = await supabase.from("virtual_portfolio_trades").select("*, assets(symbol)").eq("portfolio_key", "us_engine_approved").order("selected_at", { ascending: false }).order("id").range(offset, offset + 499);
+      const { data, error } = await supabase.from("virtual_portfolio_trades").select("*, assets(symbol, market)").eq("portfolio_key", "us_engine_approved").order("selected_at", { ascending: false }).order("id").range(offset, offset + 499);
       if (error) throw error;
       trades.push(...((data ?? []) as unknown as Trade[]).map((trade) => repricedTrade(trade, "US")));
       if ((data?.length ?? 0) < 500) break;
@@ -79,6 +81,7 @@ export const Route = createFileRoute("/_authenticated/agora-us")({
 });
 
 function AgoraUs() {
+  const maturityBadge = useMaturityBadges();
   const { data } = useSuspenseQuery(options);
   const [filter, setFilter] = useState("all");
   const [assetFilter, setAssetFilter] = useState("all");
@@ -161,7 +164,7 @@ function AgoraUs() {
       const q = data.quotes[t.asset_id];
       const risk = Math.abs(Number(t.entry_price) - Number(t.stop_price));
       return <article key={t.id} className="border-t border-border py-4">
-        <div className="flex items-center justify-between gap-4"><div><h3 className="font-semibold">{t.assets?.symbol} · {t.direction === "short" ? "Venda" : "Compra"}</h3><p className="text-sm text-muted-foreground">{time(t.selected_at)} NY · {t.timeframe} · {usd(Number(t.capital))}</p></div><div className="text-right"><p className={`font-semibold ${pl === null ? "text-muted-foreground" : tone(pl)}`}>{pl === null ? "Sem resultado confirmado" : usd(pl)}</p><p className="text-xs text-muted-foreground">{t.status === "open" ? "Em andamento · estimado" : t.status === "closed" ? "Encerrada" : "Anulada"}</p></div></div>
+        <div className="flex items-center justify-between gap-4"><div><h3 className="font-semibold">{t.assets?.symbol} · {t.direction === "short" ? "Venda" : "Compra"}</h3>{maturityBadge(t)}<p className="text-sm text-muted-foreground">{time(t.selected_at)} NY · {t.timeframe} · {usd(Number(t.capital))}</p></div><div className="text-right"><p className={`font-semibold ${pl === null ? "text-muted-foreground" : tone(pl)}`}>{pl === null ? "Sem resultado confirmado" : usd(pl)}</p><p className="text-xs text-muted-foreground">{t.status === "open" ? "Em andamento · estimado" : t.status === "closed" ? "Encerrada" : "Anulada"}</p></div></div>
         <details className="mt-3"><summary className="flex cursor-pointer items-center gap-1 text-xs text-muted-foreground">Detalhes <ChevronDown className="size-3" /></summary><dl className="mt-3 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
           <Detail label="Decisão" value={`${t.decision_status} · ${time(t.generated_at)} NY`} /><Detail label="Entrada indicativa" value={usd(Number(t.entry_price))} /><Detail label="Quantidade fracionária" value={Number(t.quantity).toFixed(6)} /><Detail label="Stop / alvo congelados" value={`${usd(Number(t.stop_price))} / ${usd(Number(t.target_price))}`} />
           <Detail label="Fonte da entrada" value={t.ranking_details?.entry_price_source??"Fechamento 15m atrasado · histórico"}/>

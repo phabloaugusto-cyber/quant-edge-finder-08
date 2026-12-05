@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { CalendarDays, ChevronDown, CircleDollarSign, Clock, Info, TrendingDown, TrendingUp, WalletCards } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useMaturityBadges } from "@/components/maturity-badge";
 import { AppShell } from "@/components/app-shell";
 import { fmtDateTime } from "@/lib/quant";
 import { B3_COST_RATE, repricedTrade } from "@/lib/simulation-policy";
@@ -25,6 +26,8 @@ type PortfolioKey = "opportunity_score" | "transparent_ranking" | "engine_approv
 type PortfolioTrade = {
   id: string;
   asset_id: string;
+  setup_id: string | null;
+  engine_version: string;
   portfolio_key: PortfolioKey;
   source_type: "signal" | "rejected";
   direction: "long" | "short" | "none";
@@ -49,7 +52,7 @@ type PortfolioTrade = {
   final_value: number | null;
   outcome: string | null;
   ranking_details: { daytrade_exit?: string; entry_quote_ts?: string; entry_price_source?: string; cancellation_reason?: string } | null;
-  assets: { symbol: string; name: string | null } | null;
+  assets: { symbol: string; name: string | null; market: string } | null;
 };
 
 const PORTFOLIOS: { key: PortfolioKey; name: string; explanation: string }[] = [
@@ -92,7 +95,7 @@ async function loadPortfolios(): Promise<PortfolioSnapshot> {
   const trades: PortfolioTrade[] = [];
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await supabase.from("virtual_portfolio_trades")
-      .select("*, assets(symbol, name)")
+      .select("*, assets(symbol, name, market)")
       .in("portfolio_key", ["opportunity_score", "transparent_ranking", "engine_approved"])
       .order("selected_at", { ascending: false }).order("id").range(offset, offset + 499);
     if (error) throw error;
@@ -160,7 +163,7 @@ function ResultValue({ trade, price }: { trade: PortfolioTrade; price: ObservedP
   );
 }
 
-function SimpleTradeRow({ trade, price }: { trade: PortfolioTrade; price: ObservedPrice | undefined }) {
+function SimpleTradeRow({ trade, price, maturityBadge }: { trade: PortfolioTrade; price: ObservedPrice | undefined; maturityBadge: ReturnType<typeof useMaturityBadges> }) {
   const result = Number(trade.net_result ?? 0);
   const status = trade.status === "open" ? "Em andamento" : trade.status === "cancelled" ? "Anulada" : result > 0 ? "Lucro" : result < 0 ? "Prejuízo" : "Sem alteração";
   const statusTone = trade.status === "open"
@@ -176,6 +179,7 @@ function SimpleTradeRow({ trade, price }: { trade: PortfolioTrade; price: Observ
       <div className="grid grid-cols-[minmax(0,1.25fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-5 sm:grid-cols-[minmax(0,1.25fr)_1fr_1fr_auto] sm:px-6">
         <div className="min-w-0">
           <h3 className="font-wallet-heading text-lg font-semibold text-wallet-ink">{trade.assets?.symbol ?? "Ativo"}</h3>
+          {maturityBadge(trade)}
           <p className="truncate text-sm text-wallet-muted">{trade.assets?.name ?? (trade.direction === "long" ? "Operação de compra" : "Operação de venda")}</p>
         </div>
         <div className="text-right sm:text-left">
@@ -257,7 +261,7 @@ function dailySummaries(rows: PortfolioTrade[]): DailySummary[] {
   }));
 }
 
-function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
+function DailySummarySection({ rows, maturityBadge }: { rows: PortfolioTrade[]; maturityBadge: ReturnType<typeof useMaturityBadges> }) {
   const summaries = dailySummaries(rows);
   const todayKey = dateKey(new Date().toISOString());
 
@@ -329,7 +333,7 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
                     <p className="text-xs font-semibold text-wallet-muted">O que foi feito</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                        {activeStarts.map((trade) => {
-                        return <span key={`${summary.dateKey}-${trade.id}`} className="rounded-full border border-wallet-line bg-wallet-card px-3 py-1.5 text-xs text-wallet-ink">{trade.assets?.symbol ?? "Ativo"} · {brl.format(Number(trade.capital))}</span>;
+                        return <div key={`${summary.dateKey}-${trade.id}`} className="flex flex-wrap items-center gap-2 rounded-full border border-wallet-line bg-wallet-card px-3 py-1.5 text-xs text-wallet-ink">{trade.assets?.symbol ?? "Ativo"} · {brl.format(Number(trade.capital))}{maturityBadge(trade)}</div>;
                       })}
                     </div>
                   </div>
@@ -343,7 +347,7 @@ function DailySummarySection({ rows }: { rows: PortfolioTrade[] }) {
   );
 }
 
-function PortfolioSection({ portfolioKey, name, explanation, rows, prices }: { portfolioKey: PortfolioKey; name: string; explanation: string; rows: PortfolioTrade[]; prices: Record<string, ObservedPrice> }) {
+function PortfolioSection({ portfolioKey, name, explanation, rows, prices, maturityBadge }: { portfolioKey: PortfolioKey; name: string; explanation: string; rows: PortfolioTrade[]; prices: Record<string, ObservedPrice>; maturityBadge: ReturnType<typeof useMaturityBadges> }) {
   const totals = portfolioSummary(rows);
   const visibleRows = [...rows.filter((row) => row.status === "open"), ...rows.filter((row) => row.status === "cancelled"), ...rows.filter((row) => row.status === "closed").slice(0, 5)];
   const resultTone = totals.result > 0 ? "text-wallet-gain" : totals.result < 0 ? "text-wallet-loss" : "text-wallet-ink";
@@ -367,13 +371,14 @@ function PortfolioSection({ portfolioKey, name, explanation, rows, prices }: { p
       <div aria-label={`Operações da ${name}`}>
         {visibleRows.length === 0
           ? <p className="px-6 py-10 text-center text-sm text-wallet-muted">Nenhuma operação registrada nesta carteira.</p>
-           : visibleRows.map((trade) => <SimpleTradeRow key={`${portfolioKey}-${trade.id}`} trade={trade} price={prices[trade.id]} />)}
+           : visibleRows.map((trade) => <SimpleTradeRow key={`${portfolioKey}-${trade.id}`} trade={trade} price={prices[trade.id]} maturityBadge={maturityBadge} />)}
       </div>
     </section>
   );
 }
 
 function Agora() {
+  const maturityBadge = useMaturityBadges();
   const queryClient = useQueryClient();
   const { data, dataUpdatedAt, isPending, error } = useQuery({
     queryKey: ["virtual-portfolios"],
@@ -416,10 +421,11 @@ function Agora() {
                     explanation={portfolio.explanation}
                     rows={(data?.trades ?? []).filter((row) => row.portfolio_key === portfolio.key)}
                     prices={data?.prices ?? {}}
+                    maturityBadge={maturityBadge}
                   />
                 ))}
               </div>
-               <DailySummarySection rows={data?.trades ?? []} />
+               <DailySummarySection rows={data?.trades ?? []} maturityBadge={maturityBadge} />
             </>
           )}
 
