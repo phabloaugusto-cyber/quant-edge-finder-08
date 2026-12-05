@@ -2,6 +2,12 @@ export type ExecutionQuote = { bid: number; ask: number; at: string; receivedAt:
 
 export const EXECUTION_QUOTE_MAX_AGE_MS = 120_000;
 export const EXECUTION_QUOTE_FUTURE_TOLERANCE_MS = 5_000;
+export const EXECUTION_QUOTE_MAX_SPREAD_BPS = 50;
+
+export function executionQuoteSpreadBps(q: { bid: number; ask: number }) {
+  const mid = (q.bid + q.ask) / 2;
+  return mid > 0 ? ((q.ask - q.bid) / mid) * 10000 : Infinity;
+}
 
 export function executionQuoteRejections(q: ExecutionQuote, now: number) {
   const reasons: string[] = [];
@@ -10,6 +16,8 @@ export function executionQuoteRejections(q: ExecutionQuote, now: number) {
 
   if (!Number.isFinite(q.bid) || q.bid <= 0) reasons.push("invalid_bid");
   if (!Number.isFinite(q.ask) || q.ask < q.bid) reasons.push("crossed_or_invalid_ask");
+  if (Number.isFinite(q.bid) && q.bid > 0 && Number.isFinite(q.ask) && q.ask >= q.bid
+    && executionQuoteSpreadBps(q) > EXECUTION_QUOTE_MAX_SPREAD_BPS) reasons.push("wide_spread");
   if (!Number.isFinite(quoteAt)) {
     reasons.push("invalid_quote_timestamp");
   } else {

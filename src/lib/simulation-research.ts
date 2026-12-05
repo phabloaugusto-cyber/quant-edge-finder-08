@@ -10,6 +10,7 @@ type RecordRow = {
   generated_at: string; entry_price: number; stop_price: number | null; target_price: number | null;
   capital: number; gross_result: number | null; estimated_costs: number | null; net_result: number | null;
   status: string; signal_id: string | null; atr: number | null; decisionPrice: number;
+  ranking_details?: unknown;
 };
 export type ResearchSummary = { n: number; closed: number; unresolved: number; excluded: number; wins: number; losses: number; gross: number; costs: number; net: number; oldNet: number };
 const empty = (): ResearchSummary => ({ n:0, closed:0, unresolved:0, excluded:0, wins:0, losses:0, gross:0, costs:0, net:0, oldNet:0 });
@@ -19,7 +20,8 @@ export function costSummary(rows: RecordRow[], market: string): ResearchSummary 
     if (r.status !== "closed" || r.gross_result === null) { if(r.status === "open") s.unresolved++; else s.excluded++; continue; }
     const cost = simulationCosts(Number(r.capital), market), gross = Number(r.gross_result), net = gross - cost;
     s.closed++; s.gross += gross; s.costs += cost; s.net += net;
-    s.oldNet += r.net_result === null ? gross - Number(r.capital) * LEGACY_COST_RATE : Number(r.net_result);
+    const legacyNet = object(object(r.ranking_details)["data_correction_20261205"])["legacy_net_result"];
+    s.oldNet += typeof legacyNet === "number" ? legacyNet : r.net_result === null ? gross - Number(r.capital) * LEGACY_COST_RATE : Number(r.net_result);
     if (net > 0) s.wins++; else if(net < 0) s.losses++;
   }
   return s;
@@ -41,7 +43,7 @@ export async function loadSimulationResearch(market:Market, source:Source) {
   const runId=market==="US"?"c7a0f9ad-ba63-47f8-bd13-51d0036c2c31":"4623b899-01e0-477e-9d52-f0c0898c19ae";
   const provider=source==="historical"&&market==="US"?"firstrate_csv":market==="US"?"yahoo_finance_us":"yahoo_finance";
   if(source==="agora") {
-    const trades=await paged((from,to)=>supabase.from("virtual_portfolio_trades").select("id,asset_id,direction,decision_status,selected_at,generated_at,entry_price,stop_price,target_price,capital,gross_result,estimated_costs,net_result,status,signal_id").eq("portfolio_key",market==="US"?"us_engine_approved":"engine_approved").order("selected_at").order("id").range(from,to));
+    const trades=await paged((from,to)=>supabase.from("virtual_portfolio_trades").select("id,asset_id,direction,decision_status,selected_at,generated_at,entry_price,stop_price,target_price,capital,gross_result,estimated_costs,net_result,status,signal_id,ranking_details").eq("portfolio_key",market==="US"?"us_engine_approved":"engine_approved").order("selected_at").order("id").range(from,to));
     const signalIds=[...new Set(trades.map(t=>t.signal_id).filter((id):id is string=>id!==null))];
     const snapshots=new Map<string,{atr:number|null;price:number}>();
     for(let offset=0;offset<signalIds.length;offset+=100) {

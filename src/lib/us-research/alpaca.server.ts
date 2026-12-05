@@ -4,6 +4,8 @@ import { usClock } from "./live-policy";
 import {
   executionQuoteRejections,
   executionExitPrice,
+  executionQuoteSpreadBps,
+  EXECUTION_QUOTE_MAX_SPREAD_BPS,
 } from "./execution-policy";
 import { calendarSession, type AlpacaCalendarDay } from "./market-calendar";
 import { simulationCosts } from "../simulation-policy";
@@ -275,6 +277,7 @@ export async function settleAlpacaPositions(now = Date.now()) {
     const closeAt = researchSessionClose(usClock(Date.parse(trade.selected_at)).day, "US");
 
     for (const q of quotes ?? []) {
+      if (executionQuoteSpreadBps({ bid: Number(q.bid), ask: Number(q.ask) }) > EXECUTION_QUOTE_MAX_SPREAD_BPS) continue;
       const price = executionExitPrice(
         { bid: Number(q.bid), ask: Number(q.ask), at: q.quote_at, receivedAt: q.received_at },
         trade.direction,

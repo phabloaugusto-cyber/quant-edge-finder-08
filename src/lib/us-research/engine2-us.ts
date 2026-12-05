@@ -3,6 +3,7 @@
 import { ENGINE2_START, ENGINE2_US_FROM_MINUTE, engine2SetupAllowed, intrabarTrailExit } from "../engine2-shadow";
 import { simulationCosts } from "../simulation-policy";
 import { US_CAPITAL, US_CLOSE_MIN, usClock } from "./live-policy";
+import { executionQuoteSpreadBps, EXECUTION_QUOTE_MAX_SPREAD_BPS } from "./execution-policy";
 
 export type E2Signal = { id: string; assetId: string; createdAt: string; direction: "long" | "short"; stop: number; target: number; setup: string | null };
 export type E2Quote = { quoteAt: string; bid: number; ask: number };
@@ -52,7 +53,7 @@ export async function loadEngine2Us() {
     for (let from = 0; ; from += 1000) {
       const { data, error: e } = await supabase.from("us_execution_quotes").select("quote_at,bid,ask").eq("asset_id", id).gte("quote_at", ENGINE2_START).order("quote_at").range(from, from + 999);
       if (e) throw e;
-      rows.push(...(data ?? []).map((q) => ({ quoteAt: q.quote_at, bid: Number(q.bid), ask: Number(q.ask) })));
+      rows.push(...(data ?? []).filter((q) => !(executionQuoteSpreadBps({ bid: Number(q.bid), ask: Number(q.ask) }) > EXECUTION_QUOTE_MAX_SPREAD_BPS)).map((q) => ({ quoteAt: q.quote_at, bid: Number(q.bid), ask: Number(q.ask) })));
       if ((data?.length ?? 0) < 1000) break;
     }
     quotes.set(id, rows);

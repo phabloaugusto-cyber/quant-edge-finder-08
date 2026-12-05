@@ -9,6 +9,11 @@ import {
 const now = Date.parse("2026-11-20T15:00:00Z");
 const q = { bid: 100, ask: 100.02, at: "2026-11-20T14:59:58Z", receivedAt: "2026-11-20T15:00:00Z" };
 
+test("rejects the abnormal SPY spread but accepts a normal spread", () => {
+  expect(executionQuoteRejections({ ...q, bid: 704.72, ask: 748.87 }, now)).toContain("wide_spread");
+  expect(executionQuoteRejections({ ...q, bid: 728.74, ask: 728.78 }, now)).not.toContain("wide_spread");
+});
+
 test("paper entry uses ask for buy and bid for short, not a delayed candle", () => {
   expect(executionEntryPrice(q, "long")).toBe(100.02);
   expect(executionEntryPrice(q, "short")).toBe(100);
