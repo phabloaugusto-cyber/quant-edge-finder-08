@@ -26,6 +26,7 @@ export type Database = {
           signal_id: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           asset_id?: string | null
           created_at?: string
@@ -69,7 +70,7 @@ export type Database = {
         Row: {
           approved: number
           combinations_analyzed: number
-          details: Json
+          details: NonNullable<Json>
           engine_version: string
           error: string | null
           finished_at: string | null
@@ -84,10 +85,11 @@ export type Database = {
           trigger: string
           valid_setups: number
         }
+        ComputedFields: never
         Insert: {
           approved?: number
           combinations_analyzed?: number
-          details?: Json
+          details?: NonNullable<Json>
           engine_version: string
           error?: string | null
           finished_at?: string | null
@@ -105,7 +107,7 @@ export type Database = {
         Update: {
           approved?: number
           combinations_analyzed?: number
-          details?: Json
+          details?: NonNullable<Json>
           engine_version?: string
           error?: string | null
           finished_at?: string | null
@@ -128,7 +130,7 @@ export type Database = {
           candles_total: number
           consecutive_failures: number
           created_at: string
-          gap_details: Json
+          gap_details: NonNullable<Json>
           gaps_detected: number
           id: string
           is_stale: boolean
@@ -142,12 +144,13 @@ export type Database = {
           timeframe: Database["public"]["Enums"]["timeframe"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           asset_id: string
           candles_total?: number
           consecutive_failures?: number
           created_at?: string
-          gap_details?: Json
+          gap_details?: NonNullable<Json>
           gaps_detected?: number
           id?: string
           is_stale?: boolean
@@ -166,7 +169,7 @@ export type Database = {
           candles_total?: number
           consecutive_failures?: number
           created_at?: string
-          gap_details?: Json
+          gap_details?: NonNullable<Json>
           gaps_detected?: number
           id?: string
           is_stale?: boolean
@@ -202,6 +205,7 @@ export type Database = {
           series_id: string | null
           weight: number
         }
+        ComputedFields: never
         Insert: {
           asset_id: string
           created_at?: string
@@ -261,6 +265,7 @@ export type Database = {
           symbol: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string
@@ -287,6 +292,70 @@ export type Database = {
         }
         Relationships: []
       }
+      backtest_canonical_cells: {
+        Row: {
+          asset_id: string
+          backtest_run_id: string
+          chosen_at: string
+          engine_version: string
+          first_signal_at: string | null
+          id: string
+          last_signal_at: string | null
+          market: string
+          n_candidate_runs: number
+          n_primary: number
+          n_rows: number
+          selection_rule: string
+          timeframe: Database["public"]["Enums"]["timeframe"]
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          backtest_run_id: string
+          chosen_at?: string
+          engine_version: string
+          first_signal_at?: string | null
+          id?: string
+          last_signal_at?: string | null
+          market: string
+          n_candidate_runs: number
+          n_primary: number
+          n_rows: number
+          selection_rule: string
+          timeframe: Database["public"]["Enums"]["timeframe"]
+        }
+        Update: {
+          asset_id?: string
+          backtest_run_id?: string
+          chosen_at?: string
+          engine_version?: string
+          first_signal_at?: string | null
+          id?: string
+          last_signal_at?: string | null
+          market?: string
+          n_candidate_runs?: number
+          n_primary?: number
+          n_rows?: number
+          selection_rule?: string
+          timeframe?: Database["public"]["Enums"]["timeframe"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "backtest_canonical_cells_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "backtest_canonical_cells_backtest_run_id_fkey"
+            columns: ["backtest_run_id"]
+            isOneToOne: false
+            referencedRelation: "backtest_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       backtest_results: {
         Row: {
           avg_loss: number | null
@@ -295,7 +364,7 @@ export type Database = {
           bucket_key: string | null
           bucket_type: string
           cumulative_return: number | null
-          details: Json
+          details: NonNullable<Json>
           expectancy: number | null
           id: number
           max_drawdown: number | null
@@ -311,6 +380,7 @@ export type Database = {
           trades: number
           win_rate: number | null
         }
+        ComputedFields: never
         Insert: {
           avg_loss?: number | null
           avg_win?: number | null
@@ -318,7 +388,7 @@ export type Database = {
           bucket_key?: string | null
           bucket_type?: string
           cumulative_return?: number | null
-          details?: Json
+          details?: NonNullable<Json>
           expectancy?: number | null
           id?: number
           max_drawdown?: number | null
@@ -341,7 +411,7 @@ export type Database = {
           bucket_key?: string | null
           bucket_type?: string
           cumulative_return?: number | null
-          details?: Json
+          details?: NonNullable<Json>
           expectancy?: number | null
           id?: number
           max_drawdown?: number | null
@@ -379,19 +449,20 @@ export type Database = {
           error: string | null
           id: string
           label: string
-          limitations: Json
+          limitations: NonNullable<Json>
           oos_start: string | null
           period_end: string
           period_start: string
-          progress: Json
+          progress: NonNullable<Json>
           quality_mode: string
           stage: string
           status: string
           symbols: string[]
           timeframes: string[]
-          totals: Json
+          totals: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cells_done?: number
           cells_total?: number
@@ -403,17 +474,17 @@ export type Database = {
           error?: string | null
           id?: string
           label: string
-          limitations?: Json
+          limitations?: NonNullable<Json>
           oos_start?: string | null
           period_end: string
           period_start: string
-          progress?: Json
+          progress?: NonNullable<Json>
           quality_mode?: string
           stage?: string
           status?: string
           symbols?: string[]
           timeframes?: string[]
-          totals?: Json
+          totals?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -427,20 +498,129 @@ export type Database = {
           error?: string | null
           id?: string
           label?: string
-          limitations?: Json
+          limitations?: NonNullable<Json>
           oos_start?: string | null
           period_end?: string
           period_start?: string
-          progress?: Json
+          progress?: NonNullable<Json>
           quality_mode?: string
           stage?: string
           status?: string
           symbols?: string[]
           timeframes?: string[]
-          totals?: Json
+          totals?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
+      }
+      backtest_windows: {
+        Row: {
+          avg_r: number | null
+          computed_at: string
+          data_flags: string[]
+          gross_mean_pct: number | null
+          gross_sd_pct: number | null
+          hit_rate_net_pct: number | null
+          id: string
+          is_oos_engine2: boolean
+          max_dd_pts: number | null
+          n_closed: number
+          n_crosses_boundary: number
+          n_embargo_dropped: number
+          n_independent: number
+          n_raw: number
+          net_policy_ci_hi_pct: number | null
+          net_policy_ci_lo_pct: number | null
+          net_policy_mean_pct: number | null
+          net_policy_sd_pct: number | null
+          net_stress_ci_lo_pct: number | null
+          net_stress_mean_pct: number | null
+          profit_factor_net: number | null
+          segment_id: number
+          setup_id: string
+          wf_run_id: string
+          window_end: string
+          window_idx: number
+          window_start: string
+          window_valid: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          avg_r?: number | null
+          computed_at?: string
+          data_flags?: string[]
+          gross_mean_pct?: number | null
+          gross_sd_pct?: number | null
+          hit_rate_net_pct?: number | null
+          id?: string
+          is_oos_engine2?: boolean
+          max_dd_pts?: number | null
+          n_closed?: number
+          n_crosses_boundary?: number
+          n_embargo_dropped?: number
+          n_independent?: number
+          n_raw?: number
+          net_policy_ci_hi_pct?: number | null
+          net_policy_ci_lo_pct?: number | null
+          net_policy_mean_pct?: number | null
+          net_policy_sd_pct?: number | null
+          net_stress_ci_lo_pct?: number | null
+          net_stress_mean_pct?: number | null
+          profit_factor_net?: number | null
+          segment_id?: number
+          setup_id: string
+          wf_run_id: string
+          window_end: string
+          window_idx: number
+          window_start: string
+          window_valid?: boolean
+        }
+        Update: {
+          avg_r?: number | null
+          computed_at?: string
+          data_flags?: string[]
+          gross_mean_pct?: number | null
+          gross_sd_pct?: number | null
+          hit_rate_net_pct?: number | null
+          id?: string
+          is_oos_engine2?: boolean
+          max_dd_pts?: number | null
+          n_closed?: number
+          n_crosses_boundary?: number
+          n_embargo_dropped?: number
+          n_independent?: number
+          n_raw?: number
+          net_policy_ci_hi_pct?: number | null
+          net_policy_ci_lo_pct?: number | null
+          net_policy_mean_pct?: number | null
+          net_policy_sd_pct?: number | null
+          net_stress_ci_lo_pct?: number | null
+          net_stress_mean_pct?: number | null
+          profit_factor_net?: number | null
+          segment_id?: number
+          setup_id?: string
+          wf_run_id?: string
+          window_end?: string
+          window_idx?: number
+          window_start?: string
+          window_valid?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "backtest_windows_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "backtest_windows_wf_run_id_fkey"
+            columns: ["wf_run_id"]
+            isOneToOne: false
+            referencedRelation: "wf_runs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       backtests: {
         Row: {
@@ -448,19 +628,20 @@ export type Database = {
           engine_version: string
           id: string
           name: string
-          params: Json
+          params: NonNullable<Json>
           period_end: string | null
           period_start: string | null
           sample_type: string
           setup_id: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           engine_version?: string
           id?: string
           name: string
-          params?: Json
+          params?: NonNullable<Json>
           period_end?: string | null
           period_start?: string | null
           sample_type?: string
@@ -472,7 +653,7 @@ export type Database = {
           engine_version?: string
           id?: string
           name?: string
-          params?: Json
+          params?: NonNullable<Json>
           period_end?: string | null
           period_start?: string | null
           sample_type?: string
@@ -500,7 +681,7 @@ export type Database = {
           created_at: string
           decision_created_at: string | null
           decision_status: string
-          details: Json
+          details: NonNullable<Json>
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           entry_price: number
@@ -528,7 +709,7 @@ export type Database = {
           regime: Database["public"]["Enums"]["regime_type"] | null
           rejected_candidate_id: string | null
           result_r: number | null
-          returns_by_horizon: Json
+          returns_by_horizon: NonNullable<Json>
           risk_per_unit: number | null
           sample_cohort: string
           sample_size: number
@@ -542,6 +723,7 @@ export type Database = {
           timeframe: Database["public"]["Enums"]["timeframe"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           analysis_mode?: string
           asset_id: string
@@ -552,7 +734,7 @@ export type Database = {
           created_at?: string
           decision_created_at?: string | null
           decision_status: string
-          details?: Json
+          details?: NonNullable<Json>
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           entry_price: number
@@ -580,7 +762,7 @@ export type Database = {
           regime?: Database["public"]["Enums"]["regime_type"] | null
           rejected_candidate_id?: string | null
           result_r?: number | null
-          returns_by_horizon?: Json
+          returns_by_horizon?: NonNullable<Json>
           risk_per_unit?: number | null
           sample_cohort?: string
           sample_size?: number
@@ -604,7 +786,7 @@ export type Database = {
           created_at?: string
           decision_created_at?: string | null
           decision_status?: string
-          details?: Json
+          details?: NonNullable<Json>
           direction?: Database["public"]["Enums"]["trade_direction"]
           engine_version?: string
           entry_price?: number
@@ -632,7 +814,7 @@ export type Database = {
           regime?: Database["public"]["Enums"]["regime_type"] | null
           rejected_candidate_id?: string | null
           result_r?: number | null
-          returns_by_horizon?: Json
+          returns_by_horizon?: NonNullable<Json>
           risk_per_unit?: number | null
           sample_cohort?: string
           sample_size?: number
@@ -706,6 +888,7 @@ export type Database = {
           ts: string
           volume: number
         }
+        ComputedFields: never
         Insert: {
           asset_id: string
           close: number
@@ -744,10 +927,64 @@ export type Database = {
           },
         ]
       }
+      candles_history: {
+        Row: {
+          asset_id: string
+          close: number
+          created_at: string
+          high: number
+          id: number
+          ingested_at: string
+          low: number
+          open: number
+          provider: string | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          ts: string
+          volume: number
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          close: number
+          created_at?: string
+          high: number
+          id?: number
+          ingested_at?: string
+          low: number
+          open: number
+          provider?: string | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          ts: string
+          volume?: number
+        }
+        Update: {
+          asset_id?: string
+          close?: number
+          created_at?: string
+          high?: number
+          id?: number
+          ingested_at?: string
+          low?: number
+          open?: number
+          provider?: string | null
+          timeframe?: Database["public"]["Enums"]["timeframe"]
+          ts?: string
+          volume?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "candles_history_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       data_providers: {
         Row: {
           base_url: string | null
-          capabilities: Json
+          capabilities: NonNullable<Json>
           code: string
           created_at: string
           id: string
@@ -758,9 +995,10 @@ export type Database = {
           priority: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           base_url?: string | null
-          capabilities?: Json
+          capabilities?: NonNullable<Json>
           code: string
           created_at?: string
           id?: string
@@ -773,7 +1011,7 @@ export type Database = {
         }
         Update: {
           base_url?: string | null
-          capabilities?: Json
+          capabilities?: NonNullable<Json>
           code?: string
           created_at?: string
           id?: string
@@ -795,12 +1033,13 @@ export type Database = {
           forecast_value: number | null
           id: string
           importance: string
-          metadata: Json
+          metadata: NonNullable<Json>
           previous_value: number | null
           scheduled_at: string
           source: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           actual_value?: number | null
           code?: string | null
@@ -809,7 +1048,7 @@ export type Database = {
           forecast_value?: number | null
           id?: string
           importance?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           previous_value?: number | null
           scheduled_at: string
           source?: string | null
@@ -823,7 +1062,7 @@ export type Database = {
           forecast_value?: number | null
           id?: string
           importance?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           previous_value?: number | null
           scheduled_at?: string
           source?: string | null
@@ -834,7 +1073,7 @@ export type Database = {
       engine_health: {
         Row: {
           computed_at: string
-          details: Json
+          details: NonNullable<Json>
           engine_version: string
           environment: string
           expectancy: number | null
@@ -849,9 +1088,10 @@ export type Database = {
           strategy_id: string | null
           win_rate: number | null
         }
+        ComputedFields: never
         Insert: {
           computed_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           engine_version: string
           environment: string
           expectancy?: number | null
@@ -868,7 +1108,7 @@ export type Database = {
         }
         Update: {
           computed_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           engine_version?: string
           environment?: string
           expectancy?: number | null
@@ -902,7 +1142,7 @@ export type Database = {
       }
       engine_versions: {
         Row: {
-          config: Json
+          config: NonNullable<Json>
           created_at: string
           frozen_at: string
           is_active: boolean
@@ -912,8 +1152,9 @@ export type Database = {
           validation_started_at: string
           version: string
         }
+        ComputedFields: never
         Insert: {
-          config?: Json
+          config?: NonNullable<Json>
           created_at?: string
           frozen_at?: string
           is_active?: boolean
@@ -924,7 +1165,7 @@ export type Database = {
           version: string
         }
         Update: {
-          config?: Json
+          config?: NonNullable<Json>
           created_at?: string
           frozen_at?: string
           is_active?: boolean
@@ -936,6 +1177,209 @@ export type Database = {
         }
         Relationships: []
       }
+      engine2_signal_results: {
+        Row: {
+          asset_id: string
+          computed_at: string
+          cost_rate_round_trip: number
+          decided_at: string
+          direction: string
+          e2_allowed: boolean
+          e2_block_reason: string | null
+          engine2_version: string
+          entered_at: string | null
+          entry_price: number | null
+          episode_id: string | null
+          episode_role: string | null
+          evidence: string
+          exit1_at: string | null
+          exit1_price: number | null
+          exit1_reason: string | null
+          exit2_at: string | null
+          exit2_price: number | null
+          exit2_reason: string | null
+          gross_ret1: number | null
+          gross_ret2: number | null
+          id: string
+          is_in_sample: boolean
+          market: string
+          max_gap_pct: number | null
+          mode: string
+          net_ret1: number | null
+          net_ret2: number | null
+          outcome_id: string | null
+          result_r1: number | null
+          result_r2: number | null
+          rule_params: NonNullable<Json>
+          setup_id: string | null
+          source_signal_id: string
+          spread_bps_est: number | null
+          status: string
+          stop_price: number | null
+          target_price: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          computed_at?: string
+          cost_rate_round_trip: number
+          decided_at: string
+          direction: string
+          e2_allowed: boolean
+          e2_block_reason?: string | null
+          engine2_version?: string
+          entered_at?: string | null
+          entry_price?: number | null
+          episode_id?: string | null
+          episode_role?: string | null
+          evidence: string
+          exit1_at?: string | null
+          exit1_price?: number | null
+          exit1_reason?: string | null
+          exit2_at?: string | null
+          exit2_price?: number | null
+          exit2_reason?: string | null
+          gross_ret1?: number | null
+          gross_ret2?: number | null
+          id?: string
+          is_in_sample: boolean
+          market: string
+          max_gap_pct?: number | null
+          mode: string
+          net_ret1?: number | null
+          net_ret2?: number | null
+          outcome_id?: string | null
+          result_r1?: number | null
+          result_r2?: number | null
+          rule_params: NonNullable<Json>
+          setup_id?: string | null
+          source_signal_id: string
+          spread_bps_est?: number | null
+          status: string
+          stop_price?: number | null
+          target_price?: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"]
+        }
+        Update: {
+          asset_id?: string
+          computed_at?: string
+          cost_rate_round_trip?: number
+          decided_at?: string
+          direction?: string
+          e2_allowed?: boolean
+          e2_block_reason?: string | null
+          engine2_version?: string
+          entered_at?: string | null
+          entry_price?: number | null
+          episode_id?: string | null
+          episode_role?: string | null
+          evidence?: string
+          exit1_at?: string | null
+          exit1_price?: number | null
+          exit1_reason?: string | null
+          exit2_at?: string | null
+          exit2_price?: number | null
+          exit2_reason?: string | null
+          gross_ret1?: number | null
+          gross_ret2?: number | null
+          id?: string
+          is_in_sample?: boolean
+          market?: string
+          max_gap_pct?: number | null
+          mode?: string
+          net_ret1?: number | null
+          net_ret2?: number | null
+          outcome_id?: string | null
+          result_r1?: number | null
+          result_r2?: number | null
+          rule_params?: NonNullable<Json>
+          setup_id?: string | null
+          source_signal_id?: string
+          spread_bps_est?: number | null
+          status?: string
+          stop_price?: number | null
+          target_price?: number | null
+          timeframe?: Database["public"]["Enums"]["timeframe"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "engine2_signal_results_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engine2_signal_results_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "candidate_outcomes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engine2_signal_results_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "v_candidate_outcomes_canonical"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engine2_signal_results_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engine2_signal_results_source_signal_id_fkey"
+            columns: ["source_signal_id"]
+            isOneToOne: false
+            referencedRelation: "signals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      execution_cost_policy: {
+        Row: {
+          cost_rate_round_trip: number
+          created_at: string
+          extra_spread_bps_round_trip: number
+          id: string
+          market: string
+          note: string | null
+          scenario: string
+          spread_source: string | null
+          valid_from: string
+          valid_to: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cost_rate_round_trip: number
+          created_at?: string
+          extra_spread_bps_round_trip?: number
+          id?: string
+          market: string
+          note?: string | null
+          scenario: string
+          spread_source?: string | null
+          valid_from: string
+          valid_to?: string | null
+        }
+        Update: {
+          cost_rate_round_trip?: number
+          created_at?: string
+          extra_spread_bps_round_trip?: number
+          id?: string
+          market?: string
+          note?: string | null
+          scenario?: string
+          spread_source?: string | null
+          valid_from?: string
+          valid_to?: string | null
+        }
+        Relationships: []
+      }
       external_series: {
         Row: {
           code: string
@@ -943,20 +1387,21 @@ export type Database = {
           id: string
           is_active: boolean
           kind: string
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string
           provider: string | null
           provider_symbol: string | null
           unit: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
           id?: string
           is_active?: boolean
           kind?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name: string
           provider?: string | null
           provider_symbol?: string | null
@@ -969,7 +1414,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           kind?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string
           provider?: string | null
           provider_symbol?: string | null
@@ -982,15 +1427,16 @@ export type Database = {
         Row: {
           created_at: string
           id: number
-          metadata: Json
+          metadata: NonNullable<Json>
           series_id: string
           ts: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: number
-          metadata?: Json
+          metadata?: NonNullable<Json>
           series_id: string
           ts: string
           value: number
@@ -998,7 +1444,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: number
-          metadata?: Json
+          metadata?: NonNullable<Json>
           series_id?: string
           ts?: string
           value?: number
@@ -1020,21 +1466,22 @@ export type Database = {
           computed_at: string
           created_at: string
           id: number
-          params: Json
+          params: NonNullable<Json>
           timeframe: Database["public"]["Enums"]["timeframe"]
           ts: string
-          values: Json
+          values: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           asset_id: string
           calc_version?: string
           computed_at?: string
           created_at?: string
           id?: number
-          params?: Json
+          params?: NonNullable<Json>
           timeframe: Database["public"]["Enums"]["timeframe"]
           ts: string
-          values?: Json
+          values?: NonNullable<Json>
         }
         Update: {
           asset_id?: string
@@ -1042,10 +1489,10 @@ export type Database = {
           computed_at?: string
           created_at?: string
           id?: number
-          params?: Json
+          params?: NonNullable<Json>
           timeframe?: Database["public"]["Enums"]["timeframe"]
           ts?: string
-          values?: Json
+          values?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -1063,7 +1510,7 @@ export type Database = {
           candles_fetched: number
           candles_inserted: number
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           duplicates_skipped: number
           duration_ms: number | null
           error: string | null
@@ -1076,12 +1523,13 @@ export type Database = {
           timeframe: Database["public"]["Enums"]["timeframe"] | null
           trigger: string
         }
+        ComputedFields: never
         Insert: {
           asset_id?: string | null
           candles_fetched?: number
           candles_inserted?: number
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           duplicates_skipped?: number
           duration_ms?: number | null
           error?: string | null
@@ -1099,7 +1547,7 @@ export type Database = {
           candles_fetched?: number
           candles_inserted?: number
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           duplicates_skipped?: number
           duration_ms?: number | null
           error?: string | null
@@ -1127,18 +1575,19 @@ export type Database = {
           asset_id: string | null
           confidence: number
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           id: number
           regime: Database["public"]["Enums"]["regime_type"]
           scope: string
           timeframe: Database["public"]["Enums"]["timeframe"]
           ts: string
         }
+        ComputedFields: never
         Insert: {
           asset_id?: string | null
           confidence?: number
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: number
           regime: Database["public"]["Enums"]["regime_type"]
           scope?: string
@@ -1149,7 +1598,7 @@ export type Database = {
           asset_id?: string | null
           confidence?: number
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: number
           regime?: Database["public"]["Enums"]["regime_type"]
           scope?: string
@@ -1172,7 +1621,7 @@ export type Database = {
           closed_at: string | null
           closed_reason: string | null
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           id: string
@@ -1186,12 +1635,13 @@ export type Database = {
           timeframe: Database["public"]["Enums"]["timeframe"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           asset_id: string
           closed_at?: string | null
           closed_reason?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           id?: string
@@ -1210,7 +1660,7 @@ export type Database = {
           closed_at?: string | null
           closed_reason?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           direction?: Database["public"]["Enums"]["trade_direction"]
           engine_version?: string
           id?: string
@@ -1265,6 +1715,7 @@ export type Database = {
           target_price: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           asset_id: string
           closed_at?: string | null
@@ -1332,16 +1783,17 @@ export type Database = {
         Row: {
           computed_at: string
           id: number
-          metrics: Json
+          metrics: NonNullable<Json>
           period_end: string | null
           period_start: string | null
           scope: string
           scope_key: string | null
         }
+        ComputedFields: never
         Insert: {
           computed_at?: string
           id?: number
-          metrics?: Json
+          metrics?: NonNullable<Json>
           period_end?: string | null
           period_start?: string | null
           scope?: string
@@ -1350,7 +1802,7 @@ export type Database = {
         Update: {
           computed_at?: string
           id?: number
-          metrics?: Json
+          metrics?: NonNullable<Json>
           period_end?: string | null
           period_start?: string | null
           scope?: string
@@ -1366,6 +1818,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -1411,6 +1864,7 @@ export type Database = {
           target_price: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           actual_entry: number
           asset_id: string
@@ -1501,7 +1955,7 @@ export type Database = {
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           evaluated_at: string | null
-          evaluation_details: Json
+          evaluation_details: NonNullable<Json>
           generated_at: string
           hypothetical_exit_price: number | null
           hypothetical_hit_stop: boolean | null
@@ -1509,9 +1963,9 @@ export type Database = {
           hypothetical_result_r: number | null
           hypothetical_was_correct: boolean | null
           id: string
-          indicators_snapshot: Json
+          indicators_snapshot: NonNullable<Json>
           opportunity_score: number
-          params_snapshot: Json
+          params_snapshot: NonNullable<Json>
           price: number
           protection_score: number | null
           regime: Database["public"]["Enums"]["regime_type"] | null
@@ -1524,6 +1978,7 @@ export type Database = {
           target_price: number | null
           timeframe: Database["public"]["Enums"]["timeframe"]
         }
+        ComputedFields: never
         Insert: {
           analysis_mode?: string
           analysis_run_id?: string | null
@@ -1533,7 +1988,7 @@ export type Database = {
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           evaluated_at?: string | null
-          evaluation_details?: Json
+          evaluation_details?: NonNullable<Json>
           generated_at?: string
           hypothetical_exit_price?: number | null
           hypothetical_hit_stop?: boolean | null
@@ -1541,9 +1996,9 @@ export type Database = {
           hypothetical_result_r?: number | null
           hypothetical_was_correct?: boolean | null
           id?: string
-          indicators_snapshot?: Json
+          indicators_snapshot?: NonNullable<Json>
           opportunity_score?: number
-          params_snapshot?: Json
+          params_snapshot?: NonNullable<Json>
           price: number
           protection_score?: number | null
           regime?: Database["public"]["Enums"]["regime_type"] | null
@@ -1565,7 +2020,7 @@ export type Database = {
           direction?: Database["public"]["Enums"]["trade_direction"]
           engine_version?: string
           evaluated_at?: string | null
-          evaluation_details?: Json
+          evaluation_details?: NonNullable<Json>
           generated_at?: string
           hypothetical_exit_price?: number | null
           hypothetical_hit_stop?: boolean | null
@@ -1573,9 +2028,9 @@ export type Database = {
           hypothetical_result_r?: number | null
           hypothetical_was_correct?: boolean | null
           id?: string
-          indicators_snapshot?: Json
+          indicators_snapshot?: NonNullable<Json>
           opportunity_score?: number
-          params_snapshot?: Json
+          params_snapshot?: NonNullable<Json>
           price?: number
           protection_score?: number | null
           regime?: Database["public"]["Enums"]["regime_type"] | null
@@ -1619,7 +2074,7 @@ export type Database = {
           correlation_exposure: number | null
           created_at: string
           decision: Database["public"]["Enums"]["gate_decision"]
-          details: Json
+          details: NonNullable<Json>
           id: string
           liquidity_score: number | null
           reasons: string[]
@@ -1630,13 +2085,14 @@ export type Database = {
           target_distance_pct: number | null
           volatility: number | null
         }
+        ComputedFields: never
         Insert: {
           atr?: number | null
           consecutive_losses?: number
           correlation_exposure?: number | null
           created_at?: string
           decision?: Database["public"]["Enums"]["gate_decision"]
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           liquidity_score?: number | null
           reasons?: string[]
@@ -1653,7 +2109,7 @@ export type Database = {
           correlation_exposure?: number | null
           created_at?: string
           decision?: Database["public"]["Enums"]["gate_decision"]
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           liquidity_score?: number | null
           reasons?: string[]
@@ -1683,7 +2139,7 @@ export type Database = {
           id: string
           is_active: boolean
           name: string
-          rules: Json
+          rules: NonNullable<Json>
           status: Database["public"]["Enums"]["engine_status"]
           status_reason: string | null
           status_updated_at: string
@@ -1691,6 +2147,7 @@ export type Database = {
           timeframes: Database["public"]["Enums"]["timeframe"][]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           allowed_regimes?: Database["public"]["Enums"]["regime_type"][]
           code: string
@@ -1699,7 +2156,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           name: string
-          rules?: Json
+          rules?: NonNullable<Json>
           status?: Database["public"]["Enums"]["engine_status"]
           status_reason?: string | null
           status_updated_at?: string
@@ -1715,7 +2172,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           name?: string
-          rules?: Json
+          rules?: NonNullable<Json>
           status?: Database["public"]["Enums"]["engine_status"]
           status_reason?: string | null
           status_updated_at?: string
@@ -1741,6 +2198,7 @@ export type Database = {
           label: string
           signal_id: string
         }
+        ComputedFields: never
         Insert: {
           detail?: string | null
           id?: number
@@ -1773,6 +2231,7 @@ export type Database = {
           signal_id: string
           weight: number
         }
+        ComputedFields: never
         Insert: {
           factor: string
           id?: number
@@ -1810,12 +2269,12 @@ export type Database = {
           engine_version: string
           estimated_probability: number | null
           expected_value: number | null
-          explanation: Json
+          explanation: NonNullable<Json>
           gate_reasons: string[]
           generated_at: string
           id: string
-          indicators_snapshot: Json
-          params_snapshot: Json
+          indicators_snapshot: NonNullable<Json>
+          params_snapshot: NonNullable<Json>
           price: number
           protection_score: number | null
           regime: Database["public"]["Enums"]["regime_type"] | null
@@ -1831,6 +2290,7 @@ export type Database = {
           timeframe: Database["public"]["Enums"]["timeframe"]
           verdict: string | null
         }
+        ComputedFields: never
         Insert: {
           analysis_mode?: string
           analysis_run_id?: string | null
@@ -1843,12 +2303,12 @@ export type Database = {
           engine_version?: string
           estimated_probability?: number | null
           expected_value?: number | null
-          explanation?: Json
+          explanation?: NonNullable<Json>
           gate_reasons?: string[]
           generated_at?: string
           id?: string
-          indicators_snapshot?: Json
-          params_snapshot?: Json
+          indicators_snapshot?: NonNullable<Json>
+          params_snapshot?: NonNullable<Json>
           price: number
           protection_score?: number | null
           regime?: Database["public"]["Enums"]["regime_type"] | null
@@ -1876,12 +2336,12 @@ export type Database = {
           engine_version?: string
           estimated_probability?: number | null
           expected_value?: number | null
-          explanation?: Json
+          explanation?: NonNullable<Json>
           gate_reasons?: string[]
           generated_at?: string
           id?: string
-          indicators_snapshot?: Json
-          params_snapshot?: Json
+          indicators_snapshot?: NonNullable<Json>
+          params_snapshot?: NonNullable<Json>
           price?: number
           protection_score?: number | null
           regime?: Database["public"]["Enums"]["regime_type"] | null
@@ -1941,6 +2401,7 @@ export type Database = {
           status_updated_at: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -1971,7 +2432,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          metrics: Json
+          metrics: NonNullable<Json>
           new_status: Database["public"]["Enums"]["engine_status"]
           previous_status: Database["public"]["Enums"]["engine_status"] | null
           reason: string
@@ -1980,10 +2441,11 @@ export type Database = {
           strategy_id: string | null
           triggered_by: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          metrics?: Json
+          metrics?: NonNullable<Json>
           new_status: Database["public"]["Enums"]["engine_status"]
           previous_status?: Database["public"]["Enums"]["engine_status"] | null
           reason: string
@@ -1995,7 +2457,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          metrics?: Json
+          metrics?: NonNullable<Json>
           new_status?: Database["public"]["Enums"]["engine_status"]
           previous_status?: Database["public"]["Enums"]["engine_status"] | null
           reason?: string
@@ -2027,30 +2489,31 @@ export type Database = {
           id: string
           is_active: boolean
           notes: string | null
-          rules: Json
+          rules: NonNullable<Json>
           strategy_id: string
           version: string
-          weights: Json
+          weights: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           is_active?: boolean
           notes?: string | null
-          rules?: Json
+          rules?: NonNullable<Json>
           strategy_id: string
           version: string
-          weights?: Json
+          weights?: NonNullable<Json>
         }
         Update: {
           created_at?: string
           id?: string
           is_active?: boolean
           notes?: string | null
-          rules?: Json
+          rules?: NonNullable<Json>
           strategy_id?: string
           version?: string
-          weights?: Json
+          weights?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -2064,7 +2527,7 @@ export type Database = {
       }
       system_logs: {
         Row: {
-          context: Json
+          context: NonNullable<Json>
           created_at: string
           duration_ms: number | null
           id: number
@@ -2072,8 +2535,9 @@ export type Database = {
           message: string
           source: string
         }
+        ComputedFields: never
         Insert: {
-          context?: Json
+          context?: NonNullable<Json>
           created_at?: string
           duration_ms?: number | null
           id?: number
@@ -2082,7 +2546,7 @@ export type Database = {
           source: string
         }
         Update: {
-          context?: Json
+          context?: NonNullable<Json>
           created_at?: string
           duration_ms?: number | null
           id?: number
@@ -2100,8 +2564,9 @@ export type Database = {
           label: string | null
           updated_at: string
           updated_by: string | null
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           category?: string
           description?: string | null
@@ -2109,7 +2574,7 @@ export type Database = {
           label?: string | null
           updated_at?: string
           updated_by?: string | null
-          value: Json
+          value: NonNullable<Json>
         }
         Update: {
           category?: string
@@ -2118,14 +2583,14 @@ export type Database = {
           label?: string | null
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
       trade_results: {
         Row: {
           actual_move_pct: number | null
-          details: Json
+          details: NonNullable<Json>
           evaluated_at: string
           hit_stop: boolean | null
           hit_target: boolean | null
@@ -2135,9 +2600,10 @@ export type Database = {
           signal_id: string | null
           was_correct: boolean | null
         }
+        ComputedFields: never
         Insert: {
           actual_move_pct?: number | null
-          details?: Json
+          details?: NonNullable<Json>
           evaluated_at?: string
           hit_stop?: boolean | null
           hit_target?: boolean | null
@@ -2149,7 +2615,7 @@ export type Database = {
         }
         Update: {
           actual_move_pct?: number | null
-          details?: Json
+          details?: NonNullable<Json>
           evaluated_at?: string
           hit_stop?: boolean | null
           hit_target?: boolean | null
@@ -2186,6 +2652,7 @@ export type Database = {
           received_at: string
           source: string
         }
+        ComputedFields: never
         Insert: {
           ask: number
           asset_id: string
@@ -2221,6 +2688,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2262,7 +2730,7 @@ export type Database = {
           quantity: number
           rank_in_asset: number
           rank_in_cycle: number
-          ranking_details: Json
+          ranking_details: NonNullable<Json>
           ranking_score: number
           rejected_candidate_id: string | null
           result_r: number | null
@@ -2278,6 +2746,7 @@ export type Database = {
           timeframe: Database["public"]["Enums"]["timeframe"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           analysis_run_id?: string | null
           asset_id: string
@@ -2304,7 +2773,7 @@ export type Database = {
           quantity: number
           rank_in_asset?: number
           rank_in_cycle: number
-          ranking_details?: Json
+          ranking_details?: NonNullable<Json>
           ranking_score: number
           rejected_candidate_id?: string | null
           result_r?: number | null
@@ -2346,7 +2815,7 @@ export type Database = {
           quantity?: number
           rank_in_asset?: number
           rank_in_cycle?: number
-          ranking_details?: Json
+          ranking_details?: NonNullable<Json>
           ranking_score?: number
           rejected_candidate_id?: string | null
           result_r?: number | null
@@ -2385,6 +2854,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "virtual_portfolio_trades_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "v_candidate_outcomes_canonical"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "virtual_portfolio_trades_rejected_candidate_id_fkey"
             columns: ["rejected_candidate_id"]
             isOneToOne: false
@@ -2407,9 +2883,168 @@ export type Database = {
           },
         ]
       }
+      wf_runs: {
+        Row: {
+          created_at: string
+          data_segments: Json | null
+          embargo_bars: number
+          engine_version: string
+          id: string
+          label: string
+          market: string
+          n_min_window: number
+          range_end: string
+          range_start: string
+          replay_version: string
+          scheme: string
+          source_backtest_run_ids: string[]
+          step_months: number
+          test_len_months: number
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          warmup_bars: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data_segments?: Json | null
+          embargo_bars?: number
+          engine_version: string
+          id?: string
+          label: string
+          market: string
+          n_min_window?: number
+          range_end: string
+          range_start: string
+          replay_version: string
+          scheme: string
+          source_backtest_run_ids?: string[]
+          step_months: number
+          test_len_months: number
+          timeframe: Database["public"]["Enums"]["timeframe"]
+          warmup_bars?: number
+        }
+        Update: {
+          created_at?: string
+          data_segments?: Json | null
+          embargo_bars?: number
+          engine_version?: string
+          id?: string
+          label?: string
+          market?: string
+          n_min_window?: number
+          range_end?: string
+          range_start?: string
+          replay_version?: string
+          scheme?: string
+          source_backtest_run_ids?: string[]
+          step_months?: number
+          test_len_months?: number
+          timeframe?: Database["public"]["Enums"]["timeframe"]
+          warmup_bars?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
-      [_ in never]: never
+      v_candidate_outcomes_canonical: {
+        Row: {
+          analysis_mode: string | null
+          asset_id: string | null
+          backtest_run_id: string | null
+          bars_to_outcome: number | null
+          bars_tracked: number | null
+          confidence_grade: string | null
+          created_at: string | null
+          decision_created_at: string | null
+          decision_status: string | null
+          details: Json | null
+          direction: Database["public"]["Enums"]["trade_direction"] | null
+          engine_version: string | null
+          entry_price: number | null
+          episode_id: string | null
+          episode_role: string | null
+          episode_seq: number | null
+          evaluated_at: string | null
+          exit_price: number | null
+          exit_ts: string | null
+          first_hit: string | null
+          gate_decision: string | null
+          generated_at: string | null
+          id: string | null
+          is_shadow: boolean | null
+          mae: number | null
+          mae_r: number | null
+          max_bars: number | null
+          mfe: number | null
+          mfe_r: number | null
+          minutes_to_outcome: number | null
+          observation_started_at: string | null
+          opportunity_score: number | null
+          outcome: string | null
+          protection_score: number | null
+          regime: Database["public"]["Enums"]["regime_type"] | null
+          rejected_candidate_id: string | null
+          result_r: number | null
+          returns_by_horizon: Json | null
+          risk_per_unit: number | null
+          sample_cohort: string | null
+          sample_size: number | null
+          setup_id: string | null
+          signal_candle_at: string | null
+          signal_id: string | null
+          source: string | null
+          status: string | null
+          stop_price: number | null
+          target_price: number | null
+          timeframe: Database["public"]["Enums"]["timeframe"] | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "candidate_outcomes_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_outcomes_backtest_run_id_fkey"
+            columns: ["backtest_run_id"]
+            isOneToOne: false
+            referencedRelation: "backtest_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_outcomes_episode_id_fkey"
+            columns: ["episode_id"]
+            isOneToOne: false
+            referencedRelation: "opportunity_episodes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_outcomes_rejected_candidate_id_fkey"
+            columns: ["rejected_candidate_id"]
+            isOneToOne: false
+            referencedRelation: "rejected_candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_outcomes_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_outcomes_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "signals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       call_cron_endpoint: { Args: { _path: string }; Returns: number }
@@ -2420,7 +3055,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "analyst" | "user"
