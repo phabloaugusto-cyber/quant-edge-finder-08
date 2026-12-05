@@ -70,7 +70,7 @@ export type Database = {
         Row: {
           approved: number
           combinations_analyzed: number
-          details: NonNullable<Json>
+          details: Json
           engine_version: string
           error: string | null
           finished_at: string | null
@@ -89,7 +89,7 @@ export type Database = {
         Insert: {
           approved?: number
           combinations_analyzed?: number
-          details?: NonNullable<Json>
+          details?: Json
           engine_version: string
           error?: string | null
           finished_at?: string | null
@@ -107,7 +107,7 @@ export type Database = {
         Update: {
           approved?: number
           combinations_analyzed?: number
-          details?: NonNullable<Json>
+          details?: Json
           engine_version?: string
           error?: string | null
           finished_at?: string | null
@@ -130,7 +130,7 @@ export type Database = {
           candles_total: number
           consecutive_failures: number
           created_at: string
-          gap_details: NonNullable<Json>
+          gap_details: Json
           gaps_detected: number
           id: string
           is_stale: boolean
@@ -150,7 +150,7 @@ export type Database = {
           candles_total?: number
           consecutive_failures?: number
           created_at?: string
-          gap_details?: NonNullable<Json>
+          gap_details?: Json
           gaps_detected?: number
           id?: string
           is_stale?: boolean
@@ -169,7 +169,7 @@ export type Database = {
           candles_total?: number
           consecutive_failures?: number
           created_at?: string
-          gap_details?: NonNullable<Json>
+          gap_details?: Json
           gaps_detected?: number
           id?: string
           is_stale?: boolean
@@ -364,7 +364,7 @@ export type Database = {
           bucket_key: string | null
           bucket_type: string
           cumulative_return: number | null
-          details: NonNullable<Json>
+          details: Json
           expectancy: number | null
           id: number
           max_drawdown: number | null
@@ -388,7 +388,7 @@ export type Database = {
           bucket_key?: string | null
           bucket_type?: string
           cumulative_return?: number | null
-          details?: NonNullable<Json>
+          details?: Json
           expectancy?: number | null
           id?: number
           max_drawdown?: number | null
@@ -411,7 +411,7 @@ export type Database = {
           bucket_key?: string | null
           bucket_type?: string
           cumulative_return?: number | null
-          details?: NonNullable<Json>
+          details?: Json
           expectancy?: number | null
           id?: number
           max_drawdown?: number | null
@@ -449,17 +449,17 @@ export type Database = {
           error: string | null
           id: string
           label: string
-          limitations: NonNullable<Json>
+          limitations: Json
           oos_start: string | null
           period_end: string
           period_start: string
-          progress: NonNullable<Json>
+          progress: Json
           quality_mode: string
           stage: string
           status: string
           symbols: string[]
           timeframes: string[]
-          totals: NonNullable<Json>
+          totals: Json
           updated_at: string
         }
         ComputedFields: never
@@ -474,17 +474,17 @@ export type Database = {
           error?: string | null
           id?: string
           label: string
-          limitations?: NonNullable<Json>
+          limitations?: Json
           oos_start?: string | null
           period_end: string
           period_start: string
-          progress?: NonNullable<Json>
+          progress?: Json
           quality_mode?: string
           stage?: string
           status?: string
           symbols?: string[]
           timeframes?: string[]
-          totals?: NonNullable<Json>
+          totals?: Json
           updated_at?: string
         }
         Update: {
@@ -498,17 +498,17 @@ export type Database = {
           error?: string | null
           id?: string
           label?: string
-          limitations?: NonNullable<Json>
+          limitations?: Json
           oos_start?: string | null
           period_end?: string
           period_start?: string
-          progress?: NonNullable<Json>
+          progress?: Json
           quality_mode?: string
           stage?: string
           status?: string
           symbols?: string[]
           timeframes?: string[]
-          totals?: NonNullable<Json>
+          totals?: Json
           updated_at?: string
         }
         Relationships: []
@@ -628,7 +628,7 @@ export type Database = {
           engine_version: string
           id: string
           name: string
-          params: NonNullable<Json>
+          params: Json
           period_end: string | null
           period_start: string | null
           sample_type: string
@@ -641,7 +641,7 @@ export type Database = {
           engine_version?: string
           id?: string
           name: string
-          params?: NonNullable<Json>
+          params?: Json
           period_end?: string | null
           period_start?: string | null
           sample_type?: string
@@ -653,7 +653,7 @@ export type Database = {
           engine_version?: string
           id?: string
           name?: string
-          params?: NonNullable<Json>
+          params?: Json
           period_end?: string | null
           period_start?: string | null
           sample_type?: string
@@ -681,7 +681,7 @@ export type Database = {
           created_at: string
           decision_created_at: string | null
           decision_status: string
-          details: NonNullable<Json>
+          details: Json
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           entry_price: number
@@ -709,7 +709,7 @@ export type Database = {
           regime: Database["public"]["Enums"]["regime_type"] | null
           rejected_candidate_id: string | null
           result_r: number | null
-          returns_by_horizon: NonNullable<Json>
+          returns_by_horizon: Json
           risk_per_unit: number | null
           sample_cohort: string
           sample_size: number
@@ -734,7 +734,7 @@ export type Database = {
           created_at?: string
           decision_created_at?: string | null
           decision_status: string
-          details?: NonNullable<Json>
+          details?: Json
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           entry_price: number
@@ -762,7 +762,7 @@ export type Database = {
           regime?: Database["public"]["Enums"]["regime_type"] | null
           rejected_candidate_id?: string | null
           result_r?: number | null
-          returns_by_horizon?: NonNullable<Json>
+          returns_by_horizon?: Json
           risk_per_unit?: number | null
           sample_cohort?: string
           sample_size?: number
@@ -786,7 +786,7 @@ export type Database = {
           created_at?: string
           decision_created_at?: string | null
           decision_status?: string
-          details?: NonNullable<Json>
+          details?: Json
           direction?: Database["public"]["Enums"]["trade_direction"]
           engine_version?: string
           entry_price?: number
@@ -814,7 +814,7 @@ export type Database = {
           regime?: Database["public"]["Enums"]["regime_type"] | null
           rejected_candidate_id?: string | null
           result_r?: number | null
-          returns_by_horizon?: NonNullable<Json>
+          returns_by_horizon?: Json
           risk_per_unit?: number | null
           sample_cohort?: string
           sample_size?: number
@@ -984,7 +984,7 @@ export type Database = {
       data_providers: {
         Row: {
           base_url: string | null
-          capabilities: NonNullable<Json>
+          capabilities: Json
           code: string
           created_at: string
           id: string
@@ -998,7 +998,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           base_url?: string | null
-          capabilities?: NonNullable<Json>
+          capabilities?: Json
           code: string
           created_at?: string
           id?: string
@@ -1011,7 +1011,7 @@ export type Database = {
         }
         Update: {
           base_url?: string | null
-          capabilities?: NonNullable<Json>
+          capabilities?: Json
           code?: string
           created_at?: string
           id?: string
@@ -1033,7 +1033,7 @@ export type Database = {
           forecast_value: number | null
           id: string
           importance: string
-          metadata: NonNullable<Json>
+          metadata: Json
           previous_value: number | null
           scheduled_at: string
           source: string | null
@@ -1048,7 +1048,7 @@ export type Database = {
           forecast_value?: number | null
           id?: string
           importance?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           previous_value?: number | null
           scheduled_at: string
           source?: string | null
@@ -1062,7 +1062,7 @@ export type Database = {
           forecast_value?: number | null
           id?: string
           importance?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           previous_value?: number | null
           scheduled_at?: string
           source?: string | null
@@ -1073,7 +1073,7 @@ export type Database = {
       engine_health: {
         Row: {
           computed_at: string
-          details: NonNullable<Json>
+          details: Json
           engine_version: string
           environment: string
           expectancy: number | null
@@ -1091,7 +1091,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           computed_at?: string
-          details?: NonNullable<Json>
+          details?: Json
           engine_version: string
           environment: string
           expectancy?: number | null
@@ -1108,7 +1108,7 @@ export type Database = {
         }
         Update: {
           computed_at?: string
-          details?: NonNullable<Json>
+          details?: Json
           engine_version?: string
           environment?: string
           expectancy?: number | null
@@ -1142,7 +1142,7 @@ export type Database = {
       }
       engine_versions: {
         Row: {
-          config: NonNullable<Json>
+          config: Json
           created_at: string
           frozen_at: string
           is_active: boolean
@@ -1154,7 +1154,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          config?: NonNullable<Json>
+          config?: Json
           created_at?: string
           frozen_at?: string
           is_active?: boolean
@@ -1165,7 +1165,7 @@ export type Database = {
           version: string
         }
         Update: {
-          config?: NonNullable<Json>
+          config?: Json
           created_at?: string
           frozen_at?: string
           is_active?: boolean
@@ -1210,7 +1210,7 @@ export type Database = {
           outcome_id: string | null
           result_r1: number | null
           result_r2: number | null
-          rule_params: NonNullable<Json>
+          rule_params: Json
           setup_id: string | null
           source_signal_id: string
           spread_bps_est: number | null
@@ -1252,7 +1252,7 @@ export type Database = {
           outcome_id?: string | null
           result_r1?: number | null
           result_r2?: number | null
-          rule_params: NonNullable<Json>
+          rule_params: Json
           setup_id?: string | null
           source_signal_id: string
           spread_bps_est?: number | null
@@ -1293,7 +1293,7 @@ export type Database = {
           outcome_id?: string | null
           result_r1?: number | null
           result_r2?: number | null
-          rule_params?: NonNullable<Json>
+          rule_params?: Json
           setup_id?: string | null
           source_signal_id?: string
           spread_bps_est?: number | null
@@ -1387,7 +1387,7 @@ export type Database = {
           id: string
           is_active: boolean
           kind: string
-          metadata: NonNullable<Json>
+          metadata: Json
           name: string
           provider: string | null
           provider_symbol: string | null
@@ -1401,7 +1401,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           kind?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           name: string
           provider?: string | null
           provider_symbol?: string | null
@@ -1414,7 +1414,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           kind?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           name?: string
           provider?: string | null
           provider_symbol?: string | null
@@ -1427,7 +1427,7 @@ export type Database = {
         Row: {
           created_at: string
           id: number
-          metadata: NonNullable<Json>
+          metadata: Json
           series_id: string
           ts: string
           value: number
@@ -1436,7 +1436,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: number
-          metadata?: NonNullable<Json>
+          metadata?: Json
           series_id: string
           ts: string
           value: number
@@ -1444,7 +1444,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: number
-          metadata?: NonNullable<Json>
+          metadata?: Json
           series_id?: string
           ts?: string
           value?: number
@@ -1466,10 +1466,10 @@ export type Database = {
           computed_at: string
           created_at: string
           id: number
-          params: NonNullable<Json>
+          params: Json
           timeframe: Database["public"]["Enums"]["timeframe"]
           ts: string
-          values: NonNullable<Json>
+          values: Json
         }
         ComputedFields: never
         Insert: {
@@ -1478,10 +1478,10 @@ export type Database = {
           computed_at?: string
           created_at?: string
           id?: number
-          params?: NonNullable<Json>
+          params?: Json
           timeframe: Database["public"]["Enums"]["timeframe"]
           ts: string
-          values?: NonNullable<Json>
+          values?: Json
         }
         Update: {
           asset_id?: string
@@ -1489,10 +1489,10 @@ export type Database = {
           computed_at?: string
           created_at?: string
           id?: number
-          params?: NonNullable<Json>
+          params?: Json
           timeframe?: Database["public"]["Enums"]["timeframe"]
           ts?: string
-          values?: NonNullable<Json>
+          values?: Json
         }
         Relationships: [
           {
@@ -1510,7 +1510,7 @@ export type Database = {
           candles_fetched: number
           candles_inserted: number
           created_at: string
-          details: NonNullable<Json>
+          details: Json
           duplicates_skipped: number
           duration_ms: number | null
           error: string | null
@@ -1529,7 +1529,7 @@ export type Database = {
           candles_fetched?: number
           candles_inserted?: number
           created_at?: string
-          details?: NonNullable<Json>
+          details?: Json
           duplicates_skipped?: number
           duration_ms?: number | null
           error?: string | null
@@ -1547,7 +1547,7 @@ export type Database = {
           candles_fetched?: number
           candles_inserted?: number
           created_at?: string
-          details?: NonNullable<Json>
+          details?: Json
           duplicates_skipped?: number
           duration_ms?: number | null
           error?: string | null
@@ -1575,7 +1575,7 @@ export type Database = {
           asset_id: string | null
           confidence: number
           created_at: string
-          details: NonNullable<Json>
+          details: Json
           id: number
           regime: Database["public"]["Enums"]["regime_type"]
           scope: string
@@ -1587,7 +1587,7 @@ export type Database = {
           asset_id?: string | null
           confidence?: number
           created_at?: string
-          details?: NonNullable<Json>
+          details?: Json
           id?: number
           regime: Database["public"]["Enums"]["regime_type"]
           scope?: string
@@ -1598,7 +1598,7 @@ export type Database = {
           asset_id?: string | null
           confidence?: number
           created_at?: string
-          details?: NonNullable<Json>
+          details?: Json
           id?: number
           regime?: Database["public"]["Enums"]["regime_type"]
           scope?: string
@@ -1621,7 +1621,7 @@ export type Database = {
           closed_at: string | null
           closed_reason: string | null
           created_at: string
-          details: NonNullable<Json>
+          details: Json
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           id: string
@@ -1641,7 +1641,7 @@ export type Database = {
           closed_at?: string | null
           closed_reason?: string | null
           created_at?: string
-          details?: NonNullable<Json>
+          details?: Json
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           id?: string
@@ -1660,7 +1660,7 @@ export type Database = {
           closed_at?: string | null
           closed_reason?: string | null
           created_at?: string
-          details?: NonNullable<Json>
+          details?: Json
           direction?: Database["public"]["Enums"]["trade_direction"]
           engine_version?: string
           id?: string
@@ -1783,7 +1783,7 @@ export type Database = {
         Row: {
           computed_at: string
           id: number
-          metrics: NonNullable<Json>
+          metrics: Json
           period_end: string | null
           period_start: string | null
           scope: string
@@ -1793,7 +1793,7 @@ export type Database = {
         Insert: {
           computed_at?: string
           id?: number
-          metrics?: NonNullable<Json>
+          metrics?: Json
           period_end?: string | null
           period_start?: string | null
           scope?: string
@@ -1802,7 +1802,7 @@ export type Database = {
         Update: {
           computed_at?: string
           id?: number
-          metrics?: NonNullable<Json>
+          metrics?: Json
           period_end?: string | null
           period_start?: string | null
           scope?: string
@@ -1955,7 +1955,7 @@ export type Database = {
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           evaluated_at: string | null
-          evaluation_details: NonNullable<Json>
+          evaluation_details: Json
           generated_at: string
           hypothetical_exit_price: number | null
           hypothetical_hit_stop: boolean | null
@@ -1963,9 +1963,9 @@ export type Database = {
           hypothetical_result_r: number | null
           hypothetical_was_correct: boolean | null
           id: string
-          indicators_snapshot: NonNullable<Json>
+          indicators_snapshot: Json
           opportunity_score: number
-          params_snapshot: NonNullable<Json>
+          params_snapshot: Json
           price: number
           protection_score: number | null
           regime: Database["public"]["Enums"]["regime_type"] | null
@@ -1988,7 +1988,7 @@ export type Database = {
           direction: Database["public"]["Enums"]["trade_direction"]
           engine_version: string
           evaluated_at?: string | null
-          evaluation_details?: NonNullable<Json>
+          evaluation_details?: Json
           generated_at?: string
           hypothetical_exit_price?: number | null
           hypothetical_hit_stop?: boolean | null
@@ -1996,9 +1996,9 @@ export type Database = {
           hypothetical_result_r?: number | null
           hypothetical_was_correct?: boolean | null
           id?: string
-          indicators_snapshot?: NonNullable<Json>
+          indicators_snapshot?: Json
           opportunity_score?: number
-          params_snapshot?: NonNullable<Json>
+          params_snapshot?: Json
           price: number
           protection_score?: number | null
           regime?: Database["public"]["Enums"]["regime_type"] | null
@@ -2020,7 +2020,7 @@ export type Database = {
           direction?: Database["public"]["Enums"]["trade_direction"]
           engine_version?: string
           evaluated_at?: string | null
-          evaluation_details?: NonNullable<Json>
+          evaluation_details?: Json
           generated_at?: string
           hypothetical_exit_price?: number | null
           hypothetical_hit_stop?: boolean | null
@@ -2028,9 +2028,9 @@ export type Database = {
           hypothetical_result_r?: number | null
           hypothetical_was_correct?: boolean | null
           id?: string
-          indicators_snapshot?: NonNullable<Json>
+          indicators_snapshot?: Json
           opportunity_score?: number
-          params_snapshot?: NonNullable<Json>
+          params_snapshot?: Json
           price?: number
           protection_score?: number | null
           regime?: Database["public"]["Enums"]["regime_type"] | null
@@ -2074,7 +2074,7 @@ export type Database = {
           correlation_exposure: number | null
           created_at: string
           decision: Database["public"]["Enums"]["gate_decision"]
-          details: NonNullable<Json>
+          details: Json
           id: string
           liquidity_score: number | null
           reasons: string[]
@@ -2092,7 +2092,7 @@ export type Database = {
           correlation_exposure?: number | null
           created_at?: string
           decision?: Database["public"]["Enums"]["gate_decision"]
-          details?: NonNullable<Json>
+          details?: Json
           id?: string
           liquidity_score?: number | null
           reasons?: string[]
@@ -2109,7 +2109,7 @@ export type Database = {
           correlation_exposure?: number | null
           created_at?: string
           decision?: Database["public"]["Enums"]["gate_decision"]
-          details?: NonNullable<Json>
+          details?: Json
           id?: string
           liquidity_score?: number | null
           reasons?: string[]
@@ -2139,7 +2139,7 @@ export type Database = {
           id: string
           is_active: boolean
           name: string
-          rules: NonNullable<Json>
+          rules: Json
           status: Database["public"]["Enums"]["engine_status"]
           status_reason: string | null
           status_updated_at: string
@@ -2156,7 +2156,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           name: string
-          rules?: NonNullable<Json>
+          rules?: Json
           status?: Database["public"]["Enums"]["engine_status"]
           status_reason?: string | null
           status_updated_at?: string
@@ -2172,7 +2172,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           name?: string
-          rules?: NonNullable<Json>
+          rules?: Json
           status?: Database["public"]["Enums"]["engine_status"]
           status_reason?: string | null
           status_updated_at?: string
@@ -2269,12 +2269,12 @@ export type Database = {
           engine_version: string
           estimated_probability: number | null
           expected_value: number | null
-          explanation: NonNullable<Json>
+          explanation: Json
           gate_reasons: string[]
           generated_at: string
           id: string
-          indicators_snapshot: NonNullable<Json>
-          params_snapshot: NonNullable<Json>
+          indicators_snapshot: Json
+          params_snapshot: Json
           price: number
           protection_score: number | null
           regime: Database["public"]["Enums"]["regime_type"] | null
@@ -2303,12 +2303,12 @@ export type Database = {
           engine_version?: string
           estimated_probability?: number | null
           expected_value?: number | null
-          explanation?: NonNullable<Json>
+          explanation?: Json
           gate_reasons?: string[]
           generated_at?: string
           id?: string
-          indicators_snapshot?: NonNullable<Json>
-          params_snapshot?: NonNullable<Json>
+          indicators_snapshot?: Json
+          params_snapshot?: Json
           price: number
           protection_score?: number | null
           regime?: Database["public"]["Enums"]["regime_type"] | null
@@ -2336,12 +2336,12 @@ export type Database = {
           engine_version?: string
           estimated_probability?: number | null
           expected_value?: number | null
-          explanation?: NonNullable<Json>
+          explanation?: Json
           gate_reasons?: string[]
           generated_at?: string
           id?: string
-          indicators_snapshot?: NonNullable<Json>
-          params_snapshot?: NonNullable<Json>
+          indicators_snapshot?: Json
+          params_snapshot?: Json
           price?: number
           protection_score?: number | null
           regime?: Database["public"]["Enums"]["regime_type"] | null
@@ -2432,7 +2432,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          metrics: NonNullable<Json>
+          metrics: Json
           new_status: Database["public"]["Enums"]["engine_status"]
           previous_status: Database["public"]["Enums"]["engine_status"] | null
           reason: string
@@ -2445,7 +2445,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
-          metrics?: NonNullable<Json>
+          metrics?: Json
           new_status: Database["public"]["Enums"]["engine_status"]
           previous_status?: Database["public"]["Enums"]["engine_status"] | null
           reason: string
@@ -2457,7 +2457,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          metrics?: NonNullable<Json>
+          metrics?: Json
           new_status?: Database["public"]["Enums"]["engine_status"]
           previous_status?: Database["public"]["Enums"]["engine_status"] | null
           reason?: string
@@ -2489,10 +2489,10 @@ export type Database = {
           id: string
           is_active: boolean
           notes: string | null
-          rules: NonNullable<Json>
+          rules: Json
           strategy_id: string
           version: string
-          weights: NonNullable<Json>
+          weights: Json
         }
         ComputedFields: never
         Insert: {
@@ -2500,20 +2500,20 @@ export type Database = {
           id?: string
           is_active?: boolean
           notes?: string | null
-          rules?: NonNullable<Json>
+          rules?: Json
           strategy_id: string
           version: string
-          weights?: NonNullable<Json>
+          weights?: Json
         }
         Update: {
           created_at?: string
           id?: string
           is_active?: boolean
           notes?: string | null
-          rules?: NonNullable<Json>
+          rules?: Json
           strategy_id?: string
           version?: string
-          weights?: NonNullable<Json>
+          weights?: Json
         }
         Relationships: [
           {
@@ -2527,7 +2527,7 @@ export type Database = {
       }
       system_logs: {
         Row: {
-          context: NonNullable<Json>
+          context: Json
           created_at: string
           duration_ms: number | null
           id: number
@@ -2537,7 +2537,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          context?: NonNullable<Json>
+          context?: Json
           created_at?: string
           duration_ms?: number | null
           id?: number
@@ -2546,7 +2546,7 @@ export type Database = {
           source: string
         }
         Update: {
-          context?: NonNullable<Json>
+          context?: Json
           created_at?: string
           duration_ms?: number | null
           id?: number
@@ -2564,7 +2564,7 @@ export type Database = {
           label: string | null
           updated_at: string
           updated_by: string | null
-          value: NonNullable<Json>
+          value: Json
         }
         ComputedFields: never
         Insert: {
@@ -2574,7 +2574,7 @@ export type Database = {
           label?: string | null
           updated_at?: string
           updated_by?: string | null
-          value: NonNullable<Json>
+          value: Json
         }
         Update: {
           category?: string
@@ -2583,14 +2583,14 @@ export type Database = {
           label?: string | null
           updated_at?: string
           updated_by?: string | null
-          value?: NonNullable<Json>
+          value?: Json
         }
         Relationships: []
       }
       trade_results: {
         Row: {
           actual_move_pct: number | null
-          details: NonNullable<Json>
+          details: Json
           evaluated_at: string
           hit_stop: boolean | null
           hit_target: boolean | null
@@ -2603,7 +2603,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           actual_move_pct?: number | null
-          details?: NonNullable<Json>
+          details?: Json
           evaluated_at?: string
           hit_stop?: boolean | null
           hit_target?: boolean | null
@@ -2615,7 +2615,7 @@ export type Database = {
         }
         Update: {
           actual_move_pct?: number | null
-          details?: NonNullable<Json>
+          details?: Json
           evaluated_at?: string
           hit_stop?: boolean | null
           hit_target?: boolean | null
@@ -2730,7 +2730,7 @@ export type Database = {
           quantity: number
           rank_in_asset: number
           rank_in_cycle: number
-          ranking_details: NonNullable<Json>
+          ranking_details: Json
           ranking_score: number
           rejected_candidate_id: string | null
           result_r: number | null
@@ -2773,7 +2773,7 @@ export type Database = {
           quantity: number
           rank_in_asset?: number
           rank_in_cycle: number
-          ranking_details?: NonNullable<Json>
+          ranking_details?: Json
           ranking_score: number
           rejected_candidate_id?: string | null
           result_r?: number | null
@@ -2815,7 +2815,7 @@ export type Database = {
           quantity?: number
           rank_in_asset?: number
           rank_in_cycle?: number
-          ranking_details?: NonNullable<Json>
+          ranking_details?: Json
           ranking_score?: number
           rejected_candidate_id?: string | null
           result_r?: number | null
