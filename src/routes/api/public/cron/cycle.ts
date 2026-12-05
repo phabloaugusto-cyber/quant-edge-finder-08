@@ -39,7 +39,16 @@ export const Route = createFileRoute("/api/public/cron/cycle")({
             usEtfs = { ok: false, error: e instanceof Error ? e.message : String(e) };
           }
 
-          return Response.json({ ok: true, ingestion, dayTrades, analysis, virtualPortfolios, outcomes, usEtfs });
+          // Pós-ciclo isolado: Engine 2.0 (Shadow) server-side + jobs diários (DQ e maturidade
+          // após 18:30 BRT). Roda depois do Engine 1.0 e nunca altera o resultado acima.
+          let postCycle: unknown = null;
+          try {
+            const { runPostCycleJobs } = await import("@/lib/maturity/daily-jobs.server");
+            postCycle = await runPostCycleJobs();
+          } catch (e) {
+            postCycle = { ok: false, error: e instanceof Error ? e.message : String(e) };
+          }
+          return Response.json({ ok: true, ingestion, dayTrades, analysis, virtualPortfolios, outcomes, usEtfs, postCycle });
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);
           return Response.json({ ok: false, error: message }, { status: 500 });

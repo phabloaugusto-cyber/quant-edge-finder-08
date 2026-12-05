@@ -1,0 +1,26 @@
+// Jobs pós-ciclo, isolados do Engine 1.0: (1) persistência do Engine 2.0 (Shadow) a cada ciclo;
+// (2) uma vez por dia útil após 18:30 BRT: monitor de qualidade de dado e recálculo da maturidade.
+// Qualquer falha aqui é devolvida no JSON do ciclo e não interrompe nada.
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { shouldRunDailyJobs } from "./daily-jobs";
+
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export async function runPostCycleJobs(nowMs = Date.now()) {
+  const out: { engine2?: unknown; daily?: unknown } = {};
+  try {
+    const { persistEngine2Shadow } = await import("../engine2/persist.server");
+    out.engine2 = await persistEngine2Shadow(nowMs);
+  } catch (e) { out.engine2 = { ok: false, error: msg(e) }; }
+
+  try {
+    const { data, error } = await supabaseAdmin.from("setup_maturity").select("as_of_date").eq("trigger", "cron").order("computed_at", { ascending: false }).limit(1);
+    if (error) throw new Error(error.message);
+    const last = (data?.[0]?.as_of_date as string | undefined) ?? null;
+    if (!shouldRunDailyJobs(nowMs, last)) { out.daily = { ran: false, lastCronDate: last }; return out; }
+    const dq = await supabaseAdmin.rpc("refresh_data_quality", { p_trigger: "cron" });
+    const maturity = await supabaseAdmin.rpc("refresh_setup_maturity", { p_trigger: "cron" });
+    out.daily = { ran: true, dq: dq.error ? { error: dq.error.message } : dq.data, maturity: maturity.error ? { error: maturity.error.message } : maturity.data };
+  } catch (e) { out.daily = { ran: false, error: msg(e) }; }
+  return out;
+}
