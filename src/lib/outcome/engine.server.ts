@@ -249,7 +249,7 @@ async function backfillFreshness(): Promise<number> {
     const details = { ...(typeof row.details === "object" && row.details ? row.details : {}), data_freshness: f };
     const { error } = await supabaseAdmin
       .from("candidate_outcomes")
-      .update({ details: details as unknown as Json })
+      .update({ details: details as unknown as NonNullable<Json> })
       .eq("id", row.id);
     if (!error) filled += 1;
   }
@@ -592,7 +592,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
         mae: ev.mae,
         mfe_r: ev.mfe_r,
         mae_r: ev.mae_r,
-        returns_by_horizon: ev.returns_by_horizon as unknown as Json,
+        returns_by_horizon: ev.returns_by_horizon as unknown as NonNullable<Json>,
         first_hit: ev.first_hit,
         outcome: ev.outcome,
         exit_price: ev.exit_price,
@@ -608,7 +608,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
           outcome_engine_version: OUTCOME_ENGINE_VERSION,
           bars_available: bars.length,
           same_bar_rule: "stop primeiro",
-        } as unknown as Json,
+        } as unknown as NonNullable<Json>,
       })
       .eq("id", c.id);
 
@@ -642,7 +642,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
       paperTradesClosed: paperSync.closed,
       virtualPortfolioTradesClosed: virtualPortfolioSync.closed,
       freshnessFilled,
-    } as unknown as Json,
+    } as unknown as NonNullable<Json>,
     duration_ms: Date.now() - startedAt,
   });
 

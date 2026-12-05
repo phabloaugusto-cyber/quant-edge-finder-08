@@ -42,7 +42,7 @@ export async function ensureEngine11Frozen(): Promise<void> {
     label: "Engine 1.1 Experimental",
     status: "frozen",
     is_active: false,
-    config: config as unknown as Json,
+    config: config as unknown as NonNullable<Json>,
     notes: "Versão experimental isolada para replay comparativo. Não participa da Forward Validation.",
   });
   if (error) throw new Error(error.message);

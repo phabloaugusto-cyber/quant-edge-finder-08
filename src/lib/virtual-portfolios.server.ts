@@ -338,7 +338,7 @@ export async function selectVirtualPortfolioTrades(runId: string | null) {
           decision_price: candidate.entryPrice,
           entry_policy_version: "2",
           cost_rate_round_trip: COST_RATE,
-        } as Json,
+        } as NonNullable<Json>,
       });
       if (!error) {
         selected += 1;

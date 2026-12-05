@@ -278,7 +278,7 @@ export async function stepBacktest(runId: string): Promise<BacktestStepResult> {
         status: "running",
         stage: "Carregando candles",
         cells_total: cells.length,
-        progress: { cells } as unknown as Json,
+        progress: { cells } as unknown as NonNullable<Json>,
       })
       .eq("id", runId);
   }
@@ -288,7 +288,7 @@ export async function stepBacktest(runId: string): Promise<BacktestStepResult> {
     const totals = await summarize(runId);
     await supabaseAdmin
       .from("backtest_runs")
-      .update({ status: "done", stage: "Relatório pronto", totals: totals as unknown as Json })
+      .update({ status: "done", stage: "Relatório pronto", totals: totals as unknown as NonNullable<Json> })
       .eq("id", runId);
     return { status: "done", stage: "Relatório pronto", cellsDone: cells.length, cellsTotal: cells.length, finished: true };
   }
@@ -310,14 +310,14 @@ export async function stepBacktest(runId: string): Promise<BacktestStepResult> {
         status: "error",
         stage: "Erro",
         error: `Falha ao simular ${next.symbol} ${next.timeframe}: ${e instanceof Error ? e.message : String(e)}`,
-        progress: { cells } as unknown as Json,
+        progress: { cells } as unknown as NonNullable<Json>,
       })
       .eq("id", runId);
     await supabaseAdmin.from("system_logs").insert({
       level: "error",
       source: "backtest",
       message: `Backtest ${runId} falhou em ${next.symbol} ${next.timeframe}`,
-      context: { error: e instanceof Error ? e.stack ?? e.message : String(e) } as unknown as Json,
+      context: { error: e instanceof Error ? e.stack ?? e.message : String(e) } as unknown as NonNullable<Json>,
     });
     return { status: "error", stage: "Erro", cellsDone: cells.filter((c) => c.done).length, cellsTotal: cells.length, finished: true };
   }
@@ -329,10 +329,10 @@ export async function stepBacktest(runId: string): Promise<BacktestStepResult> {
     .from("backtest_runs")
     .update({
       cells_done: done,
-      progress: { cells } as unknown as Json,
+      progress: { cells } as unknown as NonNullable<Json>,
       status: finished ? "done" : "running",
       stage: finished ? "Relatório pronto" : `Simulando decisões (${done}/${cells.length})`,
-      ...(totals ? { totals: totals as unknown as Json } : {}),
+      ...(totals ? { totals: totals as unknown as NonNullable<Json> } : {}),
     })
     .eq("id", runId);
 

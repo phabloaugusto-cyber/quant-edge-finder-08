@@ -396,8 +396,8 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
             analysis_run_id: runId,
             rejected_stage: stage ?? "risk_gate",
             rejection_reasons: reasons,
-            indicators_snapshot: indicatorsSnapshot as unknown as Json,
-            params_snapshot: paramsSnapshot as unknown as Json,
+            indicators_snapshot: indicatorsSnapshot as unknown as NonNullable<Json>,
+            params_snapshot: paramsSnapshot as unknown as NonNullable<Json>,
           },
           { onConflict: "asset_id,timeframe,generated_at,engine_version", ignoreDuplicates: true },
         );
@@ -428,9 +428,9 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
               risk_engine_decision: riskDecision,
               risk_gate_decision: gateDecision,
               gate_reasons: [...gateReasons, ...reasons],
-              explanation: explanation as unknown as Json,
-              indicators_snapshot: indicatorsSnapshot as unknown as Json,
-              params_snapshot: paramsSnapshot as unknown as Json,
+              explanation: explanation as unknown as NonNullable<Json>,
+              indicators_snapshot: indicatorsSnapshot as unknown as NonNullable<Json>,
+              params_snapshot: paramsSnapshot as unknown as NonNullable<Json>,
               protection_score: protection.score,
               confidence_grade: conf.grade,
               verdict,
@@ -461,7 +461,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
             liquidity_score: liquidityScore,
             decision: riskDecision,
             reasons: riskReasons,
-            details: { protection: protection.adverse, notes: protection.notes } as unknown as Json,
+            details: { protection: protection.adverse, notes: protection.notes } as unknown as NonNullable<Json>,
           });
 
         }
@@ -571,7 +571,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
         finished_at: new Date().toISOString(),
         status: "success",
         ...funnel,
-        details: { candidates, insufficient_data: insufficientData, params: paramsSnapshot, market } as unknown as Json,
+        details: { candidates, insufficient_data: insufficientData, params: paramsSnapshot, market } as unknown as NonNullable<Json>,
       })
       .eq("id", runId);
   }
@@ -580,7 +580,7 @@ export async function runAnalysis(options: { trigger?: string; symbols?: string[
     level: "info",
     source: "analysis_engine",
     message: `Ciclo analítico ${ENGINE_VERSION} concluído: ${funnel.approved} aprovados de ${funnel.combinations_analyzed} combinações`,
-    context: { funnel, insufficientData } as unknown as Json,
+    context: { funnel, insufficientData } as unknown as NonNullable<Json>,
     duration_ms: Date.now() - startedAt.getTime(),
   });
 

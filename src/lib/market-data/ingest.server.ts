@@ -148,7 +148,7 @@ async function ingestOne(
         last_success_at: new Date().toISOString(),
         candles_total: count ?? 0,
         gaps_detected: gaps.length,
-        gap_details: gaps.slice(-10) as unknown as Json,
+        gap_details: gaps.slice(-10) as unknown as NonNullable<Json>,
         is_stale: isStale,
         staleness_minutes: stalenessMinutes,
         quality,
@@ -304,7 +304,7 @@ export async function runIngestion(options: {
     level: ok === results.length ? "info" : "warn",
     source: `ingest:${providerCode}`,
     message: `Ingestão (${options.trigger}): ${ok}/${results.length} séries atualizadas, ${results.reduce((a, r) => a + r.inserted, 0)} candles novos.`,
-    context: ({ results } as unknown as Json),
+    context: ({ results } as unknown as NonNullable<Json>),
   });
 
   return { provider: providerCode, results };

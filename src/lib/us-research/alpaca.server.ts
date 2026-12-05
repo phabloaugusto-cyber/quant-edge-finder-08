@@ -45,7 +45,7 @@ async function writeAlpacaLog(
       level,
       source: "alpaca_execution",
       message,
-      context: context as Json,
+      context: context as NonNullable<Json>,
       ...(durationMs === undefined ? {} : { duration_ms: Math.round(durationMs) }),
     });
     if (error) console.error("Falha ao registrar log da Alpaca:", error.message);

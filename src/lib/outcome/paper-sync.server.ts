@@ -89,7 +89,7 @@ export async function syncPaperTradesFromOutcomes(): Promise<PaperSyncResult> {
       level: "info",
       source: "paper_sync",
       message: `Paper trades encerrados a partir do Outcome Engine: ${closed}`,
-      context: { checked: trades.length, closed, skippedNoOutcome } as unknown as Json,
+      context: { checked: trades.length, closed, skippedNoOutcome } as unknown as NonNullable<Json>,
     });
   }
 

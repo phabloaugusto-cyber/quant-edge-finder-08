@@ -33,7 +33,7 @@ export async function freezeEngineVersion(
     label: `Engine ${version}`,
     status: "frozen",
     is_active: true,
-    config: config as unknown as Json,
+    config: config as unknown as NonNullable<Json>,
     notes: notes ?? "Configuração congelada para Forward Validation.",
   });
 }

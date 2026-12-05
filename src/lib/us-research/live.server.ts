@@ -158,7 +158,7 @@ export async function selectUsTrades(runId: string | null, now = Date.now()) {
       generated_at: c.generated_at, entry_price: entry, stop_price: stop, target_price: target, capital: CAPITAL, quantity: CAPITAL / entry,
       opportunity_score: c.score, protection_score: c.protection_score, confidence_grade: c.confidence_grade, sample_size: c.sample_size ?? 0,
       risk_reward: c.risk_reward, ranking_score: Number(c.score), rank_in_asset: 1, rank_in_cycle: 1,
-      ranking_details: { version: "us-engine-approved-full-v2", market: "US", currency: "USD", approved_signal_only: true, cost_rate_round_trip: COST_RATE, execution_source:executionSource, entry_price_source: executionSource==="alpaca_iex"?"Alpaca IEX · ask/bid recebido · execução simulada indicativa":"último fechamento 15m recebido (fonte gratuita com atraso); preço indicativo", entry_quote_ts: quote.ts, entry_quote_received_at:quote.ingested_at, decision_price: Number(c.price), uses_future_outcomes: false } as Json,
+      ranking_details: { version: "us-engine-approved-full-v2", market: "US", currency: "USD", approved_signal_only: true, cost_rate_round_trip: COST_RATE, execution_source:executionSource, entry_price_source: executionSource==="alpaca_iex"?"Alpaca IEX · ask/bid recebido · execução simulada indicativa":"último fechamento 15m recebido (fonte gratuita com atraso); preço indicativo", entry_quote_ts: quote.ts, entry_quote_received_at:quote.ingested_at, decision_price: Number(c.price), uses_future_outcomes: false } as NonNullable<Json>,
     });
     if (!insertError) { selected++; occupied.add(c.asset_id); } else if (insertError.code !== "23505") throw new Error(insertError.message);
   }
@@ -195,7 +195,7 @@ export async function settleUsTrades(now = Date.now()) {
       net_result: Number(net.toFixed(6)), final_value: Number((capital + net).toFixed(6)),
       result_r: risk > 0 ? Number(((long ? exit.price - entry : entry - exit.price) / risk).toFixed(4)) : null,
       outcome: net > 0 ? "win" : net < 0 ? "loss" : "neutral",
-      ranking_details: { ...details, exit_reason: exit.reason } as Json,
+      ranking_details: { ...details, exit_reason: exit.reason } as NonNullable<Json>,
     }).eq("id", t.id).eq("status", "open").select("id");
     if (updated?.length) closed++;
   }
