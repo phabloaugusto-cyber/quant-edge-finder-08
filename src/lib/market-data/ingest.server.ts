@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getProvider, DEFAULT_PROVIDER_CODE } from "./providers.server";
 import { TIMEFRAME_MINUTES, type DataQuality, type GapInfo, type IngestTimeframe } from "./types";
 import { isSeriesStale } from "./session";
+import { overwriteRecentBars } from "./recent-overwrite.server";
 
 const DEFAULT_UNIVERSE = ["PETR4", "VALE3", "ITUB4", "BBDC4", "BOVA11"];
 const DEFAULT_TIMEFRAMES: IngestTimeframe[] = ["15m", "1h", "1d"];
@@ -15,6 +16,8 @@ export interface AssetIngestResult {
   fetched: number;
   inserted: number;
   duplicates: number;
+  /** Barras recentes já gravadas que foram corrigidas (estavam parciais). */
+  corrected?: number;
   gaps: number;
   quality: DataQuality;
   error?: string;
@@ -122,6 +125,18 @@ async function ingestOne(
     if (insertError) throw new Error(insertError.message);
 
     const inserted = insertedRows?.length ?? 0;
+
+    // Corrige as últimas barras intradiárias gravadas parciais (atraso do provedor).
+    // Não altera quais barras existem; diário fica de fora (K = 0).
+    const overwrite = await overwriteRecentBars(asset.id, timeframe, provider.code, candles);
+    if (overwrite.error) {
+      await supabaseAdmin.from("system_logs").insert({
+        level: "warn",
+        source: `ingest:${provider.code}`,
+        message: `Falha ao corrigir barras recentes ${asset.symbol} ${timeframe}: ${overwrite.error}`,
+        context: { asset: asset.symbol, timeframe },
+      });
+    }
     const gaps = detectGaps(candles.map((c) => c.ts), timeframe);
 
     const lastTs = candles[candles.length - 1]!.ts;
@@ -179,7 +194,7 @@ async function ingestOne(
       candles_inserted: inserted,
       duplicates_skipped: candles.length - inserted,
       gaps_detected: gaps.length,
-      details: { last_candle_ts: lastTs, staleness_minutes: stalenessMinutes, quality },
+      details: { last_candle_ts: lastTs, staleness_minutes: stalenessMinutes, quality, corrected_recent_bars: overwrite.corrected },
     });
 
     return {
@@ -189,6 +204,7 @@ async function ingestOne(
       fetched: candles.length,
       inserted,
       duplicates: candles.length - inserted,
+      corrected: overwrite.corrected,
       gaps: gaps.length,
       quality,
     };

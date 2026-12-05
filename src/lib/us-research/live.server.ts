@@ -8,6 +8,7 @@ import { evaluateDayTradeExit } from "@/lib/virtual-daytrade-exit";
 import type { RawCandle } from "@/lib/market-data/types";
 import { US_CAPITAL as CAPITAL, US_COST_RATE as COST_RATE, US_OPEN_MIN as OPEN_MIN, US_CLOSE_MIN as CLOSE_MIN, usClock as ny, isUsEntryTime, eligibleUsSignal, firstUsPostEntryBarEnd } from "./live-policy";
 import { executionEntryPrice, validExecutionQuote } from "./execution-policy";
+import { overwriteRecentBars } from "@/lib/market-data/recent-overwrite.server";
 
 export const US_PORTFOLIO_KEY = "us_engine_approved";
 const SYMBOLS = ["SPY", "QQQ"] as const;
@@ -56,6 +57,9 @@ async function upsertBars(assetId: string, timeframe: "15m" | "1h" | "1d", bars:
     { onConflict: "asset_id,timeframe,ts", ignoreDuplicates: true },
   ).select("id");
   if (error) throw new Error(error.message);
+  // Corrige as últimas barras 15m/1h já gravadas que mudaram no provedor (diário: K = 0).
+  const overwrite = await overwriteRecentBars(assetId, timeframe, PROVIDER, bars);
+  if (overwrite.error) await supabaseAdmin.from("system_logs").insert({ level: "warn", source: "us_live", message: `Falha ao corrigir barras recentes ${timeframe}: ${overwrite.error}`, context: { asset_id: assetId, timeframe } });
   return data?.length ?? 0;
 }
 
