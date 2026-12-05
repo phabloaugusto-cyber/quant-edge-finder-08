@@ -2336,6 +2336,135 @@ export type Database = {
           },
         ]
       }
+      setup_maturity: {
+        Row: {
+          as_of_date: string
+          computed_at: string
+          dq_blocked: boolean
+          dq_flags: string[]
+          engine_version: string
+          fwd_net_ci_hi_pct: number | null
+          fwd_net_ci_lo_pct: number | null
+          fwd_net_mean_pct: number | null
+          gate_flags: string[]
+          hist_net_ci_hi_pct: number | null
+          hist_net_ci_lo_pct: number | null
+          hist_net_mean_pct: number | null
+          hist_source: string | null
+          hist_stress_ci_hi_pct: number | null
+          hist_stress_ci_lo_pct: number | null
+          hist_stress_mean_pct: number | null
+          id: string
+          market: string
+          multiple_testing_note: string | null
+          n_fwd: number | null
+          n_hist: number | null
+          reason: string
+          rules_version: string
+          run_id: string
+          setup_code: string
+          setup_id: string
+          stage: string
+          stage_before_dq: string | null
+          stage_historical: string | null
+          timeframe: string
+          trigger: string
+          wf_pct_windows_pos: number | null
+          wf_run_id: string | null
+          wf_windows: number | null
+          wf_windows_pos: number | null
+          wf_windows_pos_stress: number | null
+          wf_windows_valid: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          as_of_date: string
+          computed_at?: string
+          dq_blocked?: boolean
+          dq_flags?: string[]
+          engine_version: string
+          fwd_net_ci_hi_pct?: number | null
+          fwd_net_ci_lo_pct?: number | null
+          fwd_net_mean_pct?: number | null
+          gate_flags?: string[]
+          hist_net_ci_hi_pct?: number | null
+          hist_net_ci_lo_pct?: number | null
+          hist_net_mean_pct?: number | null
+          hist_source?: string | null
+          hist_stress_ci_hi_pct?: number | null
+          hist_stress_ci_lo_pct?: number | null
+          hist_stress_mean_pct?: number | null
+          id?: string
+          market: string
+          multiple_testing_note?: string | null
+          n_fwd?: number | null
+          n_hist?: number | null
+          reason: string
+          rules_version?: string
+          run_id: string
+          setup_code: string
+          setup_id: string
+          stage: string
+          stage_before_dq?: string | null
+          stage_historical?: string | null
+          timeframe: string
+          trigger?: string
+          wf_pct_windows_pos?: number | null
+          wf_run_id?: string | null
+          wf_windows?: number | null
+          wf_windows_pos?: number | null
+          wf_windows_pos_stress?: number | null
+          wf_windows_valid?: number | null
+        }
+        Update: {
+          as_of_date?: string
+          computed_at?: string
+          dq_blocked?: boolean
+          dq_flags?: string[]
+          engine_version?: string
+          fwd_net_ci_hi_pct?: number | null
+          fwd_net_ci_lo_pct?: number | null
+          fwd_net_mean_pct?: number | null
+          gate_flags?: string[]
+          hist_net_ci_hi_pct?: number | null
+          hist_net_ci_lo_pct?: number | null
+          hist_net_mean_pct?: number | null
+          hist_source?: string | null
+          hist_stress_ci_hi_pct?: number | null
+          hist_stress_ci_lo_pct?: number | null
+          hist_stress_mean_pct?: number | null
+          id?: string
+          market?: string
+          multiple_testing_note?: string | null
+          n_fwd?: number | null
+          n_hist?: number | null
+          reason?: string
+          rules_version?: string
+          run_id?: string
+          setup_code?: string
+          setup_id?: string
+          stage?: string
+          stage_before_dq?: string | null
+          stage_historical?: string | null
+          timeframe?: string
+          trigger?: string
+          wf_pct_windows_pos?: number | null
+          wf_run_id?: string | null
+          wf_windows?: number | null
+          wf_windows_pos?: number | null
+          wf_windows_pos_stress?: number | null
+          wf_windows_valid?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "setup_maturity_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       setups: {
         Row: {
           allowed_regimes: Database["public"]["Enums"]["regime_type"][]
@@ -3260,6 +3389,7 @@ export type Database = {
       v_setup_maturity: {
         Row: {
           engine_version: string | null
+          fwd_net_ci_hi_pct: number | null
           fwd_net_ci_lo_pct: number | null
           fwd_net_mean_pct: number | null
           gate_flags: string[] | null
@@ -3271,6 +3401,7 @@ export type Database = {
           hist_stress_ci_lo_pct: number | null
           hist_stress_mean_pct: number | null
           market: string | null
+          n_cost_mismatch: number | null
           n_fwd: number | null
           n_hist: number | null
           setup_code: string | null
@@ -3287,6 +3418,135 @@ export type Database = {
         }
         ComputedFields: never
         Relationships: []
+      }
+      v_setup_maturity_latest: {
+        Row: {
+          as_of_date: string | null
+          computed_at: string | null
+          dq_blocked: boolean | null
+          dq_flags: string[] | null
+          engine_version: string | null
+          fwd_net_ci_hi_pct: number | null
+          fwd_net_ci_lo_pct: number | null
+          fwd_net_mean_pct: number | null
+          gate_flags: string[] | null
+          hist_net_ci_hi_pct: number | null
+          hist_net_ci_lo_pct: number | null
+          hist_net_mean_pct: number | null
+          hist_source: string | null
+          hist_stress_ci_hi_pct: number | null
+          hist_stress_ci_lo_pct: number | null
+          hist_stress_mean_pct: number | null
+          id: string | null
+          market: string | null
+          multiple_testing_note: string | null
+          n_fwd: number | null
+          n_hist: number | null
+          reason: string | null
+          rules_version: string | null
+          run_id: string | null
+          setup_code: string | null
+          setup_id: string | null
+          stage: string | null
+          stage_before_dq: string | null
+          stage_historical: string | null
+          timeframe: string | null
+          trigger: string | null
+          wf_pct_windows_pos: number | null
+          wf_run_id: string | null
+          wf_windows: number | null
+          wf_windows_pos: number | null
+          wf_windows_pos_stress: number | null
+          wf_windows_valid: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          as_of_date?: string | null
+          computed_at?: string | null
+          dq_blocked?: boolean | null
+          dq_flags?: string[] | null
+          engine_version?: string | null
+          fwd_net_ci_hi_pct?: number | null
+          fwd_net_ci_lo_pct?: number | null
+          fwd_net_mean_pct?: number | null
+          gate_flags?: string[] | null
+          hist_net_ci_hi_pct?: number | null
+          hist_net_ci_lo_pct?: number | null
+          hist_net_mean_pct?: number | null
+          hist_source?: string | null
+          hist_stress_ci_hi_pct?: number | null
+          hist_stress_ci_lo_pct?: number | null
+          hist_stress_mean_pct?: number | null
+          id?: string | null
+          market?: string | null
+          multiple_testing_note?: string | null
+          n_fwd?: number | null
+          n_hist?: number | null
+          reason?: string | null
+          rules_version?: string | null
+          run_id?: string | null
+          setup_code?: string | null
+          setup_id?: string | null
+          stage?: string | null
+          stage_before_dq?: string | null
+          stage_historical?: string | null
+          timeframe?: string | null
+          trigger?: string | null
+          wf_pct_windows_pos?: number | null
+          wf_run_id?: string | null
+          wf_windows?: number | null
+          wf_windows_pos?: number | null
+          wf_windows_pos_stress?: number | null
+          wf_windows_valid?: number | null
+        }
+        Update: {
+          as_of_date?: string | null
+          computed_at?: string | null
+          dq_blocked?: boolean | null
+          dq_flags?: string[] | null
+          engine_version?: string | null
+          fwd_net_ci_hi_pct?: number | null
+          fwd_net_ci_lo_pct?: number | null
+          fwd_net_mean_pct?: number | null
+          gate_flags?: string[] | null
+          hist_net_ci_hi_pct?: number | null
+          hist_net_ci_lo_pct?: number | null
+          hist_net_mean_pct?: number | null
+          hist_source?: string | null
+          hist_stress_ci_hi_pct?: number | null
+          hist_stress_ci_lo_pct?: number | null
+          hist_stress_mean_pct?: number | null
+          id?: string | null
+          market?: string | null
+          multiple_testing_note?: string | null
+          n_fwd?: number | null
+          n_hist?: number | null
+          reason?: string | null
+          rules_version?: string | null
+          run_id?: string | null
+          setup_code?: string | null
+          setup_id?: string | null
+          stage?: string | null
+          stage_before_dq?: string | null
+          stage_historical?: string | null
+          timeframe?: string | null
+          trigger?: string | null
+          wf_pct_windows_pos?: number | null
+          wf_run_id?: string | null
+          wf_windows?: number | null
+          wf_windows_pos?: number | null
+          wf_windows_pos_stress?: number | null
+          wf_windows_valid?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "setup_maturity_setup_id_fkey"
+            columns: ["setup_id"]
+            isOneToOne: false
+            referencedRelation: "setups"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Functions: {
@@ -3306,6 +3566,7 @@ export type Database = {
         }
         Returns: Json
       }
+      refresh_setup_maturity: { Args: { p_trigger?: string }; Returns: Json }
       scan_stored_series_gaps: {
         Args: {
           p_asset_id: string

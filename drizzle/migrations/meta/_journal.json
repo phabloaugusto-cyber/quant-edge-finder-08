@@ -64,6 +64,13 @@
       "when": 1796501397054,
       "tag": "0008_s5_daily_walk_forward",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796507429490,
+      "tag": "0009_maturity_product",
+      "breakpoints": true
     }
   ]
 }
