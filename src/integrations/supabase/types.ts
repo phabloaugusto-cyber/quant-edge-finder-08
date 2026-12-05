@@ -1067,6 +1067,109 @@ export type Database = {
         }
         Relationships: []
       }
+      data_quality_acks: {
+        Row: {
+          check_code: string
+          created_at: string
+          id: string
+          note: string
+          symbol: string
+          timeframe: string
+          ts: string
+        }
+        ComputedFields: never
+        Insert: {
+          check_code: string
+          created_at?: string
+          id?: string
+          note: string
+          symbol: string
+          timeframe: string
+          ts: string
+        }
+        Update: {
+          check_code?: string
+          created_at?: string
+          id?: string
+          note?: string
+          symbol?: string
+          timeframe?: string
+          ts?: string
+        }
+        Relationships: []
+      }
+      data_quality_checks: {
+        Row: {
+          acknowledged: boolean
+          as_of_date: string
+          asset_id: string | null
+          check_code: string
+          checked_at: string
+          id: string
+          market: string | null
+          message: string
+          metric: number | null
+          n_affected: number
+          rules_version: string
+          run_id: string
+          sample: NonNullable<Json>
+          severity: string
+          symbol: string | null
+          threshold: number | null
+          timeframe: string | null
+          trigger: string
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged?: boolean
+          as_of_date: string
+          asset_id?: string | null
+          check_code: string
+          checked_at?: string
+          id?: string
+          market?: string | null
+          message: string
+          metric?: number | null
+          n_affected?: number
+          rules_version?: string
+          run_id: string
+          sample?: NonNullable<Json>
+          severity: string
+          symbol?: string | null
+          threshold?: number | null
+          timeframe?: string | null
+          trigger?: string
+        }
+        Update: {
+          acknowledged?: boolean
+          as_of_date?: string
+          asset_id?: string | null
+          check_code?: string
+          checked_at?: string
+          id?: string
+          market?: string | null
+          message?: string
+          metric?: number | null
+          n_affected?: number
+          rules_version?: string
+          run_id?: string
+          sample?: NonNullable<Json>
+          severity?: string
+          symbol?: string | null
+          threshold?: number | null
+          timeframe?: string | null
+          trigger?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "data_quality_checks_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       economic_events: {
         Row: {
           actual_value: number | null
@@ -3386,6 +3489,87 @@ export type Database = {
           },
         ]
       }
+      v_data_quality_latest: {
+        Row: {
+          acknowledged: boolean | null
+          as_of_date: string | null
+          asset_id: string | null
+          check_code: string | null
+          checked_at: string | null
+          id: string | null
+          market: string | null
+          message: string | null
+          metric: number | null
+          n_affected: number | null
+          rules_version: string | null
+          run_id: string | null
+          sample: Json | null
+          severity: string | null
+          symbol: string | null
+          threshold: number | null
+          timeframe: string | null
+          trigger: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged?: boolean | null
+          as_of_date?: string | null
+          asset_id?: string | null
+          check_code?: string | null
+          checked_at?: string | null
+          id?: string | null
+          market?: string | null
+          message?: string | null
+          metric?: number | null
+          n_affected?: number | null
+          rules_version?: string | null
+          run_id?: string | null
+          sample?: Json | null
+          severity?: string | null
+          symbol?: string | null
+          threshold?: number | null
+          timeframe?: string | null
+          trigger?: string | null
+        }
+        Update: {
+          acknowledged?: boolean | null
+          as_of_date?: string | null
+          asset_id?: string | null
+          check_code?: string | null
+          checked_at?: string | null
+          id?: string | null
+          market?: string | null
+          message?: string | null
+          metric?: number | null
+          n_affected?: number | null
+          rules_version?: string | null
+          run_id?: string | null
+          sample?: Json | null
+          severity?: string | null
+          symbol?: string | null
+          threshold?: number | null
+          timeframe?: string | null
+          trigger?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "data_quality_checks_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_dq_sessions: {
+        Row: {
+          day: string | null
+          market: string | null
+          n_assets: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_setup_maturity: {
         Row: {
           engine_version: string | null
@@ -3566,6 +3750,7 @@ export type Database = {
         }
         Returns: Json
       }
+      refresh_data_quality: { Args: { p_trigger?: string }; Returns: Json }
       refresh_setup_maturity: { Args: { p_trigger?: string }; Returns: Json }
       scan_stored_series_gaps: {
         Args: {
