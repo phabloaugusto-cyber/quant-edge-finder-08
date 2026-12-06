@@ -7,11 +7,17 @@ import { shouldRunDailyJobs } from "./daily-jobs";
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function runPostCycleJobs(nowMs = Date.now()) {
-  const out: { engine2?: unknown; daily?: unknown } = {};
+  const out: { engine2?: unknown; ns3?: unknown; daily?: unknown } = {};
   try {
     const { persistEngine2Shadow } = await import("../engine2/persist.server");
     out.engine2 = await persistEngine2Shadow(nowMs);
   } catch (e) { out.engine2 = { ok: false, error: msg(e) }; }
+
+  // Forward pré-registrado NS3 (SPY/QQQ 1d, só barras finais, só INSERT). Falha isolada.
+  try {
+    const { runNs3Forward } = await import("../research-setups/ns3-forward.server");
+    out.ns3 = await runNs3Forward(nowMs);
+  } catch (e) { out.ns3 = { ok: false, error: msg(e) }; }
 
   try {
     const { data, error } = await supabaseAdmin.from("setup_maturity").select("as_of_date").eq("trigger", "cron").order("computed_at", { ascending: false }).limit(1);

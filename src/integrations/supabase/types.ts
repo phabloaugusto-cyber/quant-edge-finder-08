@@ -2376,6 +2376,139 @@ export type Database = {
         }
         Relationships: []
       }
+      research_forward_events: {
+        Row: {
+          bar_ts: string
+          bars_held: number | null
+          cost_base_bps: number | null
+          cost_stress_bps: number | null
+          details: NonNullable<Json>
+          entry_price: number | null
+          entry_ts: string | null
+          event_type: string
+          exit_reason: string | null
+          exit_signal_ts: string | null
+          gross_pct: number | null
+          id: string
+          net_base_pct: number | null
+          net_stress_pct: number | null
+          price: number
+          recorded_at: string
+          setup_code: string
+          signal_ts: string | null
+          symbol: string
+          timeframe: string
+        }
+        ComputedFields: never
+        Insert: {
+          bar_ts: string
+          bars_held?: number | null
+          cost_base_bps?: number | null
+          cost_stress_bps?: number | null
+          details?: NonNullable<Json>
+          entry_price?: number | null
+          entry_ts?: string | null
+          event_type: string
+          exit_reason?: string | null
+          exit_signal_ts?: string | null
+          gross_pct?: number | null
+          id?: string
+          net_base_pct?: number | null
+          net_stress_pct?: number | null
+          price: number
+          recorded_at?: string
+          setup_code: string
+          signal_ts?: string | null
+          symbol: string
+          timeframe?: string
+        }
+        Update: {
+          bar_ts?: string
+          bars_held?: number | null
+          cost_base_bps?: number | null
+          cost_stress_bps?: number | null
+          details?: NonNullable<Json>
+          entry_price?: number | null
+          entry_ts?: string | null
+          event_type?: string
+          exit_reason?: string | null
+          exit_signal_ts?: string | null
+          gross_pct?: number | null
+          id?: string
+          net_base_pct?: number | null
+          net_stress_pct?: number | null
+          price?: number
+          recorded_at?: string
+          setup_code?: string
+          signal_ts?: string | null
+          symbol?: string
+          timeframe?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_forward_events_setup_code_fkey"
+            columns: ["setup_code"]
+            isOneToOne: false
+            referencedRelation: "research_setups"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      research_setups: {
+        Row: {
+          code: string
+          costs: NonNullable<Json>
+          created_at: string
+          forward_from: string
+          fwd_required: number
+          holdout: NonNullable<Json>
+          kill_rule: NonNullable<Json>
+          market: string
+          name: string
+          note: string | null
+          prereg_path: string
+          prereg_sha256: string
+          rules: NonNullable<Json>
+          timeframe: string
+          usage_tier: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          costs: NonNullable<Json>
+          created_at?: string
+          forward_from: string
+          fwd_required: number
+          holdout: NonNullable<Json>
+          kill_rule: NonNullable<Json>
+          market: string
+          name: string
+          note?: string | null
+          prereg_path: string
+          prereg_sha256: string
+          rules: NonNullable<Json>
+          timeframe: string
+          usage_tier: string
+        }
+        Update: {
+          code?: string
+          costs?: NonNullable<Json>
+          created_at?: string
+          forward_from?: string
+          fwd_required?: number
+          holdout?: NonNullable<Json>
+          kill_rule?: NonNullable<Json>
+          market?: string
+          name?: string
+          note?: string | null
+          prereg_path?: string
+          prereg_sha256?: string
+          rules?: NonNullable<Json>
+          timeframe?: string
+          usage_tier?: string
+        }
+        Relationships: []
+      }
       risk_analysis: {
         Row: {
           atr: number | null
@@ -3787,6 +3920,38 @@ export type Database = {
         }
         ComputedFields: never
         Relationships: []
+      }
+      v_research_forward_episodes: {
+        Row: {
+          bars_held: number | null
+          entry_price: number | null
+          entry_ts: string | null
+          episode_role: string | null
+          exit_price: number | null
+          exit_reason: string | null
+          exit_signal_ts: string | null
+          exit_ts: string | null
+          gross_pct: number | null
+          net_base_pct: number | null
+          net_stress_pct: number | null
+          overlaps_other_symbol: boolean | null
+          setup_code: string | null
+          signal_close: number | null
+          signal_ts: string | null
+          status: string | null
+          symbol: string | null
+          timeframe: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "research_forward_events_setup_code_fkey"
+            columns: ["setup_code"]
+            isOneToOne: false
+            referencedRelation: "research_setups"
+            referencedColumns: ["code"]
+          },
+        ]
       }
       v_setup_maturity: {
         Row: {
