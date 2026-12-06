@@ -10,6 +10,7 @@
 
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { mergeById, usDailyDecisionFinality, US_DAILY_FINAL_MIN_AGE_MS } from "@/lib/us-research/daily-final";
 import { TIMEFRAME_MINUTES, type IngestTimeframe } from "@/lib/market-data/types";
 import {
   computeDecisionFreshness,
@@ -97,9 +98,60 @@ function temporalFields(
   };
 }
 
+/**
+ * Decisões 1d do Engine 1.0 nos EUA (modo us_forward_validation) já com barra diária final.
+ * Só leitura: devolve as linhas aptas; as tomadas sobre barra depois revisada ficam de fora.
+ */
+async function loadFinalUsDailyCandidates() {
+  const cutoff = new Date(Date.now() - US_DAILY_FINAL_MIN_AGE_MS).toISOString();
+  const [{ data: sig }, { data: rej }] = await Promise.all([
+    supabaseAdmin
+      .from("signals")
+      .select(
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, verdict, risk_gate_decision, direction, generated_at, created_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, regime, indicators_snapshot",
+      )
+      .eq("analysis_mode", "us_forward_validation")
+      .eq("timeframe", "1d")
+      .lte("generated_at", cutoff)
+      .order("generated_at", { ascending: false })
+      .limit(500),
+    supabaseAdmin
+      .from("rejected_candidates")
+      .select(
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, rejected_stage, direction, generated_at, created_at, price, stop_price, target_price, opportunity_score, protection_score, confidence_grade, sample_size, regime, indicators_snapshot",
+      )
+      .eq("analysis_mode", "us_forward_validation")
+      .eq("timeframe", "1d")
+      .lte("generated_at", cutoff)
+      .order("generated_at", { ascending: false })
+      .limit(500),
+  ]);
+  const all = [...(sig ?? []), ...(rej ?? [])];
+  if (!all.length) return { signals: sig ?? [], rejected: rej ?? [], notFinal: 0 };
+  const assetIds = [...new Set(all.map((r) => r.asset_id))];
+  const minTs = all.reduce((m, r) => (r.generated_at < m ? r.generated_at : m), all[0]!.generated_at);
+  const { data: candles } = await supabaseAdmin
+    .from("candles")
+    .select("asset_id, ts, close")
+    .eq("timeframe", "1d")
+    .in("asset_id", assetIds)
+    .gte("ts", minTs)
+    .limit(5000);
+  const close = new Map((candles ?? []).map((c) => [`${c.asset_id}|${new Date(c.ts).getTime()}`, Number(c.close)]));
+  const nowMs = Date.now();
+  let notFinal = 0;
+  const ok = <T extends { asset_id: string; generated_at: string; price: number | string | null }>(r: T) => {
+    const g = new Date(r.generated_at).getTime();
+    const f = usDailyDecisionFinality({ generatedAtMs: g, nowMs, decisionPrice: r.price == null ? null : Number(r.price), finalClose: close.get(`${r.asset_id}|${g}`) ?? null });
+    if (f === "not_final") notFinal += 1;
+    return f === "final";
+  };
+  return { signals: (sig ?? []).filter(ok), rejected: (rej ?? []).filter(ok), notFinal };
+}
+
 /** Cria o registro de acompanhamento para todo candidato ainda não inscrito. */
 async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
-  const [{ data: tracked }, { data: signals }, { data: rejected }, fvStart] = await Promise.all([
+  const [{ data: tracked }, { data: baseSignals }, { data: baseRejected }, fvStart] = await Promise.all([
     supabaseAdmin.from("candidate_outcomes").select("signal_id, rejected_candidate_id"),
     supabaseAdmin
       .from("signals")
@@ -120,6 +172,11 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
     forwardValidationStartedAt(),
   ]);
 
+  // Diário dos EUA: entra só a decisão 1d tomada sobre a barra FINAL (ver us-research/daily-final).
+  const usDaily = await loadFinalUsDailyCandidates();
+  const signals = mergeById(baseSignals ?? [], usDaily.signals);
+  const rejected = mergeById(baseRejected ?? [], usDaily.rejected);
+
   const seenSignals = new Set((tracked ?? []).map((t) => t.signal_id).filter(Boolean) as string[]);
   const seenRejected = new Set(
     (tracked ?? []).map((t) => t.rejected_candidate_id).filter(Boolean) as string[],
@@ -127,7 +184,7 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
 
   const rows: Record<string, unknown>[] = [];
 
-  for (const s of signals ?? []) {
+  for (const s of signals) {
     if (seenSignals.has(s.id)) continue;
     if (s.direction !== "long" && s.direction !== "short") continue;
     rows.push({
@@ -158,7 +215,7 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
     });
   }
 
-  for (const r of rejected ?? []) {
+  for (const r of rejected) {
     if (seenRejected.has(r.id)) continue;
     if (r.direction !== "long" && r.direction !== "short") continue;
     rows.push({

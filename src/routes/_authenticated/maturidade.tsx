@@ -36,7 +36,7 @@ const options = queryOptions({
       readPages<E2>((o) => supabase.from("engine2_signal_results").select("*").order("id").range(o, o + 499)),
       readPages<Quality>((o) => supabase.from("v_data_quality_latest").select("*").order("id").range(o, o + 499)),
       readPages<Tier>((o) => supabase.from("v_setup_usage_tier_latest").select("*").order("id").range(o, o + 499)),
-      readPages<Holdout>((o) => supabase.from("setup_holdout_results").select("*").eq("method_version", "holdout-1").order("id").range(o, o + 499)),
+      readPages<Holdout>((o) => supabase.from("setup_holdout_results").select("*").eq("method_version", "holdout-2").order("id").range(o, o + 499)),
     ]);
     return { maturity, engine2, quality, tiers, holdout };
   },
@@ -111,7 +111,7 @@ function Maturidade() {
       </tr>)}</tbody></table></div>}
     </Panel>
     <div className="mt-6"><Panel title="Hold-out (histórico diário nunca visto no sistema)">
-      <p className="mb-3 text-xs text-muted-foreground">Sinais diários do Engine 1.0 antes da 1ª barra que já existiu no sistema (B3: 2024-09-02; EUA: 2022-09-30), após aquecimento de 900 barras. p unilateral da média líquida &gt; 0 com correção de Holm nas {data.holdout.rows[0]?.cells_tested ?? "—"} células. Piloto exige Holm &lt; 0,05, IC95 inferior sob estresse &gt; 0, as duas metades positivas e forward consistente (N ≥ 10).</p>
+      <p className="mb-3 text-xs text-muted-foreground">Sinais diários do Engine 1.0 antes da 1ª barra que já existiu no sistema (B3: 2024-09-02; EUA: 2022-09-30), após aquecimento de 900 barras. Custos B3 (premissa cost-b3-2): base = 0,05% + mediana anual do spread de fechamento do ativo (COTAHIST oficial da B3); estresse = 0,10% + p90 anual. EUA: custos inalterados. p unilateral da média líquida &gt; 0 com correção de Holm nas {data.holdout.rows[0]?.cells_tested ?? "—"} células. Piloto exige Holm &lt; 0,05, IC95 inferior sob estresse &gt; 0, as duas metades positivas e forward consistente (N ≥ 10).</p>
       <ReadNotice failed={data.holdout.failed} empty={!data.holdout.rows.length} />
       {data.holdout.rows.length > 0 && <div className="overflow-x-auto"><table aria-label="Hold-out" className={`${tableClass} min-w-[1200px]`}><thead><tr>{["Setup", "Mercado", "Período", "N", "Média base", "IC95 base", "p", "p Holm", "Média estresse", "IC95 estresse", "Janelas pos./válidas", "1ª / 2ª metade", "Compra / venda"].map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{[...data.holdout.rows].sort((a, b) => (a.market + a.setup_code).localeCompare(b.market + b.setup_code)).map((h) => <tr key={h.id}>
         <td className="font-mono font-semibold">{h.setup_code}</td><td>{h.market} {h.timeframe}</td><td className="whitespace-nowrap">{h.range_start} → {h.cutoff_date}</td><td>{number(h.n)}</td>

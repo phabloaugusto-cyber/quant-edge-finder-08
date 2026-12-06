@@ -3,7 +3,9 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { computeUsageTier, tierKey, TIER_RULES_VERSION, type HoldoutCell } from "./tier";
 
-export const HOLDOUT_METHOD_VERSION = "holdout-1";
+export const HOLDOUT_METHOD_VERSION = "holdout-2";
+// Células com registro forward ativo mesmo antes do 1º desfecho fechado (diário dos EUA: job us_daily_final).
+export const FORWARD_RECORDED_CELLS: readonly string[] = ["US|1d"];
 const num = (v: unknown): number | null => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
 export async function applyUsageTiers(maturityRunId: string) {
@@ -28,7 +30,7 @@ export async function applyUsageTiers(maturityRunId: string) {
     });
   }
   // "registro forward existe" = alguma célula do mesmo mercado/timeframe já tem N forward > 0
-  const tracked = new Set((rows ?? []).filter((r) => (num(r.n_fwd) ?? 0) > 0).map((r) => `${r.market}|${r.timeframe}`));
+  const tracked = new Set([...FORWARD_RECORDED_CELLS, ...(rows ?? []).filter((r) => (num(r.n_fwd) ?? 0) > 0).map((r) => `${r.market}|${r.timeframe}`)]);
 
   const inserts = (rows ?? []).map((r) => {
     const h = holdout.get(tierKey(r.setup_id, r.engine_version, r.market, r.timeframe)) ?? null;
