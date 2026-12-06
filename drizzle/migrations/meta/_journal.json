@@ -92,6 +92,13 @@
       "when": 1796521760425,
       "tag": "0012_0012_research_forward_ns3",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796525816947,
+      "tag": "0013_consulta_operacao",
+      "breakpoints": true
     }
   ]
 }

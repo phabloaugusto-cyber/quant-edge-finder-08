@@ -18,6 +18,7 @@ import { Route as AuthenticatedAgoraUsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedAtivosRouteImport } from './routes/_authenticated/ativos'
 import { Route as AuthenticatedAuditoriaRouteImport } from './routes/_authenticated/auditoria'
 import { Route as AuthenticatedBacktestRouteImport } from './routes/_authenticated/backtest'
+import { Route as AuthenticatedConsultaRouteImport } from './routes/_authenticated/consulta'
 import { Route as AuthenticatedDadosRouteImport } from './routes/_authenticated/dados'
 import { Route as AuthenticatedDiscriminacaoRouteImport } from './routes/_authenticated/discriminacao'
 import { Route as AuthenticatedExperimentosRouteImport } from './routes/_authenticated/experimentos'
@@ -83,6 +84,11 @@ const AuthenticatedAuditoriaRoute = AuthenticatedAuditoriaRouteImport.update({
 const AuthenticatedBacktestRoute = AuthenticatedBacktestRouteImport.update({
   id: '/backtest',
   path: '/backtest',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedConsultaRoute = AuthenticatedConsultaRouteImport.update({
+  id: '/consulta',
+  path: '/consulta',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedDadosRoute = AuthenticatedDadosRouteImport.update({
@@ -215,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/ativos': typeof AuthenticatedAtivosRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/backtest': typeof AuthenticatedBacktestRoute
+  '/consulta': typeof AuthenticatedConsultaRoute
   '/dados': typeof AuthenticatedDadosRoute
   '/discriminacao': typeof AuthenticatedDiscriminacaoRoute
   '/experimentos': typeof AuthenticatedExperimentosRoute
@@ -247,6 +254,7 @@ export interface FileRoutesByTo {
   '/ativos': typeof AuthenticatedAtivosRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/backtest': typeof AuthenticatedBacktestRoute
+  '/consulta': typeof AuthenticatedConsultaRoute
   '/dados': typeof AuthenticatedDadosRoute
   '/discriminacao': typeof AuthenticatedDiscriminacaoRoute
   '/experimentos': typeof AuthenticatedExperimentosRoute
@@ -281,6 +289,7 @@ export interface FileRoutesById {
   '/_authenticated/ativos': typeof AuthenticatedAtivosRoute
   '/_authenticated/auditoria': typeof AuthenticatedAuditoriaRoute
   '/_authenticated/backtest': typeof AuthenticatedBacktestRoute
+  '/_authenticated/consulta': typeof AuthenticatedConsultaRoute
   '/_authenticated/dados': typeof AuthenticatedDadosRoute
   '/_authenticated/discriminacao': typeof AuthenticatedDiscriminacaoRoute
   '/_authenticated/experimentos': typeof AuthenticatedExperimentosRoute
@@ -315,6 +324,7 @@ export interface FileRouteTypes {
     | '/ativos'
     | '/auditoria'
     | '/backtest'
+    | '/consulta'
     | '/dados'
     | '/discriminacao'
     | '/experimentos'
@@ -347,6 +357,7 @@ export interface FileRouteTypes {
     | '/ativos'
     | '/auditoria'
     | '/backtest'
+    | '/consulta'
     | '/dados'
     | '/discriminacao'
     | '/experimentos'
@@ -380,6 +391,7 @@ export interface FileRouteTypes {
     | '/_authenticated/ativos'
     | '/_authenticated/auditoria'
     | '/_authenticated/backtest'
+    | '/_authenticated/consulta'
     | '/_authenticated/dados'
     | '/_authenticated/discriminacao'
     | '/_authenticated/experimentos'
@@ -480,6 +492,13 @@ declare module '@tanstack/react-router' {
       path: '/backtest'
       fullPath: '/backtest'
       preLoaderRoute: typeof AuthenticatedBacktestRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/consulta': {
+      id: '/_authenticated/consulta'
+      path: '/consulta'
+      fullPath: '/consulta'
+      preLoaderRoute: typeof AuthenticatedConsultaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dados': {
@@ -646,6 +665,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAtivosRoute: typeof AuthenticatedAtivosRoute
   AuthenticatedAuditoriaRoute: typeof AuthenticatedAuditoriaRoute
   AuthenticatedBacktestRoute: typeof AuthenticatedBacktestRoute
+  AuthenticatedConsultaRoute: typeof AuthenticatedConsultaRoute
   AuthenticatedDadosRoute: typeof AuthenticatedDadosRoute
   AuthenticatedDiscriminacaoRoute: typeof AuthenticatedDiscriminacaoRoute
   AuthenticatedExperimentosRoute: typeof AuthenticatedExperimentosRoute
@@ -670,6 +690,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAtivosRoute: AuthenticatedAtivosRoute,
   AuthenticatedAuditoriaRoute: AuthenticatedAuditoriaRoute,
   AuthenticatedBacktestRoute: AuthenticatedBacktestRoute,
+  AuthenticatedConsultaRoute: AuthenticatedConsultaRoute,
   AuthenticatedDadosRoute: AuthenticatedDadosRoute,
   AuthenticatedDiscriminacaoRoute: AuthenticatedDiscriminacaoRoute,
   AuthenticatedExperimentosRoute: AuthenticatedExperimentosRoute,

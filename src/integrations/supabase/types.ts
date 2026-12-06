@@ -1024,6 +1024,292 @@ export type Database = {
           },
         ]
       }
+      consulta_analog_stats: {
+        Row: {
+          cell: string
+          ci_hi: number | null
+          ci_lo: number | null
+          confidence: string | null
+          cost_bps: number
+          direction: string
+          first_date: string | null
+          horizon: number
+          id: number
+          last_date: string | null
+          mae_median: number | null
+          mae_p90: number | null
+          market: string
+          mean_net: number | null
+          median_abs_gross: number | null
+          median_net: number | null
+          n: number
+          n_eff: number
+          p10_net: number | null
+          p90_net: number | null
+          pct_fav: number | null
+          run_id: string
+          scope: string
+          sd_net: number | null
+          stop_rate: number | null
+          symbol: string
+          verdict: string | null
+          worst_net: number | null
+          z: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          cell: string
+          ci_hi?: number | null
+          ci_lo?: number | null
+          confidence?: string | null
+          cost_bps: number
+          direction: string
+          first_date?: string | null
+          horizon: number
+          id?: number
+          last_date?: string | null
+          mae_median?: number | null
+          mae_p90?: number | null
+          market: string
+          mean_net?: number | null
+          median_abs_gross?: number | null
+          median_net?: number | null
+          n: number
+          n_eff: number
+          p10_net?: number | null
+          p90_net?: number | null
+          pct_fav?: number | null
+          run_id: string
+          scope: string
+          sd_net?: number | null
+          stop_rate?: number | null
+          symbol: string
+          verdict?: string | null
+          worst_net?: number | null
+          z?: number | null
+        }
+        Update: {
+          cell?: string
+          ci_hi?: number | null
+          ci_lo?: number | null
+          confidence?: string | null
+          cost_bps?: number
+          direction?: string
+          first_date?: string | null
+          horizon?: number
+          id?: number
+          last_date?: string | null
+          mae_median?: number | null
+          mae_p90?: number | null
+          market?: string
+          mean_net?: number | null
+          median_abs_gross?: number | null
+          median_net?: number | null
+          n?: number
+          n_eff?: number
+          p10_net?: number | null
+          p90_net?: number | null
+          pct_fav?: number | null
+          run_id?: string
+          scope?: string
+          sd_net?: number | null
+          stop_rate?: number | null
+          symbol?: string
+          verdict?: string | null
+          worst_net?: number | null
+          z?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consulta_analog_stats_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "consulta_runs"
+            referencedColumns: ["run_id"]
+          },
+        ]
+      }
+      consulta_calibration: {
+        Row: {
+          bucket: string
+          direction: string
+          horizon: number
+          id: number
+          mae_median: number | null
+          mae_p90: number | null
+          market: string
+          mean_net: number | null
+          median_net: number | null
+          n: number
+          n_eff: number | null
+          p10_net: number | null
+          pct_fav: number | null
+          run_id: string
+          stop_rate: number | null
+          worst_net: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          bucket: string
+          direction: string
+          horizon: number
+          id?: number
+          mae_median?: number | null
+          mae_p90?: number | null
+          market: string
+          mean_net?: number | null
+          median_net?: number | null
+          n: number
+          n_eff?: number | null
+          p10_net?: number | null
+          pct_fav?: number | null
+          run_id: string
+          stop_rate?: number | null
+          worst_net?: number | null
+        }
+        Update: {
+          bucket?: string
+          direction?: string
+          horizon?: number
+          id?: number
+          mae_median?: number | null
+          mae_p90?: number | null
+          market?: string
+          mean_net?: number | null
+          median_net?: number | null
+          n?: number
+          n_eff?: number | null
+          p10_net?: number | null
+          pct_fav?: number | null
+          run_id?: string
+          stop_rate?: number | null
+          worst_net?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consulta_calibration_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "consulta_runs"
+            referencedColumns: ["run_id"]
+          },
+        ]
+      }
+      consulta_power: {
+        Row: {
+          d1: number | null
+          d1_h1: number | null
+          d1_h2: number | null
+          d2: number | null
+          d2_h1: number | null
+          d2_h2: number | null
+          direction: string
+          horizon: number
+          id: number
+          market: string
+          neff_con: number | null
+          neff_fav: number | null
+          neff_notcon: number | null
+          neff_notfav: number | null
+          p1: number | null
+          p1_holm: number | null
+          p2: number | null
+          p2_holm: number | null
+          period_end: string | null
+          period_start: string | null
+          run_id: string
+          split_date: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          d1?: number | null
+          d1_h1?: number | null
+          d1_h2?: number | null
+          d2?: number | null
+          d2_h1?: number | null
+          d2_h2?: number | null
+          direction: string
+          horizon: number
+          id?: number
+          market: string
+          neff_con?: number | null
+          neff_fav?: number | null
+          neff_notcon?: number | null
+          neff_notfav?: number | null
+          p1?: number | null
+          p1_holm?: number | null
+          p2?: number | null
+          p2_holm?: number | null
+          period_end?: string | null
+          period_start?: string | null
+          run_id: string
+          split_date?: string | null
+          status: string
+        }
+        Update: {
+          d1?: number | null
+          d1_h1?: number | null
+          d1_h2?: number | null
+          d2?: number | null
+          d2_h1?: number | null
+          d2_h2?: number | null
+          direction?: string
+          horizon?: number
+          id?: number
+          market?: string
+          neff_con?: number | null
+          neff_fav?: number | null
+          neff_notcon?: number | null
+          neff_notfav?: number | null
+          p1?: number | null
+          p1_holm?: number | null
+          p2?: number | null
+          p2_holm?: number | null
+          period_end?: string | null
+          period_start?: string | null
+          run_id?: string
+          split_date?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consulta_power_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "consulta_runs"
+            referencedColumns: ["run_id"]
+          },
+        ]
+      }
+      consulta_runs: {
+        Row: {
+          created_at: string
+          data_through: string
+          design_sha256: string
+          method: NonNullable<Json>
+          note: string | null
+          run_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data_through: string
+          design_sha256: string
+          method: NonNullable<Json>
+          note?: string | null
+          run_id: string
+        }
+        Update: {
+          created_at?: string
+          data_through?: string
+          design_sha256?: string
+          method?: NonNullable<Json>
+          note?: string | null
+          run_id?: string
+        }
+        Relationships: []
+      }
       data_providers: {
         Row: {
           base_url: string | null

@@ -8,6 +8,7 @@ const NAV = [
   { to: "/agora-us", label: "Agora US" },
   { to: "/prontidao", label: "Prontidão" },
   { to: "/maturidade", label: "Maturidade" },
+  { to: "/consulta", label: "Consulta" },
   { to: "/painel", label: "Painel" },
   { to: "/ativos", label: "Ativos" },
   { to: "/dados", label: "Dados" },
