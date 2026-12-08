@@ -10,7 +10,7 @@
 
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { mergeById, usDailyDecisionFinality, US_DAILY_FINAL_MIN_AGE_MS } from "@/lib/us-research/daily-final";
+import { countNewerBars, mergeById, usDailyDecisionFinality, US_DAILY_FINAL_MIN_AGE_MS } from "@/lib/us-research/daily-final";
 import { TIMEFRAME_MINUTES, type IngestTimeframe } from "@/lib/market-data/types";
 import {
   computeDecisionFreshness,
@@ -138,11 +138,13 @@ async function loadFinalUsDailyCandidates() {
     .gte("ts", minTs)
     .limit(5000);
   const close = new Map((candles ?? []).map((c) => [`${c.asset_id}|${new Date(c.ts).getTime()}`, Number(c.close)]));
+  const barTimes = new Map<string, number[]>();
+  for (const c of candles ?? []) barTimes.set(c.asset_id, [...(barTimes.get(c.asset_id) ?? []), new Date(c.ts).getTime()]);
   const nowMs = Date.now();
   let notFinal = 0;
   const ok = <T extends { asset_id: string; generated_at: string; price: number | string | null }>(r: T) => {
     const g = new Date(r.generated_at).getTime();
-    const f = usDailyDecisionFinality({ generatedAtMs: g, nowMs, decisionPrice: r.price == null ? null : Number(r.price), finalClose: close.get(`${r.asset_id}|${g}`) ?? null });
+    const f = usDailyDecisionFinality({ generatedAtMs: g, nowMs, newerBars: countNewerBars(barTimes.get(r.asset_id) ?? [], g), decisionPrice: r.price == null ? null : Number(r.price), finalClose: close.get(`${r.asset_id}|${g}`) ?? null });
     if (f === "not_final") notFinal += 1;
     return f === "final";
   };
