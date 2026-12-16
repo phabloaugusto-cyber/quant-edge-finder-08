@@ -176,7 +176,7 @@ export async function receiveAlpacaQuotes(now = Date.now()) {
     const quoteTime = Date.parse(q.t);
     if (Number.isFinite(quoteTime)) {
       const quoteClock = usClock(quoteTime);
-      if (quoteClock.weekday === "Sat" || quoteClock.weekday === "Sun" || quoteClock.minute < 570 || quoteClock.minute > 960) {
+      if (quoteClock.weekday === "Sat" || quoteClock.weekday === "Sun" || quoteClock.minute < 570 || quoteClock.minute >= 960) {
         reasons.push("outside_regular_session");
       }
     }
@@ -209,7 +209,10 @@ export async function receiveAlpacaQuotes(now = Date.now()) {
       httpStatus: response.status,
     }, Date.now() - startedAt);
   } else if (issues.length) {
-    await writeAlpacaLog(quotes.length ? "warn" : "error", quotes.length
+    const outsideRegularSession = !quotes.length && issues.every((issue) => issue.reasons.includes("outside_regular_session"));
+    await writeAlpacaLog(outsideRegularSession ? "info" : quotes.length ? "warn" : "error", outsideRegularSession
+      ? "Cotações fora do pregão regular (fechamento/leilão) descartadas — esperado"
+      : quotes.length
       ? "Alpaca retornou cotações parciais ou inválidas"
       : "Nenhuma cotação Alpaca atendeu aos critérios de gravação", {
       stage: "quote_validation",
