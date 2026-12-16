@@ -38,10 +38,14 @@ export function countNewerBars(tsMs: readonly number[], barMs: number): number {
 
 export type UsDailyBarStatus = "sem_candidato" | "nao_avaliado" | "registrado" | "excluido_barra_revisada" | "aguardando_inscricao";
 
+export function usDailyBarWasEvaluated(x: { barMs: number; nextBarMs: number | null; nowMs: number; runStartsMs: readonly number[] }): boolean {
+  return x.runStartsMs.some((t) => t >= x.barMs && t < (x.nextBarMs ?? x.nowMs));
+}
+
 /**
  * Situação de uma barra diária FINAL no registro forward.
- * sem_candidato = o Engine avaliou a barra (há snapshot de indicadores) e não detectou setup;
- * nao_avaliado = nenhuma avaliação gravada para a barra (falha de pipeline);
+ * sem_candidato = houve ciclo americano com sucesso enquanto esta era a barra diária mais recente e não houve decisão;
+ * nao_avaliado = nenhum ciclo nesse intervalo;
  * aguardando_inscricao = há decisão final ainda não inscrita (o próximo ciclo inscreve).
  */
 export function classifyUsDailyBar(x: { evaluated: boolean; decisions: readonly { finality: UsDailyFinality; enrolled: boolean }[] }): UsDailyBarStatus {

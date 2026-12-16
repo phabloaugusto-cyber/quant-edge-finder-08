@@ -7,13 +7,13 @@
 // gravada (o próximo ciclo inscreve e então grava).
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { classifyUsDailyBar, countNewerBars, usDailyBarIsFinal, usDailyDecisionFinality, US_DAILY_RULE_VERSION } from "./daily-final";
+import { classifyUsDailyBar, countNewerBars, usDailyBarIsFinal, usDailyBarWasEvaluated, usDailyDecisionFinality, US_DAILY_RULE_VERSION } from "./daily-final";
 
 export const US_DAILY_TRACE_SOURCE = "us_daily_forward";
 const LOOKBACK_MS = 21 * 86400_000;
 const LABEL: Record<string, string> = {
   sem_candidato: "sem candidato do Engine 1.0 (barra avaliada, nenhum setup técnico detectado)",
-  nao_avaliado: "NÃO avaliada pelo Engine 1.0 (nenhum snapshot de indicadores gravado para a barra)",
+  nao_avaliado: "NÃO avaliada pelo Engine 1.0 (nenhum ciclo americano com sucesso enquanto era a barra mais recente)",
   registrado: "decisão registrada no forward (Outcome Engine)",
   excluido_barra_revisada: "decisão excluída do forward: barra revisada depois da decisão",
 };
@@ -30,7 +30,7 @@ export async function traceUsDailyBars(nowMs = Date.now()) {
     supabaseAdmin.from("candles").select("asset_id, ts, close").eq("timeframe", "1d").in("asset_id", ids).gte("ts", since).order("ts", { ascending: true }).limit(2000),
     supabaseAdmin.from("signals").select("id, asset_id, generated_at, price, verdict, setup_id, direction").eq("analysis_mode", "us_forward_validation").eq("timeframe", "1d").in("asset_id", ids).gte("generated_at", since).limit(1000),
     supabaseAdmin.from("rejected_candidates").select("id, asset_id, generated_at, price, rejected_stage, setup_id, direction").eq("analysis_mode", "us_forward_validation").eq("timeframe", "1d").in("asset_id", ids).gte("generated_at", since).limit(1000),
-    supabaseAdmin.from("indicators").select("asset_id, ts").eq("timeframe", "1d").in("asset_id", ids).gte("ts", since).limit(2000),
+    supabaseAdmin.from("analysis_runs").select("started_at").eq("trigger", "us_cron").eq("status", "success").gte("started_at", since).limit(5000),
     supabaseAdmin.from("system_logs").select("context").eq("source", US_DAILY_TRACE_SOURCE).gte("created_at", new Date(nowMs - 2 * LOOKBACK_MS).toISOString()).limit(2000),
     supabaseAdmin.from("setups").select("id, code"),
   ]);
@@ -42,7 +42,7 @@ export async function traceUsDailyBars(nowMs = Date.now()) {
     const k = l.context && typeof l.context === "object" && !Array.isArray(l.context) ? (l.context as Record<string, unknown>)["bar_key"] : null;
     if (typeof k === "string") traced.add(k);
   }
-  const evaluated = new Set((iRes.data ?? []).map((i) => `${i.asset_id}|${new Date(i.ts).getTime()}`));
+  const runStartsMs = (iRes.data ?? []).map((r) => new Date(r.started_at).getTime());
   const barTimes = new Map<string, number[]>();
   for (const c of cRes.data ?? []) barTimes.set(c.asset_id, [...(barTimes.get(c.asset_id) ?? []), new Date(c.ts).getTime()]);
 
@@ -81,7 +81,10 @@ export async function traceUsDailyBars(nowMs = Date.now()) {
       finality: usDailyDecisionFinality({ generatedAtMs: barMs, nowMs, newerBars, decisionPrice: d.price == null ? null : Number(d.price), finalClose }),
       enrolled: enrolled.has(d.id),
     }));
-    const status = classifyUsDailyBar({ evaluated: evaluated.has(`${c.asset_id}|${barMs}`), decisions: ds });
+    const newerTimes = times.filter((t) => t > barMs);
+    const nextBarMs = newerTimes.length ? Math.min(...newerTimes) : null;
+    const evaluated = usDailyBarWasEvaluated({ barMs, nextBarMs, nowMs, runStartsMs });
+    const status = classifyUsDailyBar({ evaluated, decisions: ds });
     if (status === "aguardando_inscricao") { pending += 1; continue; }
     rows.push({
       level: status === "nao_avaliado" ? "warn" : "info",
@@ -89,6 +92,7 @@ export async function traceUsDailyBars(nowMs = Date.now()) {
       message: `${symbol} 1d ${barTs.slice(0, 10)}: ${LABEL[status] ?? status}`,
       context: {
         bar_key: barKey, symbol, bar_ts: barTs, final_close: finalClose, status, rule_version: US_DAILY_RULE_VERSION,
+        evaluation_rule: "us_cron_run_in_bar_window",
         decisions: ds.map((d) => ({ kind: d.kind, id: d.id, setup: d.setup, direction: d.direction, decision: d.label, price: d.price == null ? null : Number(d.price), finality: d.finality, enrolled: d.enrolled })),
       } as unknown as NonNullable<Json>,
     });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { classifyUsDailyBar, countNewerBars, mergeById, usDailyBarIsFinal, usDailyDecisionFinality } from "../../src/lib/us-research/daily-final";
+import { classifyUsDailyBar, countNewerBars, mergeById, usDailyBarIsFinal, usDailyBarWasEvaluated, usDailyDecisionFinality } from "../../src/lib/us-research/daily-final";
 
 const at = (iso: string) => Date.parse(iso);
 const bar = at("2026-12-07T21:00:00Z");
@@ -49,6 +49,21 @@ describe("countNewerBars", () => {
   test("conta só as barras posteriores", () => {
     expect(countNewerBars([1, 2, 3, 4], 2)).toBe(2);
     expect(countNewerBars([], 2)).toBe(0);
+  });
+});
+
+describe("usDailyBarWasEvaluated", () => {
+  test("ciclo dentro da janela → true", () => {
+    expect(usDailyBarWasEvaluated({ barMs: bar, nextBarMs: bar + 86400_000, nowMs: bar + 2 * 86400_000, runStartsMs: [bar + 3600_000] })).toBe(true);
+  });
+  test("nenhum ciclo entre barra e barra seguinte → false", () => {
+    expect(usDailyBarWasEvaluated({ barMs: bar, nextBarMs: bar + 86400_000, nowMs: bar + 2 * 86400_000, runStartsMs: [bar - 1, bar + 86400_000 + 1] })).toBe(false);
+  });
+  test("barra mais recente com ciclo depois do fechamento → true", () => {
+    expect(usDailyBarWasEvaluated({ barMs: bar, nextBarMs: null, nowMs: bar + 2 * 3600_000, runStartsMs: [bar + 3600_000] })).toBe(true);
+  });
+  test("ciclo exatamente no nextBarMs → false", () => {
+    expect(usDailyBarWasEvaluated({ barMs: bar, nextBarMs: bar + 86400_000, nowMs: bar + 2 * 86400_000, runStartsMs: [bar + 86400_000] })).toBe(false);
   });
 });
 
