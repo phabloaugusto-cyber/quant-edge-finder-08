@@ -153,8 +153,7 @@ async function loadFinalUsDailyCandidates() {
 
 /** Cria o registro de acompanhamento para todo candidato ainda não inscrito. */
 async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
-  const [{ data: tracked }, { data: baseSignals }, { data: baseRejected }, fvStart] = await Promise.all([
-    supabaseAdmin.from("candidate_outcomes").select("signal_id, rejected_candidate_id"),
+  const [{ data: baseSignals }, { data: baseRejected }, fvStart] = await Promise.all([
     supabaseAdmin
       .from("signals")
       .select(
@@ -179,10 +178,26 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
   const signals = mergeById(baseSignals ?? [], usDaily.signals);
   const rejected = mergeById(baseRejected ?? [], usDaily.rejected);
 
-  const seenSignals = new Set((tracked ?? []).map((t) => t.signal_id).filter(Boolean) as string[]);
-  const seenRejected = new Set(
-    (tracked ?? []).map((t) => t.rejected_candidate_id).filter(Boolean) as string[],
-  );
+  const seenSignals = new Set<string>();
+  const seenRejected = new Set<string>();
+  const signalIds = signals.map((s) => s.id);
+  for (let i = 0; i < signalIds.length; i += 200) {
+    const { data, error } = await supabaseAdmin
+      .from("candidate_outcomes")
+      .select("signal_id")
+      .in("signal_id", signalIds.slice(i, i + 200));
+    if (error) throw new Error(error.message);
+    for (const t of data ?? []) if (t.signal_id) seenSignals.add(t.signal_id);
+  }
+  const rejectedIds = rejected.map((r) => r.id);
+  for (let i = 0; i < rejectedIds.length; i += 200) {
+    const { data, error } = await supabaseAdmin
+      .from("candidate_outcomes")
+      .select("rejected_candidate_id")
+      .in("rejected_candidate_id", rejectedIds.slice(i, i + 200));
+    if (error) throw new Error(error.message);
+    for (const t of data ?? []) if (t.rejected_candidate_id) seenRejected.add(t.rejected_candidate_id);
+  }
 
   const rows: Record<string, unknown>[] = [];
 
@@ -249,10 +264,31 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
   }
 
   let inserted = 0;
+  let failed = 0;
+  const errors = new Set<string>();
   for (let i = 0; i < rows.length; i += 500) {
     const chunk = rows.slice(i, i + 500);
     const { error } = await supabaseAdmin.from("candidate_outcomes").insert(chunk as never);
-    if (!error) inserted += chunk.length;
+    if (!error) {
+      inserted += chunk.length;
+      continue;
+    }
+    for (const row of chunk) {
+      const { error: rowError } = await supabaseAdmin.from("candidate_outcomes").insert(row as never);
+      if (!rowError) inserted += 1;
+      else if (rowError.code !== "23505") {
+        failed += 1;
+        if (errors.size < 5) errors.add(rowError.message);
+      }
+    }
+  }
+  if (failed > 0) {
+    await supabaseAdmin.from("system_logs").insert({
+      level: "warn",
+      source: "outcome_engine",
+      message: `Outcome Engine: ${failed} candidatos não inscritos por erro`,
+      context: { failed, errors: [...errors] },
+    });
   }
   return inserted;
 }
