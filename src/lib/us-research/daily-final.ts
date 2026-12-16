@@ -11,8 +11,10 @@
 export const US_DAILY_FINAL_MIN_AGE_MS = 18 * 3600_000; // fechamento + 18h
 export const US_DAILY_REWRITE_TAIL_BARS = 2;
 export const US_DAILY_FINAL_FALLBACK_AGE_MS = 5 * 86400_000;
-export const US_DAILY_FINAL_MAX_REL_DIFF = 1e-6;
-export const US_DAILY_RULE_VERSION = "us-daily-final-2";
+// Medição de 34 decisões: 26 idênticas e vão entre 1,74 e 4,70 bps; tolerância de 2 bps.
+export const US_DAILY_FINAL_MAX_DIFF_BPS = 2;
+export const US_DAILY_FINAL_MAX_REL_DIFF = US_DAILY_FINAL_MAX_DIFF_BPS / 10_000;
+export const US_DAILY_RULE_VERSION = "us-daily-final-3";
 
 export type UsDailyFinality = "pending" | "final" | "not_final";
 

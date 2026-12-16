@@ -31,8 +31,17 @@ describe("usDailyDecisionFinality", () => {
   test("barra final e preço igual ao fechamento final → final", () => {
     expect(usDailyDecisionFinality({ generatedAtMs: bar, nowMs: at("2026-12-09T22:00:00Z"), newerBars: 2, decisionPrice: 659.5, finalClose: 659.5 })).toBe("final");
   });
-  test("preço da decisão diferente do fechamento final → not_final", () => {
-    expect(usDailyDecisionFinality({ generatedAtMs: bar, nowMs: at("2026-12-09T22:00:00Z"), newerBars: 2, decisionPrice: 739.27002, finalClose: 739.179993 })).toBe("not_final");
+  test("revisão de último negócio dentro da tolerância → final", () => {
+    expect(usDailyDecisionFinality({ generatedAtMs: bar, nowMs: at("2026-12-09T22:00:00Z"), newerBars: 2, decisionPrice: 739.27002, finalClose: 739.179993 })).toBe("final");
+  });
+  test("diferença de 1,74 bps → final", () => {
+    expect(usDailyDecisionFinality({ generatedAtMs: bar, nowMs: at("2026-12-09T22:00:00Z"), newerBars: 2, decisionPrice: 10001.74, finalClose: 10000 })).toBe("final");
+  });
+  test("diferença de 4,70 bps → not_final", () => {
+    expect(usDailyDecisionFinality({ generatedAtMs: bar, nowMs: at("2026-12-09T22:00:00Z"), newerBars: 2, decisionPrice: 10004.70, finalClose: 10000 })).toBe("not_final");
+  });
+  test("diferença exatamente de 2 bps → final", () => {
+    expect(usDailyDecisionFinality({ generatedAtMs: bar, nowMs: at("2026-12-09T22:00:00Z"), newerBars: 2, decisionPrice: 10002, finalClose: 10000 })).toBe("final");
   });
   test("horário de verão (fechamento 20:00Z) segue a mesma regra", () => {
     const edt = at("2026-07-06T20:00:00Z");
