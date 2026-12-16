@@ -254,12 +254,52 @@ async function ingestOne(
   }
 }
 
+export async function expireStaleIngestionRuns(nowMs = Date.now(), maxAgeMinutes = 30) {
+  const { data: rows, error } = await supabaseAdmin
+    .from("ingestion_runs")
+    .select("id, details")
+    .eq("status", "running")
+    .lt("started_at", new Date(nowMs - maxAgeMinutes * 60_000).toISOString())
+    .limit(200);
+  if (error) throw new Error(error.message);
+  const ids: string[] = [];
+  for (const row of rows ?? []) {
+    const details = row.details && typeof row.details === "object" && !Array.isArray(row.details) ? row.details : {};
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("ingestion_runs")
+      .update({
+        status: "error",
+        finished_at: new Date(nowMs).toISOString(),
+        error: "abandonada: ficou em running por mais de 30 min sem terminar (processo interrompido)",
+        details: { ...details, abandoned: true, abandoned_by: "expireStaleIngestionRuns" },
+      })
+      .eq("id", row.id)
+      .eq("status", "running")
+      .select("id");
+    if (updateError) throw new Error(updateError.message);
+    for (const r of updated ?? []) ids.push(r.id);
+  }
+  if (ids.length) {
+    const { error: logError } = await supabaseAdmin.from("system_logs").insert({
+      level: "warn",
+      source: "ingest:watchdog",
+      message: `${ids.length} runs de ingestão travadas marcadas como abandonadas`,
+      context: { ids },
+    });
+    if (logError) throw new Error(logError.message);
+  }
+  return ids.length;
+}
+
 export async function runIngestion(options: {
   trigger: string;
   symbols?: string[];
   timeframes?: IngestTimeframe[];
   lookbackDays?: number;
 }): Promise<{ provider: string; results: AssetIngestResult[] }> {
+  try {
+    await expireStaleIngestionRuns();
+  } catch { /* falha de expiração nunca impede a ingestão */ }
   const universe = options.symbols?.length
     ? options.symbols
     : await readSetting<string[]>("data.ingestion_universe", DEFAULT_UNIVERSE);
