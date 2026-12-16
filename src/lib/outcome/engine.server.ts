@@ -19,6 +19,7 @@ import {
 } from "@/lib/analysis/freshness";
 
 export const OUTCOME_ENGINE_VERSION = "outcome-1.0";
+export const OUTCOME_EVAL_TIME_BUDGET_MS = 45_000;
 
 const DEFAULT_MAX_BARS: Record<string, number> = { "5m": 48, "15m": 32, "1h": 24, "4h": 20, "1d": 20 };
 const DEFAULT_HORIZONS = [1, 4, 12, 24];
@@ -38,6 +39,7 @@ export interface OutcomeRunResult {
   episodesClosed: number;
   paperTradesClosed: number;
   virtualPortfolioTradesClosed: number;
+  deferred?: number;
 }
 
 interface Bar {
@@ -658,8 +660,13 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   let evaluated = 0;
   let closed = 0;
   let stillTracking = 0;
+  let deferred = 0;
 
   for (const row of pending ?? []) {
+    if (Date.now() - startedAt > OUTCOME_EVAL_TIME_BUDGET_MS) {
+      deferred = (pending?.length ?? 0) - evaluated;
+      break;
+    }
     const c: Candidate = {
       id: row.id,
       asset_id: row.asset_id,
@@ -725,7 +732,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   await supabaseAdmin.from("system_logs").insert({
     level: "info",
     source: "outcome_engine",
-    message: `Outcome Engine: ${enrolled} novos candidatos, ${evaluated} avaliados, ${closed} encerrados`,
+    message: `Outcome Engine: ${enrolled} novos candidatos, ${evaluated} avaliados, ${closed} encerrados${deferred > 0 ? ` (${deferred} adiados para o próximo ciclo por limite de tempo)` : ""}`,
     context: {
       enrolled,
       evaluated,
@@ -737,6 +744,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
       paperTradesClosed: paperSync.closed,
       virtualPortfolioTradesClosed: virtualPortfolioSync.closed,
       freshnessFilled,
+      ...(deferred > 0 ? { deferred } : {}),
     } as unknown as NonNullable<Json>,
     duration_ms: Date.now() - startedAt,
   });
@@ -751,5 +759,6 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
     episodesClosed,
     paperTradesClosed: paperSync.closed,
     virtualPortfolioTradesClosed: virtualPortfolioSync.closed,
+    deferred,
   };
 }
