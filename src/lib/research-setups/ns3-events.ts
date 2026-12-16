@@ -1,12 +1,14 @@
 // NS3: eventos forward (sinal, entrada, saída) a partir de barras diárias FINAIS. Puro (sem banco), testável.
-// Barra final = fechamento + 18h (mesma regra do registro forward do diário dos EUA, src/lib/us-research/daily-final.ts).
-import { US_DAILY_FINAL_MIN_AGE_MS } from "@/lib/us-research/daily-final";
+// Barra final = fechamento + 18h e 2 barras diárias mais novas gravadas, ou 5 dias se a série parar (regra do diário dos EUA).
+import { countNewerBars, usDailyBarIsFinal } from "@/lib/us-research/daily-final";
 import { isFillerBar, ns3Episodes, ns3Returns, NS3_CODE, NS3_FORWARD_FROM, type Ns3Bar } from "./ns3";
 
 export function finalDailyBars(rows: readonly { ts: string; open: unknown; high: unknown; low: unknown; close: unknown; volume: unknown }[], nowMs: number): Ns3Bar[] {
-  return rows
-    .map((r) => ({ ts: new Date(r.ts).toISOString(), open: Number(r.open), high: Number(r.high), low: Number(r.low), close: Number(r.close), volume: Number(r.volume ?? 0) }))
-    .filter((b) => Number.isFinite(b.close) && Number.isFinite(b.open) && nowMs - Date.parse(b.ts) >= US_DAILY_FINAL_MIN_AGE_MS && !isFillerBar(b))
+  const bars = rows.map((r) => ({ ts: new Date(r.ts).toISOString(), open: Number(r.open), high: Number(r.high), low: Number(r.low), close: Number(r.close), volume: Number(r.volume ?? 0) }));
+  const times = bars.filter((b) => Number.isFinite(b.close)).map((b) => Date.parse(b.ts));
+  return bars
+    .filter((b) => Number.isFinite(b.close) && Number.isFinite(b.open))
+    .filter((b) => usDailyBarIsFinal({ barMs: Date.parse(b.ts), nowMs, newerBars: countNewerBars(times, Date.parse(b.ts)) }) && !isFillerBar(b))
     .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
 }
 

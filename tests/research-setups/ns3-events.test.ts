@@ -2,15 +2,27 @@ import { describe, expect, test } from "bun:test";
 import { finalDailyBars, ns3EventsFromBars } from "../../src/lib/research-setups/ns3-events";
 
 describe("finalDailyBars", () => {
-  test("só barras com fechamento + 18h e sem preenchimento", () => {
+  test("exclui barras ainda regraváveis e barras de preenchimento", () => {
     const now = Date.parse("2026-12-08T15:00:00Z");
     const rows = [
       { ts: "2026-12-07T21:00:00Z", open: 1, high: 2, low: 1, close: 2, volume: 10 },
       { ts: "2026-12-04T21:00:00Z", open: 1, high: 1, low: 1, close: 1, volume: 0 },
       { ts: "2026-12-08T21:00:00Z", open: 1, high: 2, low: 1, close: 2, volume: 10 },
     ];
-    expect(finalDailyBars(rows, now).map((b) => b.ts)).toEqual(["2026-12-07T21:00:00.000Z"]);
+    expect(finalDailyBars(rows, now).map((b) => b.ts)).toEqual([]);
     expect(finalDailyBars(rows, now - 1).length).toBe(0);
+  });
+  test("com 2 barras mais novas e idade ≥ 18h → incluída", () => {
+    const rows = ["2026-12-09T21:00:00Z", "2026-12-07T21:00:00Z", "2026-12-08T21:00:00Z"].map((ts) => ({ ts, open: 1, high: 2, low: 1, close: 2, volume: 10 }));
+    expect(finalDailyBars(rows, Date.parse("2026-12-09T22:00:00Z")).map((b) => b.ts)).toEqual(["2026-12-07T21:00:00.000Z"]);
+  });
+  test("com só 1 barra mais nova e idade < 5 dias → excluída", () => {
+    const rows = ["2026-12-07T21:00:00Z", "2026-12-08T21:00:00Z"].map((ts) => ({ ts, open: 1, high: 2, low: 1, close: 2, volume: 10 }));
+    expect(finalDailyBars(rows, Date.parse("2026-12-09T22:00:00Z"))).toEqual([]);
+  });
+  test("série parada com idade ≥ 5 dias → incluída", () => {
+    const rows = [{ ts: "2026-12-07T21:00:00Z", open: 1, high: 2, low: 1, close: 2, volume: 10 }];
+    expect(finalDailyBars(rows, Date.parse("2026-12-12T21:00:00Z")).map((b) => b.ts)).toEqual(["2026-12-07T21:00:00.000Z"]);
   });
 });
 

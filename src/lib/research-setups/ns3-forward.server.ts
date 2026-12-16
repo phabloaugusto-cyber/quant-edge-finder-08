@@ -1,6 +1,6 @@
 // Registro forward do NS3 (pesquisa pré-registrada). Só INSERT em research_forward_events (ON CONFLICT DO NOTHING).
-// Lê apenas `assets` e `candles` (SPY/QQQ 1d). Usa só barras diárias FINAIS: fechamento + 18h (mesma regra do
-// registro forward do diário dos EUA, src/lib/us-research/daily-final.ts), depois da ingestão da manhã seguinte.
+// Lê apenas `assets` e `candles` (SPY/QQQ 1d). Usa só barras diárias FINAIS: fechamento + 18h e 2 barras
+// diárias mais novas gravadas, ou 5 dias se a série parar (mesma regra do registro forward do diário dos EUA).
 // Não toca Engine 1.0/2.0, setups, sinais, carteiras nem setup_maturity.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
