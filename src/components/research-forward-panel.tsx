@@ -29,7 +29,7 @@ export function ResearchForwardPanel() {
     },
   });
   return <Panel title="Setups pré-registrados · forward de pesquisa">
-    <p className="mb-3 text-xs text-muted-foreground">Setups novos testados num hold-out pré-registrado (regras e parâmetros fixados antes de ver os dados), fora do Engine 1.0 e do Engine 2.0. Registro só com barras diárias finais (fechamento + 18h). Pré-piloto = não operar até 10 episódios forward fechados sem acionar a regra de parada.</p>
+    <p className="mb-3 text-xs text-muted-foreground">Setups novos testados num hold-out pré-registrado (regras e parâmetros fixados antes de ver os dados), fora do Engine 1.0 e do Engine 2.0. Registro só com barras diárias finais (fechamento + 18h e 2 barras diárias mais novas gravadas, ou 5 dias se a série parar). Pré-piloto = não operar até 10 episódios forward fechados sem acionar a regra de parada.</p>
     {q.isLoading && <p className="py-3 text-sm text-muted-foreground">Carregando…</p>}
     {q.isError && <p role="status" className="py-3 text-sm text-warning">Não foi possível ler os dados desta seção.</p>}
     {q.data && !q.data.setups.length && <p className="py-3 text-sm text-muted-foreground">Nenhum setup pré-registrado.</p>}
