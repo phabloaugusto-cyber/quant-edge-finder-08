@@ -153,6 +153,33 @@ async function loadFinalUsDailyCandidates() {
   return { signals: (sig ?? []).filter(ok), rejected: (rej ?? []).filter(ok), notFinal };
 }
 
+/** Intradiário dos EUA; o diário continua exclusivamente na seleção de barras finais. */
+async function loadUsIntradayCandidates() {
+  const [sig, rej] = await Promise.all([
+    supabaseAdmin
+      .from("signals")
+      .select(
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, verdict, risk_gate_decision, direction, generated_at, created_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, regime, indicators_snapshot",
+      )
+      .eq("analysis_mode", "us_forward_validation")
+      .in("timeframe", ["15m", "1h"])
+      .order("generated_at", { ascending: false })
+      .limit(1000),
+    supabaseAdmin
+      .from("rejected_candidates")
+      .select(
+        "id, asset_id, setup_id, engine_version, analysis_mode, timeframe, rejected_stage, direction, generated_at, created_at, price, stop_price, target_price, opportunity_score, protection_score, confidence_grade, sample_size, regime, indicators_snapshot",
+      )
+      .eq("analysis_mode", "us_forward_validation")
+      .in("timeframe", ["15m", "1h"])
+      .order("generated_at", { ascending: false })
+      .limit(1000),
+  ]);
+  if (sig.error) throw new Error(sig.error.message);
+  if (rej.error) throw new Error(rej.error.message);
+  return { signals: sig.data ?? [], rejected: rej.data ?? [] };
+}
+
 /** Cria o registro de acompanhamento para todo candidato ainda não inscrito. */
 async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
   const [{ data: baseSignals }, { data: baseRejected }, fvStart] = await Promise.all([
@@ -176,9 +203,12 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
   ]);
 
   // Diário dos EUA: entra só a decisão 1d tomada sobre a barra FINAL (ver us-research/daily-final).
-  const usDaily = await loadFinalUsDailyCandidates();
-  const signals = mergeById(baseSignals ?? [], usDaily.signals);
-  const rejected = mergeById(baseRejected ?? [], usDaily.rejected);
+  const [usDaily, usIntraday] = await Promise.all([
+    loadFinalUsDailyCandidates(),
+    loadUsIntradayCandidates(),
+  ]);
+  const signals = mergeById(mergeById(baseSignals ?? [], usDaily.signals), usIntraday.signals);
+  const rejected = mergeById(mergeById(baseRejected ?? [], usDaily.rejected), usIntraday.rejected);
 
   const seenSignals = new Set<string>();
   const seenRejected = new Set<string>();

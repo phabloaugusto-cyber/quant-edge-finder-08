@@ -32,8 +32,9 @@ function fixture(fail = false) {
       return query;
     },
   };
-  const enroll = new Function("supabaseAdmin", "forwardValidationStartedAt", "loadFinalUsDailyCandidates", "mergeById", `${js}; return enrollCandidates;`)(
+  const enroll = new Function("supabaseAdmin", "forwardValidationStartedAt", "loadFinalUsDailyCandidates", "loadUsIntradayCandidates", "mergeById", `${js}; return enrollCandidates;`)(
     admin, async () => null, async () => ({ signals: [], rejected: [] }),
+    async () => ({ signals: [], rejected: [] }),
     (base: unknown[]) => base,
   ) as (cfg: { max_bars: Record<string, number> }) => Promise<number>;
   return { enroll, batches, signals, rejected, maxActive: () => maxActive };
