@@ -183,22 +183,26 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
   const seenSignals = new Set<string>();
   const seenRejected = new Set<string>();
   const signalIds = signals.map((s) => s.id);
-  for (let i = 0; i < signalIds.length; i += 200) {
-    const { data, error } = await supabaseAdmin
-      .from("candidate_outcomes")
-      .select("signal_id")
-      .in("signal_id", signalIds.slice(i, i + 200));
-    if (error) throw new Error(error.message);
-    for (const t of data ?? []) if (t.signal_id) seenSignals.add(t.signal_id);
+  for (let i = 0; i < signalIds.length; i += 1200) {
+    await Promise.all(Array.from({ length: Math.ceil(Math.min(1200, signalIds.length - i) / 200) }, async (_, j) => {
+      const { data, error } = await supabaseAdmin
+        .from("candidate_outcomes")
+        .select("signal_id")
+        .in("signal_id", signalIds.slice(i + j * 200, i + (j + 1) * 200));
+      if (error) throw new Error(error.message);
+      for (const t of data ?? []) if (t.signal_id) seenSignals.add(t.signal_id);
+    }));
   }
   const rejectedIds = rejected.map((r) => r.id);
-  for (let i = 0; i < rejectedIds.length; i += 200) {
-    const { data, error } = await supabaseAdmin
-      .from("candidate_outcomes")
-      .select("rejected_candidate_id")
-      .in("rejected_candidate_id", rejectedIds.slice(i, i + 200));
-    if (error) throw new Error(error.message);
-    for (const t of data ?? []) if (t.rejected_candidate_id) seenRejected.add(t.rejected_candidate_id);
+  for (let i = 0; i < rejectedIds.length; i += 1200) {
+    await Promise.all(Array.from({ length: Math.ceil(Math.min(1200, rejectedIds.length - i) / 200) }, async (_, j) => {
+      const { data, error } = await supabaseAdmin
+        .from("candidate_outcomes")
+        .select("rejected_candidate_id")
+        .in("rejected_candidate_id", rejectedIds.slice(i + j * 200, i + (j + 1) * 200));
+      if (error) throw new Error(error.message);
+      for (const t of data ?? []) if (t.rejected_candidate_id) seenRejected.add(t.rejected_candidate_id);
+    }));
   }
 
   const rows: Record<string, unknown>[] = [];
@@ -650,7 +654,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   const { data: pending } = await supabaseAdmin
     .from("candidate_outcomes")
     .select(
-      "id, asset_id, timeframe, direction, generated_at, observation_started_at, decision_created_at, entry_price, stop_price, target_price, risk_per_unit, max_bars, details",
+      "id, asset_id, timeframe, direction, generated_at, observation_started_at, decision_created_at, entry_price, stop_price, target_price, risk_per_unit, max_bars, bars_tracked, details",
     )
     .eq("status", "tracking")
     .is("backtest_run_id", null)
@@ -662,62 +666,106 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
   let stillTracking = 0;
   let deferred = 0;
 
+  const groups = new Map<string, { assetId: string; timeframe: string; minObsStart: string }>();
   for (const row of pending ?? []) {
-    if (Date.now() - startedAt > OUTCOME_EVAL_TIME_BUDGET_MS) {
-      deferred = (pending?.length ?? 0) - evaluated;
-      break;
+    const key = `${row.asset_id}|${row.timeframe}`;
+    const observationStart = row.observation_started_at ?? row.decision_created_at ?? row.generated_at;
+    const group = groups.get(key);
+    if (!group || new Date(observationStart).getTime() < new Date(group.minObsStart).getTime()) {
+      groups.set(key, { assetId: row.asset_id, timeframe: row.timeframe, minObsStart: observationStart });
     }
-    const c: Candidate = {
-      id: row.id,
-      asset_id: row.asset_id,
-      timeframe: row.timeframe,
-      direction: row.direction,
-      generated_at: row.generated_at,
-      entry_price: Number(row.entry_price),
-      stop_price: row.stop_price === null ? null : Number(row.stop_price),
-      target_price: row.target_price === null ? null : Number(row.target_price),
-      risk_per_unit: row.risk_per_unit === null ? null : Number(row.risk_per_unit),
-      max_bars: row.max_bars,
-    };
-    // CORTE TEMPORAL: nunca observar mercado anterior ao momento real da decisão.
-    const observationStart =
-      row.observation_started_at ?? row.decision_created_at ?? row.generated_at;
-    const bars = await loadForwardBars(c.asset_id, c.timeframe, observationStart, c.max_bars + 2);
-    const ev = evaluateOutcome(c, bars, cfg.horizons_bars);
-
-    await supabaseAdmin
-      .from("candidate_outcomes")
-      .update({
-        status: ev.status,
-        bars_tracked: ev.bars_tracked,
-        mfe: ev.mfe,
-        mae: ev.mae,
-        mfe_r: ev.mfe_r,
-        mae_r: ev.mae_r,
-        returns_by_horizon: ev.returns_by_horizon as unknown as NonNullable<Json>,
-        first_hit: ev.first_hit,
-        outcome: ev.outcome,
-        exit_price: ev.exit_price,
-        exit_ts: ev.exit_ts,
-        result_r: ev.result_r,
-        bars_to_outcome: ev.bars_to_outcome,
-        minutes_to_outcome: ev.minutes_to_outcome,
-        evaluated_at: new Date().toISOString(),
-        // PRESERVA a instrumentação já gravada (frescor, anotação de qualidade
-        // de dado). O Outcome Engine só ACRESCENTA o que ele mesmo apurou.
-        details: {
-          ...(typeof row.details === "object" && row.details ? row.details : {}),
-          outcome_engine_version: OUTCOME_ENGINE_VERSION,
-          bars_available: bars.length,
-          same_bar_rule: "stop primeiro",
-        } as unknown as NonNullable<Json>,
-      })
-      .eq("id", c.id);
-
-    evaluated += 1;
-    if (ev.status === "closed") closed += 1;
-    else stillTracking += 1;
   }
+  const cachedBars = new Map<string, { bars: Bar[]; capped: boolean }>();
+  const pairs = [...groups.entries()];
+  for (let i = 0; i < pairs.length; i += 6) {
+    if (Date.now() - startedAt > OUTCOME_EVAL_TIME_BUDGET_MS) break;
+    await Promise.all(pairs.slice(i, i + 6).map(async ([key, group]) => {
+      const { data } = await supabaseAdmin
+        .from("candles")
+        .select("ts, high, low, close")
+        .eq("asset_id", group.assetId)
+        .eq("timeframe", group.timeframe as IngestTimeframe)
+        .gt("ts", group.minObsStart)
+        .order("ts", { ascending: true })
+        .limit(2000);
+      const stepMs = (TIMEFRAME_MINUTES[group.timeframe as IngestTimeframe] ?? 60) * 60_000;
+      const now = Date.now();
+      cachedBars.set(key, {
+        capped: (data?.length ?? 0) >= 2000,
+        bars: (data ?? [])
+          .map((c) => ({ ts: c.ts, high: Number(c.high), low: Number(c.low), close: Number(c.close) }))
+          .filter((c) => new Date(c.ts).getTime() + stepMs <= now),
+      });
+    }));
+  }
+
+  for (let i = 0; i < (pending?.length ?? 0); i += 8) {
+    if (Date.now() - startedAt > OUTCOME_EVAL_TIME_BUDGET_MS) break;
+    await Promise.all((pending ?? []).slice(i, i + 8).map(async (row) => {
+      if (Date.now() - startedAt > OUTCOME_EVAL_TIME_BUDGET_MS) return;
+
+      const c: Candidate = {
+        id: row.id,
+        asset_id: row.asset_id,
+        timeframe: row.timeframe,
+        direction: row.direction,
+        generated_at: row.generated_at,
+        entry_price: Number(row.entry_price),
+        stop_price: row.stop_price === null ? null : Number(row.stop_price),
+        target_price: row.target_price === null ? null : Number(row.target_price),
+        risk_per_unit: row.risk_per_unit === null ? null : Number(row.risk_per_unit),
+        max_bars: row.max_bars,
+      };
+      // CORTE TEMPORAL: nunca observar mercado anterior ao momento real da decisão.
+      const observationStart =
+        row.observation_started_at ?? row.decision_created_at ?? row.generated_at;
+      const cached = cachedBars.get(`${c.asset_id}|${c.timeframe}`);
+      const bars = cached?.capped
+        ? await loadForwardBars(c.asset_id, c.timeframe, observationStart, c.max_bars + 2)
+        : (cached?.bars ?? []).filter((b) => new Date(b.ts).getTime() > new Date(observationStart).getTime()).slice(0, c.max_bars + 2);
+      const ev = evaluateOutcome(c, bars, cfg.horizons_bars);
+      if (ev.status === "tracking" && row.bars_tracked !== null && Number(row.bars_tracked) === ev.bars_tracked) {
+        evaluated += 1;
+        stillTracking += 1;
+        return;
+      }
+      if (Date.now() - startedAt > OUTCOME_EVAL_TIME_BUDGET_MS) return;
+
+      await supabaseAdmin
+        .from("candidate_outcomes")
+        .update({
+          status: ev.status,
+          bars_tracked: ev.bars_tracked,
+          mfe: ev.mfe,
+          mae: ev.mae,
+          mfe_r: ev.mfe_r,
+          mae_r: ev.mae_r,
+          returns_by_horizon: ev.returns_by_horizon as unknown as NonNullable<Json>,
+          first_hit: ev.first_hit,
+          outcome: ev.outcome,
+          exit_price: ev.exit_price,
+          exit_ts: ev.exit_ts,
+          result_r: ev.result_r,
+          bars_to_outcome: ev.bars_to_outcome,
+          minutes_to_outcome: ev.minutes_to_outcome,
+          evaluated_at: new Date().toISOString(),
+          // PRESERVA a instrumentação já gravada (frescor, anotação de qualidade
+          // de dado). O Outcome Engine só ACRESCENTA o que ele mesmo apurou.
+          details: {
+            ...(typeof row.details === "object" && row.details ? row.details : {}),
+            outcome_engine_version: OUTCOME_ENGINE_VERSION,
+            bars_available: bars.length,
+            same_bar_rule: "stop primeiro",
+          } as unknown as NonNullable<Json>,
+        })
+        .eq("id", c.id);
+
+      evaluated += 1;
+      if (ev.status === "closed") closed += 1;
+      else stillTracking += 1;
+    }));
+  }
+  deferred = (pending?.length ?? 0) - evaluated;
 
   const episodesClosed = await closeFinishedEpisodes();
 
