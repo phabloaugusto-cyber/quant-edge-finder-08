@@ -12,6 +12,7 @@ import { overwriteRecentBars } from "@/lib/market-data/recent-overwrite.server";
 
 export const US_PORTFOLIO_KEY = "us_engine_approved";
 const SYMBOLS = ["SPY", "QQQ"] as const;
+const EXTRA_DAILY_RESEARCH_SYMBOLS = ["IWM", "DIA", "GLD", "TLT"] as const;
 const PROVIDER = "yahoo_finance_us";
 const M15 = 15 * 60_000;
 const MAX_QUOTE_AGE_MS = 45 * 60_000;
@@ -116,6 +117,28 @@ export async function ingestUsLive(now = Date.now()) {
       const { error: gapScanError } = await supabaseAdmin.rpc("refresh_asset_data_status_gaps", { p_asset_id: asset.id, p_timeframe: timeframe });
       if (gapScanError) await supabaseAdmin.from("system_logs").insert({ level: "warn", source: "us_live", message: `Falha ao varrer gaps da série armazenada ${asset.symbol} ${timeframe}: ${gapScanError.message}`, context: { asset: asset.symbol, timeframe } });
     }
+  }
+
+  // Pesquisa diária leve: os ETFs extras nunca entram na coleta intradiária, análise ou simulação.
+  try {
+    const { data: extraAssets, error: extraError } = await supabaseAdmin.from("assets").select("id, symbol").eq("market", "US").in("symbol", [...EXTRA_DAILY_RESEARCH_SYMBOLS]);
+    if (extraError) throw new Error(extraError.message);
+    await Promise.all((extraAssets ?? []).map(async (asset) => {
+      try {
+        const d1: RawCandle[] = [];
+        for (const b of await fetchYahoo(asset.symbol, "1d", "60d")) {
+          const end = nyInstant(ny(b.start).day, CLOSE_MIN);
+          if (end > now || (b.volume <= 0 && b.open === b.high && b.high === b.low && b.low === b.close)) continue;
+          d1.push({ ts: new Date(end).toISOString(), open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume });
+        }
+        const inserted = await upsertBars(asset.id, "1d", d1);
+        result[asset.symbol] = { "1d": inserted };
+      } catch (error) {
+        console.warn(`Coleta diária de pesquisa falhou para ${asset.symbol}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }));
+  } catch (error) {
+    console.warn(`Coleta diária dos ETFs extras de pesquisa falhou: ${error instanceof Error ? error.message : String(error)}`);
   }
   return result;
 }
