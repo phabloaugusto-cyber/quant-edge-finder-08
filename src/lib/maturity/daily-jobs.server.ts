@@ -11,10 +11,10 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function runPostCycleJobs(nowMs = Date.now()) {
   const startedAt = Date.now();
-  const out: { engine2?: unknown; ns3?: unknown; usDailyTrace?: unknown; daily?: unknown } = {};
+  const out: { engine2?: unknown; ns3?: unknown; l2Bb2?: unknown; usDailyTrace?: unknown; daily?: unknown } = {};
   const finish = async () => {
     try {
-      await supabaseAdmin.from("system_logs").insert({ level: "info", source: "post_cycle", message: "Pós-ciclo: Engine 2.0, NS3, rastro do diário EUA e jobs diários", context: out as unknown as NonNullable<Json>, duration_ms: Date.now() - startedAt });
+      await supabaseAdmin.from("system_logs").insert({ level: "info", source: "post_cycle", message: "Pós-ciclo: Engine 2.0, NS3, L2_03_BB2, rastro do diário EUA e jobs diários", context: out as unknown as NonNullable<Json>, duration_ms: Date.now() - startedAt });
     } catch { /* registro best-effort: nunca derruba o ciclo */ }
     return out;
   };
@@ -28,6 +28,12 @@ export async function runPostCycleJobs(nowMs = Date.now()) {
     const { runNs3Forward } = await import("../research-setups/ns3-forward.server");
     out.ns3 = await runNs3Forward(nowMs);
   } catch (e) { out.ns3 = { ok: false, error: msg(e) }; }
+
+  // Forward pré-registrado L2_03_BB2 (seis ETFs 1d, só barras finais, só INSERT). Falha isolada.
+  try {
+    const { runL2Bb2Forward } = await import("../research-setups/ns3-forward.server");
+    out.l2Bb2 = await runL2Bb2Forward(nowMs);
+  } catch (e) { out.l2Bb2 = { ok: false, error: msg(e) }; }
 
   // Rastro por barra do diário dos EUA (só INSERT em system_logs). Falha isolada.
   try {
