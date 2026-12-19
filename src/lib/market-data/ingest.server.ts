@@ -8,6 +8,7 @@ import { overwriteRecentBars } from "./recent-overwrite.server";
 const DEFAULT_UNIVERSE = ["PETR4", "VALE3", "ITUB4", "BBDC4", "BOVA11"];
 const DEFAULT_TIMEFRAMES: IngestTimeframe[] = ["15m", "1h", "1d"];
 const DEFAULT_STALENESS: Record<string, number> = { "5m": 45, "15m": 90, "1h": 240, "1d": 2880 };
+export const INGEST_CONCURRENCY = 4;
 
 export interface AssetIngestResult {
   symbol: string;
@@ -254,6 +255,19 @@ async function ingestOne(
   }
 }
 
+export async function mapIngestTasks<T, R>(tasks: readonly T[], process: (task: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(tasks.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < tasks.length) {
+      const index = nextIndex++;
+      results[index] = await process(tasks[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(INGEST_CONCURRENCY, tasks.length) }, () => worker()));
+  return results;
+}
+
 export async function expireStaleIngestionRuns(nowMs = Date.now(), maxAgeMinutes = 30) {
   const { data: rows, error } = await supabaseAdmin
     .from("ingestion_runs")
@@ -333,21 +347,20 @@ export async function runIngestion(options: {
     .eq("market", "B3")
     .eq("is_active", true);
 
-  const results: AssetIngestResult[] = [];
+  const tasks: { asset: NonNullable<typeof assets>[number]; timeframe: IngestTimeframe }[] = [];
   for (const asset of assets ?? []) {
     for (const timeframe of timeframes) {
-      results.push(
-        await ingestOne(
-          asset,
-          timeframe,
-          providerCode,
-          options.lookbackDays ?? (timeframe === "1d" ? 730 : 30),
-          options.trigger,
-          stalenessLimits,
-        ),
-      );
+      tasks.push({ asset, timeframe });
     }
   }
+  const results = await mapIngestTasks(tasks, ({ asset, timeframe }) => ingestOne(
+    asset,
+    timeframe,
+    providerCode,
+    options.lookbackDays ?? (timeframe === "1d" ? 730 : 30),
+    options.trigger,
+    stalenessLimits,
+  ));
 
   const ok = results.filter((r) => r.status === "ok").length;
   await supabaseAdmin.from("data_providers").update(
