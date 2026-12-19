@@ -8,7 +8,7 @@
 
 export const NS3_CODE = "NS3";
 export const NS3_PREREG_SHA256 = "4711c146518896c54f95c156425365ba099d1bcbf0f364b23f24c8fd30242b6f";
-export const NS3_SYMBOLS = ["SPY", "QQQ"] as const;
+export const NS3_SYMBOLS = ["SPY", "QQQ", "IWM", "DIA", "GLD", "TLT"] as const;
 export const NS3_RULES = { smaTrend: 200, rsiLen: 2, rsiEntryBelow: 10, smaExit: 5, maxBarsInPosition: 10, warmupBars: 260 } as const;
 /** Sinais só a partir desta data (barra de sinal posterior ao pré-registro de 05/12/2026). */
 export const NS3_FORWARD_FROM = "2026-12-05T00:00:00Z";
@@ -16,6 +16,10 @@ export const NS3_FORWARD_FROM = "2026-12-05T00:00:00Z";
 export const NS3_COSTS_BPS: Record<string, { base: number; stress: number }> = {
   SPY: { base: 1 + 0.948, stress: 2 + 8.454 },
   QQQ: { base: 1 + 1.363, stress: 2 + 11.449 },
+  IWM: { base: 3.0, stress: 15.0 },
+  DIA: { base: 3.0, stress: 15.0 },
+  GLD: { base: 3.0, stress: 15.0 },
+  TLT: { base: 3.0, stress: 15.0 },
 };
 /** Hold-out pré-registrado (EUA 1996-01-01 → 2022-09-30), resultado de new-setups-20261205/out/results.json. */
 export const NS3_HOLDOUT = {
