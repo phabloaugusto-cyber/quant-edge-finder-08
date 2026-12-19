@@ -10,6 +10,7 @@ export const BRT_OFFSET_MIN = -180;
 export const SESSION_START_MIN = 10 * 60;
 /** Encerramento (incluindo leilão/after): 18:15 BRT */
 export const SESSION_END_MIN = 18 * 60 + 15;
+export const REGULAR_SESSION_END_MIN = 17 * 60; // 17:00 BRT, fechamento regular dos candles intradiários da B3 (15m fecha às 16:45, 1h às 16:00)
 
 interface LocalParts {
   /** Data local (BRT) em formato YYYY-MM-DD */
@@ -79,7 +80,7 @@ export function expectedLastClosedCandle(timeframe: IngestTimeframe, now = new D
     return new Date(ms + SESSION_START_MIN * 60_000).toISOString();
   }
 
-  const capped = Math.min(l.minutes, SESSION_END_MIN);
+  const capped = Math.min(l.minutes, REGULAR_SESSION_END_MIN);
   const sameDayHasClosedCandle = isBusinessDay(l.weekday) && capped >= SESSION_START_MIN + step;
 
   if (sameDayHasClosedCandle) {
@@ -90,7 +91,7 @@ export function expectedLastClosedCandle(timeframe: IngestTimeframe, now = new D
 
   const prev = previousBusinessMidnight(l.midnightUtcMs, l.weekday);
   const lastBoundary =
-    SESSION_START_MIN + Math.floor((SESSION_END_MIN - SESSION_START_MIN) / step) * step;
+    SESSION_START_MIN + Math.floor((REGULAR_SESSION_END_MIN - SESSION_START_MIN) / step) * step;
   return new Date(prev.ms + (lastBoundary - step) * 60_000).toISOString();
 }
 
