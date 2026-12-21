@@ -579,7 +579,7 @@ async function replayCell(run: RunRow, symbol: string, timeframe: string): Promi
     const setupRow = setupsByCode.get(decision.match.code) ?? null;
 
     // Desfecho: SOMENTE candles posteriores à barra da decisão.
-    const forwardBars = candles.slice(i + 1, i + 1 + maxBars + 2).map((c) => ({ ts: c.ts, high: c.high, low: c.low, close: c.close }));
+    const forwardBars = candles.slice(i + 1, i + 1 + maxBars + 2).map((c) => ({ ts: c.ts, open: c.open, high: c.high, low: c.low, close: c.close }));
     const ev = evaluateOutcome(
       {
         id: "replay",

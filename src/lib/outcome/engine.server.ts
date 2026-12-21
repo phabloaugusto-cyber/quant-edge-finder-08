@@ -44,6 +44,7 @@ export interface OutcomeRunResult {
 
 interface Bar {
   ts: string;
+  open: number;
   high: number;
   low: number;
   close: number;
@@ -570,7 +571,7 @@ async function loadForwardBars(
 ): Promise<Bar[]> {
   const { data } = await supabaseAdmin
     .from("candles")
-    .select("ts, high, low, close")
+    .select("ts, open, high, low, close")
     .eq("asset_id", assetId)
     .eq("timeframe", timeframe as IngestTimeframe)
     .gt("ts", afterIso)
@@ -579,7 +580,7 @@ async function loadForwardBars(
   const stepMs = (TIMEFRAME_MINUTES[timeframe as IngestTimeframe] ?? 60) * 60_000;
   const now = Date.now();
   return (data ?? [])
-    .map((c) => ({ ts: c.ts, high: Number(c.high), low: Number(c.low), close: Number(c.close) }))
+    .map((c) => ({ ts: c.ts, open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close) }))
     .filter((c) => new Date(c.ts).getTime() + stepMs <= now);
 }
 
@@ -615,8 +616,11 @@ interface Evaluation {
 
 /**
  * Avaliação pura do desfecho. Mesmos critérios para aprovados e rejeitados.
- * Quando stop e alvo são tocados na mesma barra, assume-se o STOP primeiro
- * (hipótese conservadora, idêntica para os dois grupos).
+ * Se a abertura saltar o stop, a saída usa o preço de abertura; se o stop for
+ * tocado durante a barra, usa o preço do stop. Quando stop e alvo são tocados
+ * na mesma barra, assume-se o STOP primeiro. O alvo sempre sai no preço-limite,
+ * mesmo com abertura favorável além dele (hipóteses conservadoras e idênticas
+ * para os dois grupos).
  */
 export function evaluateOutcome(c: Candidate, bars: Bar[], horizons: number[]): Evaluation {
   const long = c.direction === "long";
@@ -642,14 +646,16 @@ export function evaluateOutcome(c: Candidate, bars: Bar[], horizons: number[]): 
     if (adv > mae) mae = adv;
 
     if (!firstHit) {
+      const gapStop =
+        c.stop_price !== null && (long ? b.open <= Number(c.stop_price) : b.open >= Number(c.stop_price));
       const hitStop =
         c.stop_price !== null && (long ? b.low <= Number(c.stop_price) : b.high >= Number(c.stop_price));
       const hitTarget =
         c.target_price !== null &&
         (long ? b.high >= Number(c.target_price) : b.low <= Number(c.target_price));
-      if (hitStop) {
+      if (gapStop || hitStop) {
         firstHit = "stop";
-        exitPrice = Number(c.stop_price);
+        exitPrice = gapStop ? b.open : Number(c.stop_price);
       } else if (hitTarget) {
         firstHit = "target";
         exitPrice = Number(c.target_price);
@@ -739,7 +745,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
     await Promise.all(pairs.slice(i, i + 6).map(async ([key, group]) => {
       const { data } = await supabaseAdmin
         .from("candles")
-        .select("ts, high, low, close")
+        .select("ts, open, high, low, close")
         .eq("asset_id", group.assetId)
         .eq("timeframe", group.timeframe as IngestTimeframe)
         .gt("ts", group.minObsStart)
@@ -750,7 +756,7 @@ export async function runOutcomeEngine(): Promise<OutcomeRunResult> {
       cachedBars.set(key, {
         capped: (data?.length ?? 0) >= 2000,
         bars: (data ?? [])
-          .map((c) => ({ ts: c.ts, high: Number(c.high), low: Number(c.low), close: Number(c.close) }))
+          .map((c) => ({ ts: c.ts, open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close) }))
           .filter((c) => new Date(c.ts).getTime() + stepMs <= now),
       });
     }));

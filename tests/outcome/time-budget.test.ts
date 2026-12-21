@@ -144,7 +144,7 @@ describe("orçamento de avaliação do Outcome Engine", () => {
     ] });
     Object.assign(f.pending[1]!, { observation_started_at: "2026-12-09T21:00:00Z" });
     await f.run();
-    expect(f.candleReads).toEqual([{ columns: "ts, high, low, close", asset_id: "asset", timeframe: "1d", ts: "2026-12-08T21:00:00Z", order: { key: "ts", value: { ascending: true } }, limit: 2000 }]);
+    expect(f.candleReads).toEqual([{ columns: "ts, open, high, low, close", asset_id: "asset", timeframe: "1d", ts: "2026-12-08T21:00:00Z", order: { key: "ts", value: { ascending: true } }, limit: 2000 }]);
     expect(f.observedBars.find((r) => r.id === "a")?.bars.map((b) => b.ts)).toEqual(["2026-12-09T21:00:00Z", "2026-12-10T21:00:00Z"]);
     expect(f.observedBars.find((r) => r.id === "b")?.bars.map((b) => b.ts)).toEqual(["2026-12-10T21:00:00Z"]);
     expect(f.stats().fallbackCalls).toBe(0);
