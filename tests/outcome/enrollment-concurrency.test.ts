@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { ScriptTarget, transpileModule } from "typescript";
 
 const source = readFileSync(new URL("../../src/lib/outcome/engine.server.ts", import.meta.url), "utf8");
-const helper = source.slice(source.indexOf("async function enrollCandidates"), source.indexOf("// ============================================================================", source.indexOf("async function enrollCandidates")));
+const helper = source.slice(source.indexOf("export const MAX_ENROLL_PER_CYCLE"), source.indexOf("// ============================================================================", source.indexOf("async function enrollCandidates")))
+  .replace("export const MAX_ENROLL_PER_CYCLE", "const MAX_ENROLL_PER_CYCLE")
+  .replace("export function capEnrollmentRows", "function capEnrollmentRows");
 const js = transpileModule(helper, { compilerOptions: { target: ScriptTarget.ES2022 } }).outputText;
 
 function fixture(fail = false) {

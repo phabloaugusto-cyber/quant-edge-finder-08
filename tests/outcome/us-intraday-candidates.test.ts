@@ -4,8 +4,10 @@ import { ScriptTarget, transpileModule } from "typescript";
 import { mergeById } from "../../src/lib/us-research/daily-final";
 
 const source = readFileSync(new URL("../../src/lib/outcome/engine.server.ts", import.meta.url), "utf8");
-const intradaySource = source.slice(source.indexOf("async function loadUsIntradayCandidates"), source.indexOf("/** Cria o registro"));
-const enrollmentSource = source.slice(source.indexOf("async function enrollCandidates"), source.indexOf("// ============================================================================", source.indexOf("async function enrollCandidates")));
+const intradaySource = source.slice(source.indexOf("async function loadUsIntradayCandidates"), source.indexOf("export const MAX_ENROLL_PER_CYCLE"));
+const enrollmentSource = source.slice(source.indexOf("export const MAX_ENROLL_PER_CYCLE"), source.indexOf("// ============================================================================", source.indexOf("async function enrollCandidates")))
+  .replace("export const MAX_ENROLL_PER_CYCLE", "const MAX_ENROLL_PER_CYCLE")
+  .replace("export function capEnrollmentRows", "function capEnrollmentRows");
 const compile = (text: string) => transpileModule(text, { compilerOptions: { target: ScriptTarget.ES2022 } }).outputText;
 
 function intradayFixture(failedTable?: string) {

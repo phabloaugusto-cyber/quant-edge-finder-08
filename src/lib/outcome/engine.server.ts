@@ -180,6 +180,24 @@ async function loadUsIntradayCandidates() {
   return { signals: sig.data ?? [], rejected: rej.data ?? [] };
 }
 
+export const MAX_ENROLL_PER_CYCLE = 150;
+
+export function capEnrollmentRows<T extends { source?: unknown; generated_at?: unknown }>(
+  rows: T[],
+  limit = MAX_ENROLL_PER_CYCLE,
+): { selected: T[]; deferred: number } {
+  const sourceRank = (source: unknown) => source === "signal" ? 0 : source === "rejected" ? 1 : 2;
+  const generatedAtMs = (value: unknown) => {
+    const ms = new Date(String(value ?? "")).getTime();
+    return Number.isFinite(ms) ? ms : 0;
+  };
+  const sorted = [...rows].sort((a, b) =>
+    sourceRank(a.source) - sourceRank(b.source) || generatedAtMs(b.generated_at) - generatedAtMs(a.generated_at)
+  );
+  const selected = sorted.slice(0, Math.max(0, limit));
+  return { selected, deferred: Math.max(0, rows.length - selected.length) };
+}
+
 /** Cria o registro de acompanhamento para todo candidato ainda não inscrito. */
 async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
   const [{ data: baseSignals }, { data: baseRejected }, fvStart] = await Promise.all([
@@ -299,11 +317,12 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
     });
   }
 
+  const { selected, deferred } = capEnrollmentRows(rows, MAX_ENROLL_PER_CYCLE);
   let inserted = 0;
   let failed = 0;
   const errors = new Set<string>();
-  for (let i = 0; i < rows.length; i += 500) {
-    const chunk = rows.slice(i, i + 500);
+  for (let i = 0; i < selected.length; i += 500) {
+    const chunk = selected.slice(i, i + 500);
     const { error } = await supabaseAdmin.from("candidate_outcomes").insert(chunk as never);
     if (!error) {
       inserted += chunk.length;
@@ -317,6 +336,14 @@ async function enrollCandidates(cfg: OutcomeConfig): Promise<number> {
         if (errors.size < 5) errors.add(rowError.message);
       }
     }
+  }
+  if (deferred > 0) {
+    await supabaseAdmin.from("system_logs").insert({
+      level: "info",
+      source: "outcome_engine",
+      message: `Outcome Engine: ${inserted} candidatos inscritos; ${deferred} adiados para o próximo ciclo`,
+      context: { enrolled: inserted, deferred },
+    });
   }
   if (failed > 0) {
     await supabaseAdmin.from("system_logs").insert({
