@@ -99,7 +99,7 @@ async function loadPortfolios(): Promise<PortfolioSnapshot> {
       .in("portfolio_key", ["opportunity_score", "transparent_ranking", "engine_approved"])
       .order("selected_at", { ascending: false }).order("id").range(offset, offset + 499);
     if (error) throw error;
-    trades.push(...((data ?? []) as unknown as PortfolioTrade[]).map((trade) => repricedTrade(trade, "B3")));
+    trades.push(...((data ?? []) as unknown as PortfolioTrade[]).map((trade) => repricedTrade(trade, "B3", trade.assets?.symbol)));
     if ((data?.length ?? 0) < 500) break;
   }
   const open = trades.filter((trade) => trade.status === "open");
@@ -431,7 +431,7 @@ function Agora() {
 
           <aside className="mt-6 flex items-start gap-3 rounded-lg border border-wallet-line bg-wallet-soft p-4 text-sm text-wallet-muted">
             <Info className="mt-0.5 size-5 shrink-0 text-wallet-gain" />
-              <p><strong className="text-wallet-ink">Isto é uma simulação.</strong> Custos estimados de 0,05% na ida e volta, sem impostos. Resultados antigos exibidos recalculados com essa premissa, sem apagar os registros originais. Entradas e saídas indicativas com candles de 15 minutos recebidos; preços atrasados não comprovam execução. Não é recomendação de investimento.</p>
+              <p><strong className="text-wallet-ink">Isto é uma simulação.</strong> Custos estimados de 0,252% (25,2 bps) na ida e volta, sem impostos. Resultados antigos exibidos recalculados com essa premissa, sem apagar os registros originais. Entradas e saídas indicativas com candles de 15 minutos recebidos; preços atrasados não comprovam execução. Não é recomendação de investimento.</p>
           </aside>
         </div>
       </div>

@@ -16,7 +16,7 @@ function Experiments(){
   const money=(n:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:market==="US"?"USD":"BRL"}).format(n);
   return <AppShell><PageHeader title="Custos e testes paralelos" subtitle="Carteira C · simulação indicativa · Engine 1.0 preservado"/>
     <div className="mb-6 flex flex-wrap gap-3"><Tabs value={market} onValueChange={v=>setMarket(v==="B3"?"B3":"US")}><TabsList><TabsTrigger value="US">EUA</TabsTrigger><TabsTrigger value="B3">B3</TabsTrigger></TabsList></Tabs><Tabs value={source} onValueChange={v=>setSource(v==="historical"?"historical":"agora")}><TabsList><TabsTrigger value="agora">Registros do Agora</TabsTrigger><TabsTrigger value="historical">Histórico gravado</TabsTrigger></TabsList></Tabs></div>
-    <p className="mb-5 text-sm text-muted-foreground">Custos estimados na ida e volta: B3 0,05% · EUA 0,01%. Sem impostos ou taxas de corretora verificadas. Reduzir a premissa de custo não comprova execução nem vantagem do algoritmo.</p>
+    <p className="mb-5 text-sm text-muted-foreground">Custos estimados na ida e volta: B3 0,252% (25,2 bps) · EUA: SPY 1,95 bps · QQQ 2,36 bps. Sem impostos ou taxas de corretora verificadas. Reduzir a premissa de custo não comprova execução nem vantagem do algoritmo.</p>
     {isPending&&<p role="status">Calculando os registros completos…</p>}{error&&<p role="alert" className="text-destructive">{error instanceof Error?error.message:"Falha ao consultar os registros"}</p>}
     {data&&<>
       <h2 className="mb-3 text-lg font-semibold">Mesmas operações, custos atualizados</h2>

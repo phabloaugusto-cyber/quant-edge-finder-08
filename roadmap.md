@@ -1,5 +1,10 @@
 # Roadmap — Quant Terminal
 
+## Etapa concluída — custos oficiais
+- [x] Atualizar taxas das carteiras e do Motor 2.0, com símbolo nos ativos americanos.
+- [x] Evitar dupla cobrança de spread no walk-forward e alinhar textos das telas.
+- [x] Validar testes e compilação, sem banco nem publicação.
+
 ## Documentação técnica para integração Python
 - [x] Levantar arquitetura, versões, rotas, provedores, agendamentos e variáveis sem expor segredos.
 - [x] Extrair schema completo, RLS, regras dos engines, execução virtual, custos, métricas e limitações.

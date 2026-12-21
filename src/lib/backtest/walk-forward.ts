@@ -94,6 +94,14 @@ export function grossReturn(r: Pick<WfOutcomeRow, "direction" | "entry_price" | 
   return r.direction === "short" ? (e - x) / e : (x - e) / e;
 }
 
+export function walkForwardSpreads(market: string, policyRt: number, spreadBaseRt: number, spreadStressRt: number) {
+  const policyIncludesSpread = market === "B3" && policyRt >= 0.002;
+  return {
+    spreadBaseRt: policyIncludesSpread ? 0 : spreadBaseRt,
+    spreadStressRt: policyIncludesSpread ? 0 : spreadStressRt,
+  };
+}
+
 export function netReturns(gross: number, c: WfAssetCost): { base: number; stress: number } {
   return { base: gross - (c.policyRt + c.spreadBaseRt), stress: gross - (2 * c.policyRt + c.spreadStressRt) };
 }

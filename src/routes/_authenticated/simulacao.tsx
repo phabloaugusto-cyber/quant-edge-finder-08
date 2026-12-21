@@ -245,7 +245,7 @@ function InvestmentSimulationPage() {
           <CostField id="spread" label="Spread total" value={spread} onChange={setSpread} suffix="%" />
           <CostField id="slippage" label="Diferença de execução" value={slippage} onChange={setSlippage} suffix="%" />
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">Premissa B3: 0,05% total na ida e volta, sem impostos; não é uma taxa de corretora verificada. Spread e diferença de execução adicionais começam em zero e podem ser ajustados.</p>
+        <p className="mt-3 text-xs text-muted-foreground">Premissa B3: 0,252% (25,2 bps) total na ida e volta, sem impostos; não é uma taxa de corretora verificada. Spread e diferença de execução adicionais começam em zero e podem ser ajustados.</p>
       </Panel>
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

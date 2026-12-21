@@ -4,7 +4,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import { fetchAllPages, REPLAY_V2, REPLAY_V2_OUTPUT_TABLE } from "./replay-v2";
-import { computeWindows, summarizeCell, WF_VERSION, type WfAssetCost, type WfOutcomeRow, type WfParams } from "./walk-forward";
+import { computeWindows, summarizeCell, walkForwardSpreads, WF_VERSION, type WfAssetCost, type WfOutcomeRow, type WfParams } from "./walk-forward";
 
 export interface WfSpreadModel {
   /** spreads round-trip em bps por símbolo; a política de custo vem de execution_cost_policy */
@@ -45,7 +45,10 @@ export async function runWalkForward(input: RunWalkForwardInput) {
   const costs: Record<string, WfAssetCost> = {};
   for (const [sym, m] of Object.entries(input.spreadModel.assets)) {
     if (!bySymbol.has(sym)) continue;
-    costs[idOf(sym)] = { policyRt, spreadBaseRt: m.spread_base_bps_rt / 1e4, spreadStressRt: m.spread_stress_bps_rt / 1e4 };
+    costs[idOf(sym)] = {
+      policyRt,
+      ...walkForwardSpreads(input.market, policyRt, m.spread_base_bps_rt / 1e4, m.spread_stress_bps_rt / 1e4),
+    };
   }
 
   const raw = await fetchAllPages<Record<string, unknown>>((from, to) =>

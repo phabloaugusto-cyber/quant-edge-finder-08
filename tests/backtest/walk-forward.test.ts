@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildWindows, computeWindows, grossReturn, meanCi, netReturns, poolStats, summarizeCell, windowIndexOf, type WfOutcomeRow, type WfParams } from "@/lib/backtest/walk-forward";
+import { buildWindows, computeWindows, grossReturn, meanCi, netReturns, poolStats, summarizeCell, walkForwardSpreads, windowIndexOf, type WfOutcomeRow, type WfParams } from "@/lib/backtest/walk-forward";
 
 const A = "asset-a", B = "asset-b", S1 = "setup-1";
 const cost = { policyRt: 0.0005, spreadBaseRt: 0.0003, spreadStressRt: 0.003 };
@@ -98,7 +98,15 @@ describe("custos", () => {
     expect(n.base).toBeCloseTo(0.02 - 0.0005 - 0.0003, 12);
     expect(n.stress).toBeCloseTo(0.02 - 0.001 - 0.003, 12);
   });
-  test("custos aplicados na janela (B3 0,05% e US 0,01%)", () => {
+  test("política B3 medida não soma spread base nem de estresse novamente", () => {
+    const spreads = walkForwardSpreads("B3", 0.00252, 0.0003, 0.003);
+    expect(spreads).toEqual({ spreadBaseRt: 0, spreadStressRt: 0 });
+    const n = netReturns(0.02, { policyRt: 0.00252, ...spreads });
+    expect(n.base).toBeCloseTo(0.02 - 0.00252, 12);
+    expect(n.stress).toBeCloseTo(0.02 - 2 * 0.00252, 12);
+    expect(walkForwardSpreads("US", 0.0001948, 0.0000948, 0.000845)).toEqual({ spreadBaseRt: 0.0000948, spreadStressRt: 0.000845 });
+  });
+  test("custos aplicados na janela com política e spread separados", () => {
     const us = { policyRt: 0.0001, spreadBaseRt: 0.0000948, spreadStressRt: 0.000845 };
     const rows = [row({}), row({ generated_at: "2020-05-04T13:00:00.000Z", exit_ts: "2020-05-08T13:00:00.000Z", exit_price: 99 })];
     const [w] = computeWindows(rows, { [A]: us }, base);

@@ -4,7 +4,7 @@ export type ShadowVariant = "daytrade" | "target_2atr" | "swing";
 export type ShadowInput = {
   bars: TradeBar[]; direction: "long" | "short"; entry: number;
   stop: number; target: number; atr: number | null; decisionPrice: number;
-  closeAt: string; capital: number; market: string;
+  closeAt: string; capital: number; market: string; symbol?: string | null;
 };
 export function shadowExit(input: ShadowInput, variant: ShadowVariant) {
   if (variant === "target_2atr" && (input.atr === null || !Number.isFinite(input.atr) || input.atr <= 0)) return { status: "missing_atr" as const, exit: null, net: null };
@@ -17,7 +17,7 @@ export function shadowExit(input: ShadowInput, variant: ShadowVariant) {
   const exit = evaluateDayTradeExit({ ...input, bars: sessionBars, target, closeAt: variant === "swing" ? "9999-12-31T00:00:00.000Z" : input.closeAt, barMs: 900_000 });
   if (!exit) return { status: "unresolved" as const, exit: null, net: null };
   const gross = input.capital / input.entry * (input.direction === "long" ? exit.price - input.entry : input.entry - exit.price);
-  return { status: "closed" as const, exit, net: gross - simulationCosts(input.capital, input.market) };
+  return { status: "closed" as const, exit, net: gross - simulationCosts(input.capital, input.market, input.symbol) };
 }
 export function researchDay(ms: number, market: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: market === "US" ? "America/New_York" : "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));

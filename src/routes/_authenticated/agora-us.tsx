@@ -7,7 +7,7 @@ import { useMaturityBadges } from "@/components/maturity-badge";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { US_COST_RATE, repricedTrade } from "@/lib/simulation-policy";
+import { officialCostRate, repricedTrade } from "@/lib/simulation-policy";
 import { hourShadowSummary } from "@/lib/us-research/hour-shadow";
 import { ENGINE2_START, loadEngine2Us } from "@/lib/us-research/engine2-us";
 import { shadowStats } from "@/lib/engine2-shadow";
@@ -42,7 +42,7 @@ const options = queryOptions({
     for (let offset = 0; ; offset += 500) {
       const { data, error } = await supabase.from("virtual_portfolio_trades").select("*, assets(symbol, market)").eq("portfolio_key", "us_engine_approved").order("selected_at", { ascending: false }).order("id").range(offset, offset + 499);
       if (error) throw error;
-      trades.push(...((data ?? []) as unknown as Trade[]).map((trade) => repricedTrade(trade, "US")));
+      trades.push(...((data ?? []) as unknown as Trade[]).map((trade) => repricedTrade(trade, "US", trade.assets?.symbol)));
       if ((data?.length ?? 0) < 500) break;
     }
     const { data: assets, error: ae } = await supabase.from("assets").select("id, symbol").eq("market", "US").in("symbol", ["SPY", "QQQ"]);
@@ -93,7 +93,7 @@ function AgoraUs() {
     const q = data.quotes[t.asset_id];
     if (!q || Date.parse(q.ts) <= Date.parse(t.selected_at)) return null;
     const price=t.direction==="short"?(q.ask??q.close):(q.bid??q.close);
-    return Number(t.quantity) * (t.direction === "short" ? Number(t.entry_price) - price : price - Number(t.entry_price)) - Number(t.capital) * US_COST_RATE;
+    return Number(t.quantity) * (t.direction === "short" ? Number(t.entry_price) - price : price - Number(t.entry_price)) - Number(t.capital) * officialCostRate("US", t.assets?.symbol);
   }
   const unrealized = open.reduce((n, t) => n + (estimate(t) ?? 0), 0);
   const pending = open.filter((t) => estimate(t) === null).length;
@@ -118,7 +118,7 @@ function AgoraUs() {
       <Metric label="Capital aplicado acumulado" value={usd(applied)} note="US$ 100 por operação; não é conta única" />
       <Metric label="Encerradas / anuladas" value={`${closed.length} / ${data.trades.filter((t) => t.status === "cancelled").length}`} note={`${closed.filter((t) => Number(t.net_result) > 0).length} com lucro · ${closed.filter((t) => Number(t.net_result) < 0).length} com prejuízo`} />
     </div>
-    <div className="my-5 flex flex-wrap gap-5 text-sm text-muted-foreground"><span>Retorno sobre aplicações: {applied ? ((realized + unrealized) / applied * 100).toFixed(2) : "0,00"}%</span><span>Maior queda acumulada realizada: {usd(drawdown)}</span><span>Custos estimados: 0,01% ida e volta, sem impostos</span></div>
+    <div className="my-5 flex flex-wrap gap-5 text-sm text-muted-foreground"><span>Retorno sobre aplicações: {applied ? ((realized + unrealized) / applied * 100).toFixed(2) : "0,00"}%</span><span>Maior queda acumulada realizada: {usd(drawdown)}</span><span>Custos estimados por ativo: SPY 1,95 bps · QQQ 2,36 bps, ida e volta, sem impostos</span></div>
     <Engine2Us trades={data.trades} />
     <section className="mb-5 rounded-lg border border-border bg-card p-4">
       <h2 className="text-lg font-semibold">Shadow de horários · comparativo</h2>
@@ -145,7 +145,7 @@ function AgoraUs() {
       })}</div>
       <p className="mt-3 text-xs text-muted-foreground">Os preços de execução vêm da Alpaca (IEX, que cobre parte do mercado) e servem apenas para simular entrada e saída. O Engine continua decidindo com candles de 15m da fonte anterior, que pode chegar atrasada. Nenhuma ordem real é enviada.</p>
     </section>
-    <p className="my-5 text-sm text-muted-foreground">Histórico recalculado com 0,01%, preservando registros originais e operações antigas com ressalvas. Novas entradas: bid/ask Alpaca IEX, acompanhamento a cada minuto. IEX cobre parte do mercado; sinais do Engine continuam usando candles 15m da fonte anterior, que pode chegar atrasada. Resultados indicativos, sem ordens reais.</p>
+    <p className="my-5 text-sm text-muted-foreground">Histórico recalculado com custos medidos por ativo (SPY 1,95 bps · QQQ 2,36 bps), preservando registros originais e operações antigas com ressalvas. Novas entradas: bid/ask Alpaca IEX, acompanhamento a cada minuto. IEX cobre parte do mercado; sinais do Engine continuam usando candles 15m da fonte anterior, que pode chegar atrasada. Resultados indicativos, sem ordens reais.</p>
     <h2 className="mb-3 text-lg font-semibold">Resumo por carteira no dia</h2>
     {!days.length && <p className="border-y border-border py-6 text-muted-foreground">Nenhuma operação US registrada. A simulação aguarda uma aprovação elegível do Engine 1.0.</p>}
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{days.map((day) => {

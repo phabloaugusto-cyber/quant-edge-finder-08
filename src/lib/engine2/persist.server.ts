@@ -9,6 +9,7 @@ import type { TradeBar } from "../virtual-daytrade-exit";
 import { simulateEngine2Us, type E2Quote, type E2Signal } from "../us-research/engine2-us";
 import { executionQuoteSpreadBps, EXECUTION_QUOTE_MAX_SPREAD_BPS } from "../us-research/execution-policy";
 import { buildEngine2Row, ENGINE2_PERSIST_VERSION, type E2Decision, type E2Leg, type E2Row } from "./persist-rows";
+import { officialCostRate } from "../simulation-policy";
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 async function paged<T>(fn: (from: number, to: number) => Page<T>, size = 1000) {
@@ -22,15 +23,6 @@ async function paged<T>(fn: (from: number, to: number) => Page<T>, size = 1000) 
 }
 const chunks = <T,>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
-async function policyRates() {
-  const { data, error } = await supabaseAdmin.from("execution_cost_policy").select("market,cost_rate_round_trip").eq("scenario", "policy").is("valid_to", null);
-  if (error) throw new Error(error.message);
-  const m = new Map((data ?? []).map((r) => [r.market, Number(r.cost_rate_round_trip)]));
-  const b3 = m.get("B3"), us = m.get("US");
-  if (!(b3 !== undefined && b3 >= 0) || !(us !== undefined && us >= 0)) throw new Error("execution_cost_policy sem linha vigente para B3/US");
-  return { B3: b3, US: us };
-}
-
 async function outcomeIds(signalIds: string[]) {
   const map = new Map<string, string>();
   for (const part of chunks(signalIds, 200)) {
@@ -43,10 +35,11 @@ async function outcomeIds(signalIds: string[]) {
 
 type SigRow = { id: string; asset_id: string; setup_id: string | null; generated_at: string; created_at: string; direction: string; stop_price: number | string | null; target_price: number | string | null; setups: { name: string } | null };
 
-async function b3Rows(rate: number, nowMs: number): Promise<E2Row[]> {
+async function b3Rows(nowMs: number): Promise<E2Row[]> {
   const { data: assets, error } = await supabaseAdmin.from("assets").select("id,symbol").eq("market", "B3").in("symbol", [...SWING_B3_SYMBOLS]);
   if (error) throw new Error(error.message);
   const ids = (assets ?? []).map((a) => a.id);
+  const assetSymbols = new Map((assets ?? []).map((a) => [a.id, a.symbol]));
   if (!ids.length) return [];
   const sig = await paged<SigRow>((f, t) => supabaseAdmin.from("signals").select("id,asset_id,setup_id,generated_at,created_at,direction,stop_price,target_price,setups(name)").in("asset_id", ids).eq("timeframe", "1h").eq("verdict", "APROVADO").eq("engine_version", "1.0").gte("generated_at", ENGINE2_START).order("generated_at").order("id").range(f, t) as unknown as Page<SigRow>, 500);
   const valid = sig.filter((s) => s.stop_price !== null && s.target_price !== null && (s.direction === "long" || s.direction === "short"));
@@ -69,20 +62,21 @@ async function b3Rows(rate: number, nowMs: number): Promise<E2Row[]> {
   for (const d of all) {
     const decision: E2Decision = { id: d.id, assetId: d.assetId, setupId: meta.get(d.id)?.setup_id ?? null, setup: d.setup, market: "B3", timeframe: "1h", direction: d.direction, decidedAt: d.generatedAt, stop: d.stop, target: d.target, outcomeId: outcomes.get(d.id) ?? null };
     for (const mode of ["intraday", "swing"] as const) {
-      rows.push(buildEngine2Row({ decision, mode, leg1: toLeg(legs[mode].v1.get(d.id)), leg2: toLeg(legs[mode].v2.get(d.id)), leg1Expected: true, costRate: rate, nowMs }));
+      rows.push(buildEngine2Row({ decision, mode, leg1: toLeg(legs[mode].v1.get(d.id)), leg2: toLeg(legs[mode].v2.get(d.id)), leg1Expected: true, costRate: officialCostRate("B3", assetSymbols.get(d.assetId)), nowMs }));
     }
   }
   return rows;
 }
 
-async function usRows(rate: number, nowMs: number): Promise<E2Row[]> {
+async function usRows(nowMs: number): Promise<E2Row[]> {
   const { data: assets, error } = await supabaseAdmin.from("assets").select("id,symbol").eq("market", "US").in("symbol", ["SPY", "QQQ"]);
   if (error) throw new Error(error.message);
   const ids = (assets ?? []).map((a) => a.id);
+  const assetSymbols = new Map((assets ?? []).map((a) => [a.id, a.symbol]));
   if (!ids.length) return [];
   const sig = await paged<SigRow>((f, t) => supabaseAdmin.from("signals").select("id,asset_id,setup_id,generated_at,created_at,direction,stop_price,target_price,setups(name)").in("asset_id", ids).eq("analysis_mode", "us_forward_validation").eq("timeframe", "15m").eq("verdict", "APROVADO").eq("engine_version", "1.0").gte("created_at", ENGINE2_START).order("created_at").order("id").range(f, t) as unknown as Page<SigRow>, 500);
   const valid = sig.filter((s) => s.stop_price !== null && s.target_price !== null && (s.direction === "long" || s.direction === "short"));
-  const signals: E2Signal[] = valid.map((s) => ({ id: s.id, assetId: s.asset_id, createdAt: s.created_at, direction: s.direction === "short" ? "short" : "long", stop: Number(s.stop_price), target: Number(s.target_price), setup: s.setups?.name ?? null }));
+  const signals: E2Signal[] = valid.map((s) => ({ id: s.id, assetId: s.asset_id, symbol: assetSymbols.get(s.asset_id) ?? null, createdAt: s.created_at, direction: s.direction === "short" ? "short" : "long", stop: Number(s.stop_price), target: Number(s.target_price), setup: s.setups?.name ?? null }));
   const quotes = new Map<string, E2Quote[]>();
   for (const id of new Set(signals.map((s) => s.assetId))) {
     const rows = await paged<{ quote_at: string; bid: number; ask: number }>((f, t) => supabaseAdmin.from("us_execution_quotes").select("quote_at,bid,ask").eq("asset_id", id).gte("quote_at", ENGINE2_START).order("quote_at").range(f, t) as unknown as Page<{ quote_at: string; bid: number; ask: number }>);
@@ -95,17 +89,16 @@ async function usRows(rate: number, nowMs: number): Promise<E2Row[]> {
     const t = trades.get(s.id);
     const leg2: E2Leg | null = t ? { entryAt: t.entryAt, entry: t.entry, exitAt: t.exitAt, exit: t.exit, reason: t.reason, maxGap: null } : null;
     const decision: E2Decision = { id: s.id, assetId: s.assetId, setupId: meta.get(s.id)?.setup_id ?? null, setup: s.setup, market: "US", timeframe: "15m", direction: s.direction, decidedAt: s.createdAt, stop: s.stop, target: s.target, outcomeId: outcomes.get(s.id) ?? null };
-    return buildEngine2Row({ decision, mode: "intraday", leg1: null, leg2, leg1Expected: false, costRate: rate, nowMs });
+    return buildEngine2Row({ decision, mode: "intraday", leg1: null, leg2, leg1Expected: false, costRate: officialCostRate("US", assetSymbols.get(s.assetId)), nowMs });
   });
 }
 
 /** Grava/atualiza engine2_signal_results. Só toca linhas open (ou novas). */
 export async function persistEngine2Shadow(nowMs = Date.now()) {
-  const rates = await policyRates();
   const errors: string[] = [];
   const rows: E2Row[] = [];
-  try { rows.push(...(await b3Rows(rates.B3, nowMs))); } catch (e) { errors.push(`B3: ${e instanceof Error ? e.message : String(e)}`); }
-  try { rows.push(...(await usRows(rates.US, nowMs))); } catch (e) { errors.push(`US: ${e instanceof Error ? e.message : String(e)}`); }
+  try { rows.push(...(await b3Rows(nowMs))); } catch (e) { errors.push(`B3: ${e instanceof Error ? e.message : String(e)}`); }
+  try { rows.push(...(await usRows(nowMs))); } catch (e) { errors.push(`US: ${e instanceof Error ? e.message : String(e)}`); }
   // closed/excluded são imutáveis; única exceção: preencher outcome_id que ainda não existia.
   const stored = new Map<string, { status: string; outcome_id: string | null }>();
   for (const part of chunks([...new Set(rows.map((r) => r.source_signal_id))], 200)) {

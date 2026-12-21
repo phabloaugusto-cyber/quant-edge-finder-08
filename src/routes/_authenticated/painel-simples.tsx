@@ -52,7 +52,7 @@ function PainelSimples() {
           <p className="mb-3 font-semibold">{m === "B3" ? "🇧🇷 Brasil (em R$)" : "🇺🇸 Estados Unidos (em US$)"}</p>
           <div className="grid gap-3 sm:grid-cols-2"><ScoreBox title="Modelo Novo 2.0" note="desde 30/11" s={data.scoreboard[m].v2} m={m} /><ScoreBox title="Modelo Antigo 1.0" note="desde o início" s={data.scoreboard[m].v1} m={m} /></div>
         </div>)}</div>
-        <p className="mt-2 text-xs text-muted-foreground">Todos os valores do placar são o resultado líquido: o ganho ou a perda depois de descontar os custos estimados de cada operação (Brasil: 0,05% no Modelo Antigo e 0,06% no Modelo Novo; EUA: 0,01% nos dois). Dinheiro de simulação: R$ 100 ou US$ 100 por operação. Não é recomendação de investimento.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Todos os valores do placar são o resultado líquido: o ganho ou a perda depois de descontar os custos estimados de cada operação (Brasil: 0,252% (25,2 bps) no Modelo Antigo e 0,06% no Modelo Novo; EUA: SPY 1,95 bps · QQQ 2,36 bps nos dois). Dinheiro de simulação: R$ 100 ou US$ 100 por operação. Não é recomendação de investimento.</p>
       </section>
 
       <section aria-labelledby="diario"><h2 id="diario" className="mb-3 text-lg font-semibold">O que o robô fez hoje</h2>

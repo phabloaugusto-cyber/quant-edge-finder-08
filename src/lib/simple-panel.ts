@@ -32,7 +32,7 @@ export async function loadSimplePanel() {
   const assets = assetsRes.data ?? [];
   const sym = new Map(assets.map((a) => [a.id, a.symbol]));
   const mkt = new Map(assets.map((a) => [a.id, a.market as Mkt]));
-  const trades = (tradesRes.data ?? []).map((t) => repricedTrade({ ...t, capital: Number(t.capital) }, t.portfolio_key === "us_engine_approved" ? "US" : "B3"));
+  const trades = (tradesRes.data ?? []).map((t) => repricedTrade({ ...t, capital: Number(t.capital) }, t.portfolio_key === "us_engine_approved" ? "US" : "B3", sym.get(t.asset_id)));
 
   // 1. Market lights
   const { data: b3Last } = await supabase.from("candles").select("ingested_at").eq("timeframe", "15m").eq("provider", "yahoo_finance").order("ingested_at", { ascending: false }).limit(1);

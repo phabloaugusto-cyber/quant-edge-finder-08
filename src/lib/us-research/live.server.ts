@@ -6,7 +6,8 @@ import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { evaluateDayTradeExit } from "@/lib/virtual-daytrade-exit";
 import type { RawCandle } from "@/lib/market-data/types";
-import { US_CAPITAL as CAPITAL, US_COST_RATE as COST_RATE, US_OPEN_MIN as OPEN_MIN, US_CLOSE_MIN as CLOSE_MIN, usClock as ny, isUsEntryTime, eligibleUsSignal, firstUsPostEntryBarEnd } from "./live-policy";
+import { US_CAPITAL as CAPITAL, US_OPEN_MIN as OPEN_MIN, US_CLOSE_MIN as CLOSE_MIN, usClock as ny, isUsEntryTime, eligibleUsSignal, firstUsPostEntryBarEnd } from "./live-policy";
+import { officialCostRate, simulationCosts } from "../simulation-policy";
 import { executionEntryPrice, validExecutionQuote } from "./execution-policy";
 import { overwriteRecentBars } from "@/lib/market-data/recent-overwrite.server";
 
@@ -149,7 +150,7 @@ export async function selectUsTrades(runId: string | null, now = Date.now()) {
   if (!runId || !isUsEntryTime(now)) return { considered: 0, selected: 0 };
   const today = ny(now).day;
   const { data: signals, error } = await supabaseAdmin.from("signals")
-    .select("id, analysis_run_id, asset_id, setup_id, engine_version, timeframe, direction, verdict, generated_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, risk_reward")
+    .select("id, analysis_run_id, asset_id, setup_id, engine_version, timeframe, direction, verdict, generated_at, price, stop_price, target_price, score, protection_score, confidence_grade, sample_size, risk_reward, assets!inner(symbol)")
     .eq("analysis_run_id", runId).eq("engine_version", "1.0").eq("analysis_mode", "us_forward_validation").eq("timeframe", "15m").eq("verdict", "APROVADO");
   if (error) throw new Error(error.message);
   const candidates = (signals ?? []).filter((s) => eligibleUsSignal(s.timeframe, s.verdict ?? "") && (s.direction === "long" || s.direction === "short") && s.stop_price !== null && s.target_price !== null && ny(Date.parse(s.generated_at)).day === today && now - Date.parse(s.generated_at) <= MAX_QUOTE_AGE_MS + 60 * 60_000);
@@ -185,7 +186,7 @@ export async function selectUsTrades(runId: string | null, now = Date.now()) {
       generated_at: c.generated_at, entry_price: entry, stop_price: stop, target_price: target, capital: CAPITAL, quantity: CAPITAL / entry,
       opportunity_score: c.score, protection_score: c.protection_score, confidence_grade: c.confidence_grade, sample_size: c.sample_size ?? 0,
       risk_reward: c.risk_reward, ranking_score: Number(c.score), rank_in_asset: 1, rank_in_cycle: 1,
-      ranking_details: { version: "us-engine-approved-full-v2", market: "US", currency: "USD", approved_signal_only: true, cost_rate_round_trip: COST_RATE, execution_source:executionSource, entry_price_source: executionSource==="alpaca_iex"?"Alpaca IEX · ask/bid recebido · execução simulada indicativa":"último fechamento 15m recebido (fonte gratuita com atraso); preço indicativo", entry_quote_ts: quote.ts, entry_quote_received_at:quote.ingested_at, decision_price: Number(c.price), uses_future_outcomes: false } as NonNullable<Json>,
+      ranking_details: { version: "us-engine-approved-full-v2", market: "US", currency: "USD", approved_signal_only: true, cost_rate_round_trip: officialCostRate("US", c.assets.symbol), execution_source:executionSource, entry_price_source: executionSource==="alpaca_iex"?"Alpaca IEX · ask/bid recebido · execução simulada indicativa":"último fechamento 15m recebido (fonte gratuita com atraso); preço indicativo", entry_quote_ts: quote.ts, entry_quote_received_at:quote.ingested_at, decision_price: Number(c.price), uses_future_outcomes: false } as NonNullable<Json>,
     });
     if (!insertError) { selected++; occupied.add(c.asset_id); } else if (insertError.code !== "23505") throw new Error(insertError.message);
   }
@@ -194,7 +195,7 @@ export async function selectUsTrades(runId: string | null, now = Date.now()) {
 
 /** Encerra pela mesma regra do day trade B3: stop, alvo, proteção a partir de +1R ou fechamento 16:00. */
 export async function settleUsTrades(now = Date.now()) {
-  const { data: open, error } = await supabaseAdmin.from("virtual_portfolio_trades").select("id, asset_id, selected_at, direction, entry_price, stop_price, target_price, quantity, capital, ranking_details").eq("portfolio_key", US_PORTFOLIO_KEY).eq("status", "open");
+  const { data: open, error } = await supabaseAdmin.from("virtual_portfolio_trades").select("id, asset_id, selected_at, direction, entry_price, stop_price, target_price, quantity, capital, ranking_details, assets!inner(symbol)").eq("portfolio_key", US_PORTFOLIO_KEY).eq("status", "open");
   if (error) throw new Error(error.message);
   let closed = 0;
   for (const t of open ?? []) {
@@ -216,7 +217,7 @@ export async function settleUsTrades(now = Date.now()) {
     if (!exit) continue;
     const entry = Number(t.entry_price), long = t.direction === "long", capital = Number(t.capital);
     const gross = Number(t.quantity) * (long ? exit.price - entry : entry - exit.price);
-    const costs = capital * COST_RATE, net = gross - costs, risk = Math.abs(entry - Number(t.stop_price));
+    const costs = simulationCosts(capital, "US", t.assets.symbol), net = gross - costs, risk = Math.abs(entry - Number(t.stop_price));
     const { data: updated } = await supabaseAdmin.from("virtual_portfolio_trades").update({
       status: "closed", closed_at: exit.at, exit_price: exit.price, gross_result: Number(gross.toFixed(6)), estimated_costs: Number(costs.toFixed(6)),
       net_result: Number(net.toFixed(6)), final_value: Number((capital + net).toFixed(6)),

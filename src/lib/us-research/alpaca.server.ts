@@ -247,7 +247,7 @@ export async function receiveAlpacaQuotes(now = Date.now()) {
 export async function settleAlpacaPositions(now = Date.now()) {
   const { data: open, error } = await supabaseAdmin
     .from("virtual_portfolio_trades")
-    .select("id,asset_id,selected_at,direction,entry_price,stop_price,target_price,capital,quantity,ranking_details")
+    .select("id,asset_id,selected_at,direction,entry_price,stop_price,target_price,capital,quantity,ranking_details,assets!inner(symbol)")
     .eq("portfolio_key", "us_engine_approved")
     .eq("status", "open");
   if (error) throw error;
@@ -299,7 +299,7 @@ export async function settleAlpacaPositions(now = Date.now()) {
 
       if (reason) {
         const gross = Number(trade.quantity) * (long ? exit - entry : entry - exit);
-        const costs = simulationCosts(Number(trade.capital), "US");
+        const costs = simulationCosts(Number(trade.capital), "US", trade.assets.symbol);
         const net = gross - costs;
         const { data: updated, error: updateError } = await supabaseAdmin
           .from("virtual_portfolio_trades")
@@ -356,7 +356,7 @@ export async function settleAlpacaPositions(now = Date.now()) {
 
       const exit = Number(final.close);
       const gross = Number(trade.quantity) * (long ? exit - entry : entry - exit);
-      const costs = simulationCosts(Number(trade.capital), "US");
+      const costs = simulationCosts(Number(trade.capital), "US", trade.assets.symbol);
       const net = gross - costs;
       const { data: updated, error: updateError } = await supabaseAdmin
         .from("virtual_portfolio_trades")

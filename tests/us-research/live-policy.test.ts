@@ -6,7 +6,7 @@ describe("US paper C rules", () => {
     expect(US_CAPITAL).toBe(100);
     expect(US_CAPITAL / 500).toBe(0.2);
   });
-  test("US round-trip cost is 0.01%", () => { expect(US_COST_RATE).toBe(0.0001); expect(US_CAPITAL * US_COST_RATE).toBeCloseTo(0.01, 6); });
+  test("US fallback round-trip cost is the SPY/QQQ average", () => { expect(US_COST_RATE).toBe(0.0002156); expect(US_CAPITAL * US_COST_RATE).toBeCloseTo(0.02156, 6); });
   test("only approved 15m opportunities", () => {
     expect(eligibleUsSignal("15m", "APROVADO")).toBe(true);
     expect(eligibleUsSignal("15m", "APROVADO COM RESSALVAS")).toBe(false);

@@ -10,7 +10,7 @@ type RecordRow = {
   generated_at: string; entry_price: number; stop_price: number | null; target_price: number | null;
   capital: number; gross_result: number | null; estimated_costs: number | null; net_result: number | null;
   status: string; signal_id: string | null; atr: number | null; decisionPrice: number;
-  ranking_details?: unknown;
+  symbol: string | null; ranking_details?: unknown;
 };
 export type ResearchSummary = { n: number; closed: number; unresolved: number; excluded: number; wins: number; losses: number; gross: number; costs: number; net: number; oldNet: number };
 const empty = (): ResearchSummary => ({ n:0, closed:0, unresolved:0, excluded:0, wins:0, losses:0, gross:0, costs:0, net:0, oldNet:0 });
@@ -18,7 +18,7 @@ export function costSummary(rows: RecordRow[], market: string): ResearchSummary 
   const s = empty(); s.n = rows.length;
   for (const r of rows) {
     if (r.status !== "closed" || r.gross_result === null) { if(r.status === "open") s.unresolved++; else s.excluded++; continue; }
-    const cost = simulationCosts(Number(r.capital), market), gross = Number(r.gross_result), net = gross - cost;
+    const cost = simulationCosts(Number(r.capital), market, r.symbol), gross = Number(r.gross_result), net = gross - cost;
     s.closed++; s.gross += gross; s.costs += cost; s.net += net;
     const legacyNet = object(object(r.ranking_details)["data_correction_20261205"])["legacy_net_result"];
     s.oldNet += typeof legacyNet === "number" ? legacyNet : r.net_result === null ? gross - Number(r.capital) * LEGACY_COST_RATE : Number(r.net_result);
@@ -37,6 +37,7 @@ export async function loadSimulationResearch(market:Market, source:Source) {
   const {data:assets,error:ae}=await supabase.from("assets").select("id,symbol").eq("market",market);
   if(ae) throw ae;
   const ids=(assets??[]).map(a=>a.id);
+  const symbols=new Map((assets??[]).map(a=>[a.id,a.symbol]));
   let rows:RecordRow[]=[];
   let originalOutcomes:ResearchSummary|null=null;
   const barsByAsset=new Map<string,TradeBar[]>();
@@ -50,10 +51,10 @@ export async function loadSimulationResearch(market:Market, source:Source) {
       const {data,error}=await supabase.from("signals").select("id,indicators_snapshot,price").in("id",signalIds.slice(offset,offset+100));
       if(error)throw error; for(const s of data??[])snapshots.set(s.id,{atr:atrFrom(s.indicators_snapshot),price:Number(s.price)});
     }
-    rows=trades.map(t=>({...t,atr:snapshots.get(t.signal_id??"")?.atr??null,decisionPrice:snapshots.get(t.signal_id??"")?.price??Number(t.entry_price)}));
+    rows=trades.map(t=>({...t,symbol:symbols.get(t.asset_id)??null,atr:snapshots.get(t.signal_id??"")?.atr??null,decisionPrice:snapshots.get(t.signal_id??"")?.price??Number(t.entry_price)}));
   } else {
     const outcomes=await paged((from,to)=>supabase.from("candidate_outcomes").select("id,asset_id,direction,decision_status,generated_at,entry_price,stop_price,target_price,exit_price,status,details,timeframe").eq("backtest_run_id",runId).eq("episode_role","primary").in("decision_status",["APROVADO","APROVADO COM RESSALVAS"]).order("generated_at").order("id").range(from,to));
-    const original=outcomes.map(r=>({id:r.id,asset_id:r.asset_id,direction:r.direction,decision_status:r.decision_status,generated_at:r.generated_at,selected_at:r.generated_at,entry_price:Number(r.entry_price),stop_price:r.stop_price,target_price:r.target_price,capital:100,gross_result:r.exit_price===null?null:100/Number(r.entry_price)*(r.direction==="short"?Number(r.entry_price)-Number(r.exit_price):Number(r.exit_price)-Number(r.entry_price)),estimated_costs:null,net_result:null,status:r.status,signal_id:null,atr:atrFrom(object(r.details)["indicators_snapshot"]),decisionPrice:Number(r.entry_price)}));
+    const original=outcomes.map(r=>({id:r.id,asset_id:r.asset_id,symbol:symbols.get(r.asset_id)??null,direction:r.direction,decision_status:r.decision_status,generated_at:r.generated_at,selected_at:r.generated_at,entry_price:Number(r.entry_price),stop_price:r.stop_price,target_price:r.target_price,capital:100,gross_result:r.exit_price===null?null:100/Number(r.entry_price)*(r.direction==="short"?Number(r.entry_price)-Number(r.exit_price):Number(r.exit_price)-Number(r.entry_price)),estimated_costs:null,net_result:null,status:r.status,signal_id:null,atr:atrFrom(object(r.details)["indicators_snapshot"]),decisionPrice:Number(r.entry_price)}));
     originalOutcomes=costSummary(original,market);
     // Reconstruct 15m paper entries only, never rerun or overwrite Engine/outcomes.
     rows=original.filter((_,i)=>outcomes[i]?.timeframe==="15m");
@@ -83,8 +84,8 @@ export async function loadSimulationResearch(market:Market, source:Source) {
       occupied.add(key);
       const selectedAt=new Date(Date.parse(quote.ts)+900_000).toISOString();
       const post=bars.filter(b=>Date.parse(b.ts)>=Date.parse(selectedAt));
-      const base=shadowExit({bars:post,direction:r.direction==="short"?"short":"long",entry:quote.close,decisionPrice:r.decisionPrice,stop:Number(r.stop_price),target:Number(r.target_price),atr:r.atr,closeAt,capital:100,market},"daytrade");
-      rebuilt.push({...r,selected_at:selectedAt,entry_price:quote.close,status:base.status==="closed"?"closed":"open",gross_result:base.net===null?null:base.net+simulationCosts(100,market),net_result:null});
+      const base=shadowExit({bars:post,direction:r.direction==="short"?"short":"long",entry:quote.close,decisionPrice:r.decisionPrice,stop:Number(r.stop_price),target:Number(r.target_price),atr:r.atr,closeAt,capital:100,market,symbol:r.symbol},"daytrade");
+      rebuilt.push({...r,selected_at:selectedAt,entry_price:quote.close,status:base.status==="closed"?"closed":"open",gross_result:base.net===null?null:base.net+simulationCosts(100,market,r.symbol),net_result:null});
     }
     rows=rebuilt;
   }
@@ -95,8 +96,8 @@ export async function loadSimulationResearch(market:Market, source:Source) {
     for(const r of full) {
       if(r.status==="cancelled"||r.stop_price===null||r.target_price===null){stats.excluded++;continue;}
       const post=(barsByAsset.get(r.asset_id)??[]).filter(b=>Date.parse(b.ts)>=Math.ceil(Date.parse(r.selected_at)/900_000)*900_000);
-      const result=shadowExit({bars:post,direction:r.direction==="short"?"short":"long",entry:Number(r.entry_price),decisionPrice:r.decisionPrice,stop:Number(r.stop_price),target:Number(r.target_price),atr:r.atr,closeAt:researchSessionClose(researchDay(Date.parse(r.selected_at),market),market),capital:Number(r.capital),market},variant);
-      if(result.status==="unresolved")stats.unresolved++;else if(result.net===null)stats.excluded++;else{stats.closed++;stats.net+=result.net;const cost=simulationCosts(Number(r.capital),market);stats.costs+=cost;stats.gross+=result.net+cost;if(result.net>0)stats.wins++;else if(result.net<0)stats.losses++;}
+      const result=shadowExit({bars:post,direction:r.direction==="short"?"short":"long",entry:Number(r.entry_price),decisionPrice:r.decisionPrice,stop:Number(r.stop_price),target:Number(r.target_price),atr:r.atr,closeAt:researchSessionClose(researchDay(Date.parse(r.selected_at),market),market),capital:Number(r.capital),market,symbol:r.symbol},variant);
+      if(result.status==="unresolved")stats.unresolved++;else if(result.net===null)stats.excluded++;else{stats.closed++;stats.net+=result.net;const cost=simulationCosts(Number(r.capital),market,r.symbol);stats.costs+=cost;stats.gross+=result.net+cost;if(result.net>0)stats.wins++;else if(result.net<0)stats.losses++;}
     }
     return {variant,stats};
   });
@@ -104,9 +105,9 @@ export async function loadSimulationResearch(market:Market, source:Source) {
   const paired=variants.map(variant=>({variant,stats:empty()})); let pairedN=0;
   for(const r of full) {
     if(r.status==="cancelled"||r.stop_price===null||r.target_price===null)continue;
-    const input={bars:(barsByAsset.get(r.asset_id)??[]).filter(b=>Date.parse(b.ts)>=Math.ceil(Date.parse(r.selected_at)/900_000)*900_000),direction:r.direction==="short"?"short" as const:"long" as const,entry:Number(r.entry_price),decisionPrice:r.decisionPrice,stop:Number(r.stop_price),target:Number(r.target_price),atr:r.atr,closeAt:researchSessionClose(researchDay(Date.parse(r.selected_at),market),market),capital:Number(r.capital),market};
+    const input={bars:(barsByAsset.get(r.asset_id)??[]).filter(b=>Date.parse(b.ts)>=Math.ceil(Date.parse(r.selected_at)/900_000)*900_000),direction:r.direction==="short"?"short" as const:"long" as const,entry:Number(r.entry_price),decisionPrice:r.decisionPrice,stop:Number(r.stop_price),target:Number(r.target_price),atr:r.atr,closeAt:researchSessionClose(researchDay(Date.parse(r.selected_at),market),market),capital:Number(r.capital),market,symbol:r.symbol};
     const results=variants.map(v=>shadowExit(input,v)); if(results.some(r=>r.status!=="closed"))continue; pairedN++;
-    results.forEach((result,i)=>{const stats=paired[i]?.stats;if(!stats||result.net===null)return;stats.n++;stats.closed++;stats.net+=result.net;const cost=simulationCosts(Number(r.capital),market);stats.costs+=cost;stats.gross+=result.net+cost;if(result.net>0)stats.wins++;else if(result.net<0)stats.losses++;});
+    results.forEach((result,i)=>{const stats=paired[i]?.stats;if(!stats||result.net===null)return;stats.n++;stats.closed++;stats.net+=result.net;const cost=simulationCosts(Number(r.capital),market,r.symbol);stats.costs+=cost;stats.gross+=result.net+cost;if(result.net>0)stats.wins++;else if(result.net<0)stats.losses++;});
   }
   return { market,source,first,last,through,skippedEntries,runId:source==="historical"?runId:null,all:costSummary(rows,market),full:costSummary(full,market),originalOutcomes,shadow,paired,pairedN,computedAt:new Date(now).toISOString() };
 }

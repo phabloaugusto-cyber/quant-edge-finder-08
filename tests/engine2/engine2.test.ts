@@ -24,8 +24,9 @@ describe("Engine 2.0 (Shadow)", () => {
     const q = (iso: string, p: number): E2Quote => ({ quoteAt: iso, bid: p, ask: p });
     // 14:50Z = 09:50 NY (Dec, EST). First eligible quote is 15:00Z = 10:00 NY.
     const quotes = new Map([["a", [q("2026-12-01T14:50:00Z", 600), q("2026-12-01T15:00:00Z", 601), q("2026-12-01T15:01:00Z", 607)]]]);
-    const base = { assetId: "a", createdAt: "2026-12-01T14:49:00Z", direction: "long" as const, stop: 595, target: 607 };
+    const base = { assetId: "a", symbol: "SPY", createdAt: "2026-12-01T14:49:00Z", direction: "long" as const, stop: 595, target: 607 };
     const t = simulateEngine2Us([{ ...base, id: "c", setup: "Continuação de tendência" }, { ...base, id: "r", setup: "Rompimento" }], quotes, Date.parse("2026-12-01T16:00:00Z"));
     expect(t.length).toBe(1); expect(t[0]?.signalId).toBe("r"); expect(t[0]?.entry).toBe(601); expect(t[0]?.reason).toBe("alvo");
+    expect(t[0]?.net).toBeCloseTo(100 / 601 * 6 - 100 * 0.0001948, 12);
   });
 });
