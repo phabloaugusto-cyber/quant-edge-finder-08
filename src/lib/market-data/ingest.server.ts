@@ -4,6 +4,15 @@ import { getProvider, DEFAULT_PROVIDER_CODE } from "./providers.server";
 import { TIMEFRAME_MINUTES, type DataQuality, type GapInfo, type IngestTimeframe } from "./types";
 import { isSeriesStale } from "./session";
 import { overwriteRecentBars } from "./recent-overwrite.server";
+import {
+  DAILY_FALLBACK_15M_PROVIDER,
+  aggregateDailyFrom15m,
+  dailyBarsReplacingFallback,
+  dailyFallbackCandidateDates,
+  dailyFallback15mRange,
+  latestDailyCandleTs,
+} from "./daily-fallback-15m";
+import type { RawCandle } from "./types";
 
 const DEFAULT_UNIVERSE = ["PETR4", "VALE3", "ITUB4", "BBDC4", "BOVA11"];
 const DEFAULT_TIMEFRAMES: IngestTimeframe[] = ["15m", "1h", "1d"];
@@ -63,6 +72,122 @@ function detectGaps(timestamps: string[], timeframe: IngestTimeframe): GapInfo[]
 }
 
 // Pregão da B3 e último candle fechado esperado vivem em ./session.
+
+async function logDailyFallbackWarning(symbol: string, message: string, context: Record<string, unknown> = {}) {
+  try {
+    await supabaseAdmin.from("system_logs").insert({
+      level: "warn",
+      source: "ingest:yahoo_finance",
+      message: `Fallback diário 15m ${symbol}: ${message}`,
+      context: { asset: symbol, timeframe: "1d", ...context },
+    });
+  } catch { /* até a falha de log fica isolada da ingestão principal */ }
+}
+
+/** Precedência do Yahoo, preenchimento conservador de lacunas e última diária real. */
+async function applyDailyFallback15m(
+  asset: { id: string; symbol: string },
+  yahooBars: RawCandle[],
+  providerCode: string,
+  nowMs: number,
+): Promise<{ inserted: number; lastStoredTs: string | null }> {
+  let inserted = 0;
+  let lastStoredTs: string | null = null;
+
+  try {
+    const { data: stored, error } = await supabaseAdmin
+      .from("candles")
+      .select("ts, provider")
+      .eq("asset_id", asset.id)
+      .eq("timeframe", "1d")
+      .in("ts", yahooBars.map((bar) => bar.ts));
+    if (error) throw new Error(error.message);
+
+    for (const bar of dailyBarsReplacingFallback(yahooBars, stored ?? [], providerCode)) {
+      const { error: updateError } = await supabaseAdmin
+        .from("candles")
+        .update({
+          open: bar.open,
+          high: bar.high,
+          low: bar.low,
+          close: bar.close,
+          volume: bar.volume,
+          provider: providerCode,
+          ingested_at: new Date(nowMs).toISOString(),
+        })
+        .eq("asset_id", asset.id)
+        .eq("timeframe", "1d")
+        .eq("ts", bar.ts)
+        .eq("provider", DAILY_FALLBACK_15M_PROVIDER);
+      if (updateError) throw new Error(updateError.message);
+    }
+  } catch (e) {
+    await logDailyFallbackWarning(asset.symbol, `não foi possível aplicar a precedência do Yahoo: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  try {
+    const { data: storedDaily, error: storedError } = await supabaseAdmin
+      .from("candles")
+      .select("ts")
+      .eq("asset_id", asset.id)
+      .eq("timeframe", "1d")
+      .order("ts", { ascending: false })
+      .limit(20);
+    if (storedError) throw new Error(storedError.message);
+
+    const candidates = dailyFallbackCandidateDates((storedDaily ?? []).map((bar) => bar.ts), new Date(nowMs));
+    for (const date of candidates) {
+      try {
+        const range = dailyFallback15mRange(date);
+        if (!range) continue;
+        const { data: intraday, error: intradayError } = await supabaseAdmin
+          .from("candles")
+          .select("ts, open, high, low, close, volume")
+          .eq("asset_id", asset.id)
+          .eq("timeframe", "15m")
+          .gte("ts", range.from)
+          .lt("ts", range.to);
+        if (intradayError) throw new Error(intradayError.message);
+
+        const daily = aggregateDailyFrom15m(date, intraday ?? [], new Date(nowMs));
+        if (!daily) continue;
+        const { data: fallbackRows, error: fallbackError } = await supabaseAdmin
+          .from("candles")
+          .upsert({
+            asset_id: asset.id,
+            timeframe: "1d",
+            ...daily,
+            provider: DAILY_FALLBACK_15M_PROVIDER,
+            ingested_at: new Date(nowMs).toISOString(),
+          }, { onConflict: "asset_id,timeframe,ts", ignoreDuplicates: true })
+          .select("id");
+        if (fallbackError) throw new Error(fallbackError.message);
+        inserted += fallbackRows?.length ?? 0;
+      } catch (e) {
+        await logDailyFallbackWarning(asset.symbol, `falha ao preencher ${date}: ${e instanceof Error ? e.message : String(e)}`, { date });
+      }
+    }
+  } catch (e) {
+    await logDailyFallbackWarning(asset.symbol, `não foi possível consultar os dias candidatos: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  try {
+    const { data: latestStored, error: latestError } = await supabaseAdmin
+      .from("candles")
+      .select("ts")
+      .eq("asset_id", asset.id)
+      .eq("timeframe", "1d")
+      .order("ts", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (latestError) throw new Error(latestError.message);
+    lastStoredTs = latestStored?.ts ?? null;
+  } catch (e) {
+    await logDailyFallbackWarning(asset.symbol, `não foi possível consultar a última diária armazenada: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  return { inserted, lastStoredTs };
+}
 
 async function ingestOne(
   asset: { id: string; symbol: string; provider_symbol: string | null },
@@ -125,7 +250,8 @@ async function ingestOne(
       .select("id");
     if (insertError) throw new Error(insertError.message);
 
-    const inserted = insertedRows?.length ?? 0;
+    const yahooInserted = insertedRows?.length ?? 0;
+    let inserted = yahooInserted;
 
     // Corrige as últimas barras intradiárias gravadas parciais (atraso do provedor).
     // Não altera quais barras existem; diário fica de fora (K = 0).
@@ -138,9 +264,19 @@ async function ingestOne(
         context: { asset: asset.symbol, timeframe },
       });
     }
-    const gaps = detectGaps(candles.map((c) => c.ts), timeframe);
 
-    const lastTs = candles[candles.length - 1]!.ts;
+    let lastTs = candles[candles.length - 1]!.ts;
+    if (timeframe === "1d") {
+      try {
+        const fallback = await applyDailyFallback15m(asset, candles, provider.code, Date.now());
+        inserted += fallback.inserted;
+        lastTs = latestDailyCandleTs(lastTs, fallback.lastStoredTs) ?? lastTs;
+      } catch (e) {
+        await logDailyFallbackWarning(asset.symbol, `falha isolada: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+
+    const gaps = detectGaps(candles.map((c) => c.ts), timeframe);
     const { count } = await supabaseAdmin
       .from("candles")
       .select("id", { count: "exact", head: true })
@@ -193,7 +329,7 @@ async function ingestOne(
       status: "success",
       candles_fetched: candles.length,
       candles_inserted: inserted,
-      duplicates_skipped: candles.length - inserted,
+      duplicates_skipped: candles.length - yahooInserted,
       gaps_detected: gaps.length,
       details: { last_candle_ts: lastTs, staleness_minutes: stalenessMinutes, quality, corrected_recent_bars: overwrite.corrected },
     });
@@ -204,7 +340,7 @@ async function ingestOne(
       status: "ok",
       fetched: candles.length,
       inserted,
-      duplicates: candles.length - inserted,
+      duplicates: candles.length - yahooInserted,
       corrected: overwrite.corrected,
       gaps: gaps.length,
       quality,
