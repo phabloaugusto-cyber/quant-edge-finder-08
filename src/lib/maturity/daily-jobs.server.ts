@@ -11,7 +11,7 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function runPostCycleJobs(nowMs = Date.now()) {
   const startedAt = Date.now();
-  const out: { engine2?: unknown; ns3?: unknown; l2Bb2?: unknown; usDailyTrace?: unknown; daily?: unknown } = {};
+  const out: { engine2?: unknown; ns3?: unknown; l2Bb2?: unknown; l3Monthly?: unknown; usDailyTrace?: unknown; daily?: unknown } = {};
   const finish = async () => {
     try {
       await supabaseAdmin.from("system_logs").insert({ level: "info", source: "post_cycle", message: "Pós-ciclo: Engine 2.0, NS3, L2_03_BB2, rastro do diário EUA e jobs diários", context: out as unknown as NonNullable<Json>, duration_ms: Date.now() - startedAt });
@@ -34,6 +34,12 @@ export async function runPostCycleJobs(nowMs = Date.now()) {
     const { runL2Bb2Forward } = await import("../research-setups/ns3-forward.server");
     out.l2Bb2 = await runL2Bb2Forward(nowMs);
   } catch (e) { out.l2Bb2 = { ok: false, error: msg(e) }; }
+
+  // Observação mensal pré-registrada do Lote 3 (base/estresse e combinação 70/30). Falha isolada.
+  try {
+    const { runL3MonthlyObservation } = await import("../research-setups/l3-monthly.server");
+    out.l3Monthly = await runL3MonthlyObservation(nowMs);
+  } catch (e) { out.l3Monthly = { ok: false, error: msg(e) }; }
 
   // Rastro por barra do diário dos EUA (só INSERT em system_logs). Falha isolada.
   try {

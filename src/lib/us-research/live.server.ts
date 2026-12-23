@@ -51,6 +51,43 @@ async function fetchYahoo(symbol: string, interval: "15m" | "1d", range: string)
   return out;
 }
 
+/** Atualiza a taxa anualizada dos títulos curtos usada pelo caixa da pesquisa mensal. */
+export async function ingestUsIrxSeries(now = Date.now(), range = "60d") {
+  const { data: series, error: seriesError } = await supabaseAdmin.from("external_series").select("id").eq("code", "IRX").maybeSingle();
+  if (seriesError) throw new Error(seriesError.message);
+  if (!series) return { ok: false as const, inserted: 0, reason: "series_not_found" as const };
+
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/%5EIRX?interval=1d&range=${range}&includePrePost=false`;
+  const res = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; QuantTerminal/1.0)", accept: "application/json" } });
+  if (!res.ok) throw new Error(`Fonte respondeu ${res.status} para ^IRX (1d)`);
+  const json = await res.json() as { chart?: { result?: Array<{ timestamp?: number[]; indicators?: { quote?: Array<{ close?: (number | null)[] }> } }> } };
+  const result = json.chart?.result?.[0];
+  const closes = result?.indicators?.quote?.[0]?.close;
+  const byDay = new Map<string, { day: string; end: number; value: number }>();
+  (result?.timestamp ?? []).forEach((stamp, index) => {
+    const value = closes?.[index];
+    if (typeof value !== "number" || !Number.isFinite(value)) return;
+    const day = ny(stamp * 1000).day;
+    const end = nyInstant(day, CLOSE_MIN);
+    if (end > now) return;
+    byDay.set(day, { day, end, value });
+  });
+
+  const points = [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
+  const rows = points.map((point) => ({
+    series_id: series.id,
+    ts: new Date(point.end).toISOString(),
+    value: point.value,
+    metadata: { source: "yahoo_finance_us", symbol: "^IRX", day: point.day },
+  }));
+  if (rows.length) {
+    const { error } = await supabaseAdmin.from("external_series_points").upsert(rows, { onConflict: "series_id,ts" });
+    if (error) throw new Error(error.message);
+  }
+  const last = points[points.length - 1];
+  return { ok: true as const, points: rows.length, lastDay: last?.day ?? null, lastValue: last?.value ?? null };
+}
+
 async function upsertBars(assetId: string, timeframe: "15m" | "1h" | "1d", bars: RawCandle[]) {
   if (!bars.length) return 0;
   const now = new Date().toISOString();
@@ -140,6 +177,15 @@ export async function ingestUsLive(now = Date.now()) {
     }));
   } catch (error) {
     console.warn(`Coleta diária dos ETFs extras de pesquisa falhou: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  // A taxa dos títulos curtos alimenta somente a pesquisa mensal; falha não interrompe a coleta US.
+  try {
+    const irxRes = await ingestUsIrxSeries(now, "60d");
+    result["^IRX"] = { "1d": irxRes.ok ? irxRes.points : 0 };
+  } catch (error) {
+    console.warn(`Coleta da série ^IRX falhou: ${error instanceof Error ? error.message : String(error)}`);
+    result["^IRX"] = { "1d": 0 };
   }
   return result;
 }
