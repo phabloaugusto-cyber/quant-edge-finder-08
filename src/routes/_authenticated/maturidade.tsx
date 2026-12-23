@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AppShell, PageHeader, Panel, Stat } from "@/components/app-shell";
 import { MaturityBadge } from "@/components/maturity-badge";
 import { ResearchForwardPanel } from "@/components/research-forward-panel";
+import { ResearchMonthlyPanel } from "@/components/research-monthly-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
@@ -122,6 +123,7 @@ function Maturidade() {
       </tr>)}</tbody></table></div>}
     </Panel></div>
     <div className="mt-6"><ResearchForwardPanel /></div>
+    <div className="mt-6"><ResearchMonthlyPanel /></div>
     <div className="mt-6"><Panel title="Engine 1.0 × 2.0 (Shadow)">
       <ReadNotice failed={data.engine2.failed} empty={!summaries.length} />
       {summaries.map((s) => <section key={`${s.market}|${s.mode}`} className="border-t border-border py-4 first:border-t-0">
