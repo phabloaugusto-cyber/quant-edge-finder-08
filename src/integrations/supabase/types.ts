@@ -2740,6 +2740,169 @@ export type Database = {
           },
         ]
       }
+      research_monthly_portfolios: {
+        Row: {
+          code: string
+          costs: NonNullable<Json>
+          created_at: string
+          forward_from: string
+          holdout: NonNullable<Json>
+          kill_rule: NonNullable<Json>
+          market: string
+          name: string
+          note: string | null
+          prereg_path: string
+          prereg_sha256: string
+          rules: NonNullable<Json>
+          usage_tier: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          costs: NonNullable<Json>
+          created_at?: string
+          forward_from: string
+          holdout: NonNullable<Json>
+          kill_rule: NonNullable<Json>
+          market?: string
+          name: string
+          note?: string | null
+          prereg_path: string
+          prereg_sha256: string
+          rules: NonNullable<Json>
+          usage_tier?: string
+        }
+        Update: {
+          code?: string
+          costs?: NonNullable<Json>
+          created_at?: string
+          forward_from?: string
+          holdout?: NonNullable<Json>
+          kill_rule?: NonNullable<Json>
+          market?: string
+          name?: string
+          note?: string | null
+          prereg_path?: string
+          prereg_sha256?: string
+          rules?: NonNullable<Json>
+          usage_tier?: string
+        }
+        Relationships: []
+      }
+      research_monthly_rebalances: {
+        Row: {
+          as_of_date: string
+          asset_signals: NonNullable<Json>
+          computed_at: string
+          exec_date: string
+          id: string
+          is_live: boolean
+          month_key: string
+          month_return_base_pct: number | null
+          month_return_stress_pct: number | null
+          nav_base: number
+          nav_stress: number
+          portfolio_code: string
+          signal_date: string
+          tbill_return_pct: number | null
+          turnover_pct: number | null
+          weights: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          as_of_date: string
+          asset_signals: NonNullable<Json>
+          computed_at?: string
+          exec_date: string
+          id?: string
+          is_live?: boolean
+          month_key: string
+          month_return_base_pct?: number | null
+          month_return_stress_pct?: number | null
+          nav_base: number
+          nav_stress: number
+          portfolio_code: string
+          signal_date: string
+          tbill_return_pct?: number | null
+          turnover_pct?: number | null
+          weights: NonNullable<Json>
+        }
+        Update: {
+          as_of_date?: string
+          asset_signals?: NonNullable<Json>
+          computed_at?: string
+          exec_date?: string
+          id?: string
+          is_live?: boolean
+          month_key?: string
+          month_return_base_pct?: number | null
+          month_return_stress_pct?: number | null
+          nav_base?: number
+          nav_stress?: number
+          portfolio_code?: string
+          signal_date?: string
+          tbill_return_pct?: number | null
+          turnover_pct?: number | null
+          weights?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_monthly_rebalances_portfolio_code_fkey"
+            columns: ["portfolio_code"]
+            isOneToOne: false
+            referencedRelation: "research_monthly_portfolios"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      research_monthly_snapshots: {
+        Row: {
+          as_of_date: string
+          combined_70_30: NonNullable<Json>
+          computed_at: string
+          core_metrics: NonNullable<Json>
+          current_month: string
+          current_weights: NonNullable<Json>
+          irx_date: string | null
+          irx_rate_pct: number | null
+          next_signal_preview: NonNullable<Json>
+          portfolio_code: string
+        }
+        ComputedFields: never
+        Insert: {
+          as_of_date: string
+          combined_70_30: NonNullable<Json>
+          computed_at?: string
+          core_metrics: NonNullable<Json>
+          current_month: string
+          current_weights: NonNullable<Json>
+          irx_date?: string | null
+          irx_rate_pct?: number | null
+          next_signal_preview: NonNullable<Json>
+          portfolio_code: string
+        }
+        Update: {
+          as_of_date?: string
+          combined_70_30?: NonNullable<Json>
+          computed_at?: string
+          core_metrics?: NonNullable<Json>
+          current_month?: string
+          current_weights?: NonNullable<Json>
+          irx_date?: string | null
+          irx_rate_pct?: number | null
+          next_signal_preview?: NonNullable<Json>
+          portfolio_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_monthly_snapshots_portfolio_code_fkey"
+            columns: ["portfolio_code"]
+            isOneToOne: true
+            referencedRelation: "research_monthly_portfolios"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       research_setups: {
         Row: {
           code: string
